@@ -18,10 +18,14 @@ import (
 )
 
 var (
-	// liveState fails when the run context is done.
+	// liveState is an IOEither that checks the context for cancellation. It returns
+	// an error if the context is canceled or times out.
 	liveState = E.FromError(contextError)
 
-	readDir   = IOE.Eitherize1(os.ReadDir)
+	readDir = IOE.Eitherize1(os.ReadDir)
+	// entryInfo is a helper to convert DirEntry.Info to an IOEither. The
+	// error is always non-nil, so the result is always an error when the
+	// DirEntry is a symbolic link to a non-existent file.
 	entryInfo = IOE.Eitherize1(fs.DirEntry.Info)
 )
 
