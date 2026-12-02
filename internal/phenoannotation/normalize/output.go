@@ -2,12 +2,15 @@ package normalize
 
 import (
 	"encoding/csv"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
+	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	PR "github.com/IBM/fp-go/v2/pair"
 )
 
@@ -44,6 +47,22 @@ func writeCSV(f *os.File, rows [][]string) IOE.IOEither[error, struct{}] {
 	return IOE.TryCatchError(func() (struct{}, error) {
 		return struct{}{}, csv.NewWriter(f).WriteAll(rows)
 	})
+}
+
+// joinUseError joins the error of the use step, if any, with a release
+// error. IOE.Bracket otherwise returns only the release error.
+func joinUseError[A any](used E.Either[error, A], releaseErr error) error {
+	return errors.Join(E.ToError(used), releaseErr)
+}
+
+// closeJoined is the release step of IOE.Bracket for a closer. A close
+// error never hides the error of the use step.
+func closeJoined[R io.Closer, A any](r R, used E.Either[error, A]) IOE.IOEither[error, struct{}] {
+	return F.Pipe2(
+		r,
+		IOEF.Close[R],
+		IOE.MapLeft[struct{}](F.Bind1st(joinUseError[A], used)),
+	)
 }
 
 // WriteFile creates the file of out exclusively, writes its rows as CSV,

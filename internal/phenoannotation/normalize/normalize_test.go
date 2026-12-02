@@ -321,6 +321,15 @@ func TestReleaseJoinsErrors(t *testing.T) {
 
 func failDir(string) IOE.IOEither[error, int] { return IOE.Left[int](io.ErrUnexpectedEOF) }
 
+func TestOpenWorkbookLazy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "delayed.xlsx")
+	action := openWorkbook(path)
+	fixture(t, path, header10)
+	book, err := force(action)
+	check(t, err)
+	check(t, book.Close())
+}
+
 func TestWriteFileExclusive(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.csv")
 	out := PR.MakePair(path, [][]string{{"a"}})
