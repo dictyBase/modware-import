@@ -1,7 +1,6 @@
 package normalize
 
 import (
-	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -40,8 +39,8 @@ var (
 	// chooseSheet uses the first worksheet when the option is empty.
 	chooseSheet = F.Pipe1(wantsSheet, P.Fold(firstSheet, namedSheet))
 
-	sheetRows = IOE.Eitherize2((*excelize.File).Rows)
-	readSheet = F.Bind12of3(IOE.Eitherize3(State.readSheet))
+	makeLine  = F.Bind12of4(dataLine)
+	foldSheet = F.Bind12of3(foldRows)
 )
 
 // openWorkbook lazily opens the workbook at path.
@@ -100,46 +99,37 @@ func namedSheet(r sheetRequest) E.Either[error, string] {
 	)
 }
 
-// readHeader reads row 1 and returns the layout of the worksheet.
-//
-// fp-go:allow-branch excelize exposes only a stateful row iterator
-func readHeader(rows *excelize.Rows) (Layout, error) {
-	if !rows.Next() {
-		return LayoutUnknown, errors.Join(errNoHeader, rows.Error())
-	}
-	cells, err := rows.Columns()
-	if err != nil {
-		return LayoutUnknown, fmt.Errorf("row %d: %w", headerRow, err)
-	}
-
-	return E.UnwrapError(decodeHeader(cells))
+// getRows reads all rows of sheet name into memory.
+func getRows(book *excelize.File, name string) IOE.IOEither[error, [][]string] {
+	return IOE.TryCatchError(func() ([][]string, error) {
+		return book.GetRows(name)
+	})
 }
 
-// readSheet reads one worksheet row by row. Each Next advances exactly
-// one physical row, so the counter is the Excel row number. Each data
-// row goes through the row pipeline addRow and into the batch.
-//
-// fp-go:allow-loop excelize exposes only a stateful row iterator
-// fp-go:allow-branch the iterator reports an error for each row
-func (s State) readSheet(file string, rows *excelize.Rows) (Batch, error) {
-	layout, err := readHeader(rows)
-	if err != nil {
-		return Batch{}, err
-	}
-	ctx := stateL.Context.Get(s)
-	batch := Batch{}
-	for row := firstDataRow; rows.Next(); row++ {
-		if err := ctx.Err(); err != nil {
-			return Batch{}, err
-		}
-		cells, err := rows.Columns()
-		if err != nil {
-			return Batch{}, fmt.Errorf("row %d: %w", row, err)
-		}
-		batch = addRow(batch, newLine(file, layout, row, cells))
-	}
+// dataLine builds a line for the i-th data row (0-based after the header).
+func dataLine(file string, layout Layout, idx int, cells []string) line {
+	return newLine(file, layout, idx+firstDataRow, cells)
+}
 
-	return batch, rows.Error()
+// foldRows converts data rows (rows[1:]) into a Batch under layout.
+func foldRows(file string, rows [][]string, layout Layout) Batch {
+	return F.Pipe3(
+		rows,
+		A.SliceRight[[]string](1),
+		A.MapWithIndex(makeLine(file, layout)),
+		A.Reduce(addRow, Batch{}),
+	)
+}
+
+// parseRows decodes the header on row 1 and folds the remaining rows into a Batch.
+func parseRows(file string, rows [][]string) E.Either[error, Batch] {
+	return F.Pipe4(
+		rows,
+		A.Head[[]string],
+		E.FromOption[[]string](F.Constant(errNoHeader)),
+		E.Chain(decodeHeader),
+		E.Map[error](foldSheet(file, rows)),
+	)
 }
 
 func workbookError(path string, err error) error {
@@ -157,22 +147,15 @@ func pickSheet(want string, names []string) E.Either[error, string] {
 	)
 }
 
-// scanSheet reads one worksheet and closes the row iterator. Excelize
-// keeps the workbook path in book.Path.
-func (s State) scanSheet(book *excelize.File, name string) IOE.IOEither[error, Batch] {
-	return F.Pipe1(
-		readSheet(s, filepath.Base(book.Path)),
-		IOE.WithResource[Batch](sheetRows(book, name), IOEF.Close[*excelize.Rows]),
-	)
-}
-
-// readBook chooses the worksheet of an open workbook and reads it.
+// readBook chooses the worksheet of an open workbook, loads its rows,
+// and parses them into a Batch.
 func (s State) readBook(book *excelize.File) IOE.IOEither[error, Batch] {
-	return F.Pipe3(
+	return F.Pipe4(
 		book.GetSheetList(),
 		IOE.Of[error, []string],
 		IOE.ChainEitherK(F.Bind1st(pickSheet, stateSheet.Get(s))),
-		IOE.Chain(F.Bind1st(s.scanSheet, book)),
+		IOE.Chain(F.Bind1st(getRows, book)),
+		IOE.ChainEitherK(F.Bind1st(parseRows, filepath.Base(book.Path))),
 	)
 }
 
