@@ -82,7 +82,6 @@ const (
 const (
 	shortWidth    = 10
 	extendedWidth = 12
-	headerRow     = 1
 	firstDataRow  = 2
 )
 
