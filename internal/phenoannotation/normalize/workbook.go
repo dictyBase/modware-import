@@ -3,7 +3,6 @@ package normalize
 import (
 	"errors"
 	"fmt"
-	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -41,10 +40,16 @@ var (
 	// chooseSheet uses the first worksheet when the option is empty.
 	chooseSheet = F.Pipe1(wantsSheet, P.Fold(firstSheet, namedSheet))
 
-	openBook  = IOE.Eitherize1(openWorkbook)
 	sheetRows = IOE.Eitherize2((*excelize.File).Rows)
 	readSheet = F.Bind12of3(IOE.Eitherize3(State.readSheet))
 )
+
+// openWorkbook lazily opens the workbook at path.
+func openWorkbook(path string) IOE.IOEither[error, *excelize.File] {
+	return IOE.TryCatchError(func() (*excelize.File, error) {
+		return excelize.OpenFile(path)
+	})
+}
 
 // expandCells puts the cells of one line in internal column order.
 func expandCells(l line) []string {
@@ -95,19 +100,6 @@ func namedSheet(r sheetRequest) E.Either[error, string] {
 	)
 }
 
-// openWorkbook closes the partial handle that excelize can return
-// together with an open error.
-//
-// fp-go:allow-branch excelize can return a handle together with an error
-func openWorkbook(path string) (*excelize.File, error) {
-	book, err := excelize.OpenFile(path)
-	if err != nil && book != nil {
-		return nil, errors.Join(err, book.Close())
-	}
-
-	return book, err
-}
-
 // readHeader reads row 1 and returns the layout of the worksheet.
 //
 // fp-go:allow-branch excelize exposes only a stateful row iterator
@@ -150,22 +142,6 @@ func (s State) readSheet(file string, rows *excelize.Rows) (Batch, error) {
 	return batch, rows.Error()
 }
 
-// joinUseError joins the error of the use step, if any, with a release
-// error. IOE.Bracket otherwise returns only the release error.
-func joinUseError[A any](used E.Either[error, A], releaseErr error) error {
-	return errors.Join(E.ToError(used), releaseErr)
-}
-
-// closeJoined is the release step of IOE.Bracket for a closer. A close
-// error never hides the error of the use step.
-func closeJoined[R io.Closer, A any](r R, used E.Either[error, A]) IOE.IOEither[error, struct{}] {
-	return F.Pipe2(
-		r,
-		IOEF.Close[R],
-		IOE.MapLeft[struct{}](F.Bind1st(joinUseError[A], used)),
-	)
-}
-
 func workbookError(path string, err error) error {
 	return fmt.Errorf("workbook %s: %w", path, err)
 }
@@ -184,10 +160,9 @@ func pickSheet(want string, names []string) E.Either[error, string] {
 // scanSheet reads one worksheet and closes the row iterator. Excelize
 // keeps the workbook path in book.Path.
 func (s State) scanSheet(book *excelize.File, name string) IOE.IOEither[error, Batch] {
-	return IOE.Bracket(
-		sheetRows(book, name),
+	return F.Pipe1(
 		readSheet(s, filepath.Base(book.Path)),
-		closeJoined[*excelize.Rows, Batch],
+		IOE.WithResource[Batch](sheetRows(book, name), IOEF.Close[*excelize.Rows]),
 	)
 }
 
@@ -201,24 +176,17 @@ func (s State) readBook(book *excelize.File) IOE.IOEither[error, Batch] {
 	)
 }
 
-// bookBatch opens the workbook at path, reads it, and closes it on every
-// path.
-func (s State) bookBatch(path string) IOE.IOEither[error, Batch] {
-	return IOE.Bracket(
-		openBook(path),
-		s.readBook,
-		closeJoined[*excelize.File, Batch],
-	)
-}
-
-// readWorkbook checks the context, reads one workbook, and names the
-// workbook in an error.
+// readWorkbook checks the context, opens and reads one workbook, closes
+// it, and names the workbook in an error.
 func (s State) readWorkbook(path string) IOE.IOEither[error, Batch] {
 	return F.Pipe4(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Bind2nd(State.bookBatch, path)),
+		IOE.Chain(F.Constant1[State](F.Pipe1(
+			s.readBook,
+			IOE.WithResource[Batch](openWorkbook(path), IOEF.Close[*excelize.File]),
+		))),
 		IOE.MapLeft[Batch](F.Bind1st(workbookError, path)),
 	)
 }
