@@ -66,15 +66,18 @@ func workbookPaths(dir string, infos []fs.FileInfo) []string {
 	)
 }
 
-// folderFiles lists create workbooks directly under the folder. ReadDir
-// sorts by name. DirEntry.Info returns Lstat data, so a symbolic link is
-// not a regular file.
-func folderFiles(s State) IOE.IOEither[error, []string] {
+// SelectFiles lists create workbooks directly under the folder in a
+// stable order. ReadDir sorts by name. DirEntry.Info returns Lstat
+// data, so a symbolic link is not a regular file.
+func SelectFiles(s State) IOE.IOEither[error, []string] {
 	dir := stateFolder.Get(s)
 
-	return F.Pipe5(
-		dir,
-		readDir,
+	return F.Pipe8(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(liveState),
+		IOE.Map[error](stateFolder.Get),
+		IOE.Chain(readDir),
 		IOE.Map[error](A.Filter(createEntry)),
 		IOE.Chain(IOE.TraverseArraySeq(entryInfo)),
 		IOE.Map[error](F.Bind1st(workbookPaths, dir)),
@@ -82,15 +85,5 @@ func folderFiles(s State) IOE.IOEither[error, []string] {
 			predarrays.IsNonEmpty[string](),
 			F.Bind1st(noWorkbooks, dir),
 		)),
-	)
-}
-
-// SelectFiles returns the workbook paths in a stable order.
-func SelectFiles(s State) IOE.IOEither[error, []string] {
-	return F.Pipe3(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(liveState),
-		IOE.Chain(folderFiles),
 	)
 }
