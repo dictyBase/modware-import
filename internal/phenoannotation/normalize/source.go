@@ -25,7 +25,10 @@ var (
 	entryInfo = IOE.Eitherize1(fs.DirEntry.Info)
 )
 
-func createEntry(e fs.DirEntry) bool {
+// isCreateWorkbookEntry returns true for a create workbook. The name must start with
+// "Phenotype_annotation_" and end with ".xlsx". The file must be a regular
+// file, not a directory or symbolic link.
+func isCreateWorkbookEntry(e fs.DirEntry) bool {
 	return F.Pipe2(
 		e,
 		fs.DirEntry.Name,
@@ -78,7 +81,7 @@ func SelectFiles(s State) IOE.IOEither[error, []string] {
 		IOE.ChainEitherK(liveState),
 		IOE.Map[error](stateFolder.Get),
 		IOE.Chain(readDir),
-		IOE.Map[error](A.Filter(createEntry)),
+		IOE.Map[error](A.Filter(isCreateWorkbookEntry)),
 		IOE.Chain(IOE.TraverseArraySeq(entryInfo)),
 		IOE.Map[error](F.Bind1st(workbookPaths, dir)),
 		IOE.ChainEitherK(E.FromPredicate(
