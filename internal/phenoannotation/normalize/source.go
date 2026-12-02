@@ -60,8 +60,8 @@ func Valid(s State) E.Either[error, State] {
 
 func contextError(s State) error { return stateL.Context.Get(s).Err() }
 
-func noWorkbooks(dir string, _ []string) error {
-	return fmt.Errorf("no create workbooks in %s", dir)
+func noWorkbookErr(dir string, _ []string) error {
+	return fmt.Errorf("no create workbook in %s", dir)
 }
 
 // workbookPaths returns the paths of the create workbooks in the folder. The
@@ -92,7 +92,7 @@ func SelectFiles(s State) IOE.IOEither[error, []string] {
 		IOE.Map[error](F.Bind1st(workbookPaths, dir)),
 		IOE.ChainEitherK(E.FromPredicate(
 			predarrays.IsNonEmpty[string](),
-			F.Bind1st(noWorkbooks, dir),
+			F.Bind1st(noWorkbookErr, dir),
 		)),
 	)
 }
