@@ -75,9 +75,10 @@ func workbookPaths(dir string, infos []fs.FileInfo) []string {
 	)
 }
 
-// SelectFiles lists create workbooks directly under the folder in a
-// stable order. ReadDir sorts by name. DirEntry.Info returns Lstat
-// data, so a symbolic link is not a regular file.
+// SelectFiles returns the paths of the create workbooks in the folder. The
+// paths are sorted by name. The folder is joined with the file name to form
+// the path. It returns an error if the folder does not exist or is not a
+// directory, or if there are no create workbooks in the folder.
 func SelectFiles(s State) IOE.IOEither[error, []string] {
 	dir := stateFolder.Get(s)
 
