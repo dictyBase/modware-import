@@ -64,7 +64,9 @@ func noWorkbooks(dir string, _ []string) error {
 	return fmt.Errorf("no create workbooks in %s", dir)
 }
 
-// workbookPaths keeps regular files and joins their names with dir.
+// workbookPaths returns the paths of the create workbooks in the folder. The
+// paths are sorted by name. The folder is joined with the file name to form
+// the path.
 func workbookPaths(dir string, infos []fs.FileInfo) []string {
 	return F.Pipe2(
 		infos,
