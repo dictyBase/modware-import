@@ -204,16 +204,6 @@ type rule struct {
 	Raw      func(SourceRow) string
 }
 
-// line is one data row of a worksheet as read: the workbook base name,
-// the header layout, the 1-based row number, and the cells.
-// fp-go:Lens
-type line struct {
-	File   string
-	Layout Layout
-	Row    int
-	Cells  []string
-}
-
 // sheetRequest pairs the worksheet names of a workbook with the --sheet
 // option.
 // fp-go:Lens

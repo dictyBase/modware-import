@@ -67,10 +67,9 @@ func joinBatch(a, b Batch) Batch {
 	)
 }
 
-// addRow is the row pipeline: align the cells, classify the row, and
-// add it to the batch.
-func addRow(b Batch, l line) Batch {
-	return F.Pipe4(l, toSourceRow, classify, outcomeBatch, F.Bind1st(joinBatch, b))
+// addRow classifies one source row and appends it to the batch.
+func addRow(b Batch, r SourceRow) Batch {
+	return F.Pipe3(r, classify, outcomeBatch, F.Bind1st(joinBatch, b))
 }
 
 // PrintSummary prints one summary line and returns the state.
