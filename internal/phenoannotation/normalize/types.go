@@ -5,8 +5,6 @@ package normalize
 import (
 	"context"
 	"errors"
-
-	PR "github.com/IBM/fp-go/v2/pair"
 )
 
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.3 lens --dir . --filename gen_lens.go
@@ -58,9 +56,6 @@ type Options struct {
 	Sheet  string
 	Out    string
 }
-
-// Output pairs the path of one CSV file with its rows, header first.
-type Output = PR.Pair[string, [][]string]
 
 // State carries the options, the dependencies, and the results of one run.
 // fp-go:Lens

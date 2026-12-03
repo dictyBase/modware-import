@@ -18,4 +18,8 @@ var (
 	stateFolder = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Folder))
 	stateSheet  = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Sheet))
 	stateOut    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Out))
+
+	// State to batch.
+	stateExisting = F.Pipe1(stateL.Batch, L.Compose[State](batchL.Existing))
+	stateNew      = F.Pipe1(stateL.Batch, L.Compose[State](batchL.New))
 )

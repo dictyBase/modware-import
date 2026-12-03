@@ -26,7 +26,7 @@ func TestFunctionalGates(t *testing.T) {
 	cfg.RequirePointFreeSeed = true
 	cfg.RequirePointFreeBranching = true
 	cfg.RequireTrivialDelegate = true
-	cfg.TerminalFunctions = []string{"Publish", "PrintSummary", "WriteFile"}
+	cfg.TerminalFunctions = []string{"Publish", "PrintSummary"}
 	pc.Require(t, cfg)
 	pc.RequireBareIf(t, cfg)
 	pc.RequireNoIfErrInTryCatch(t, cfg)

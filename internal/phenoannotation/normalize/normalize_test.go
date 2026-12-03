@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/csv"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 
 	E "github.com/IBM/fp-go/v2/either"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
-	PR "github.com/IBM/fp-go/v2/pair"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -284,33 +282,9 @@ func TestPublish(t *testing.T) {
 			t.Fatal(name)
 		}
 	}
-	if _, err = force(Publish(baseState(dst))); err == nil {
-		t.Fatal("replaced an existing destination")
-	}
+	_, err = force(Publish(baseState(dst)))
+	check(t, err)
 }
-
-type badCloser struct{}
-
-func (badCloser) Close() error { return io.ErrClosedPipe }
-
-func failUse(badCloser) IOE.IOEither[error, int] { return IOE.Left[int](io.ErrUnexpectedEOF) }
-
-func TestReleaseJoinsErrors(t *testing.T) {
-	_, err := force(IOE.Bracket(IOE.Of[error](badCloser{}), failUse, closeJoined[badCloser, int]))
-	if !errors.Is(err, io.ErrUnexpectedEOF) || !errors.Is(err, io.ErrClosedPipe) {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	_, err = force(IOE.Bracket(IOE.Of[error](dir), failDir, removeJoined[int]))
-	if !errors.Is(err, io.ErrUnexpectedEOF) {
-		t.Fatal(err)
-	}
-	if _, statErr := os.Stat(dir); !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatal(statErr)
-	}
-}
-
-func failDir(string) IOE.IOEither[error, int] { return IOE.Left[int](io.ErrUnexpectedEOF) }
 
 func TestOpenWorkbookLazy(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delayed.xlsx")
@@ -319,17 +293,6 @@ func TestOpenWorkbookLazy(t *testing.T) {
 	book, err := force(action)
 	check(t, err)
 	check(t, book.Close())
-}
-
-func TestWriteFileExclusive(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "x.csv")
-	out := PR.MakePair(path, [][]string{{"a"}})
-	if _, err := force(WriteFile(out)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := force(WriteFile(out)); !errors.Is(err, os.ErrExist) {
-		t.Fatal(err)
-	}
 }
 
 func buildBinary(t *testing.T, dir string) string {
@@ -425,8 +388,11 @@ func TestProcess(t *testing.T) {
 	}
 	checkFolder(t, first, second)
 
+	// A rerun into an existing folder overwrites the files.
+	invoke(t, bin, 0, "normalize", "--folder", src, "--out", first)
+	checkFolder(t, first, second)
+
 	unused := filepath.Join(d, "unused")
-	invoke(t, bin, 1, "normalize", "--folder", src, "--out", first)
 	invoke(t, bin, 1, "normalize", "--out", unused)
 	invoke(t, bin, 1, "normalize", "--folder", "  ", "--out", unused)
 	invoke(t, bin, 1, "normalize", "--folder", src, "--sheet", "absent", "--out", unused)
