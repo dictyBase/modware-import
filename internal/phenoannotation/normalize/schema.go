@@ -6,12 +6,10 @@ import (
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
-	En "github.com/IBM/fp-go/v2/endomorphism"
 	EQ "github.com/IBM/fp-go/v2/eq"
 	F "github.com/IBM/fp-go/v2/function"
 	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
-	endoutils "github.com/dictyBase/fp-go-loom/endomorphism"
 	MO "github.com/dictyBase/fp-go-loom/matchopt"
 )
 
@@ -68,22 +66,6 @@ var (
 		LayoutExtended: extendedWidth,
 	}
 
-	// toCells builds Cells from a row in internal column order.
-	toCells = endoutils.BuildFrom([]func([]string) En.Endomorphism[Cells]{
-		F.Flow2(F.Bind2nd(cellAt, colStrain), cellsL.Strain.Set),
-		F.Flow2(F.Bind2nd(cellAt, colDescriptor), cellsL.Descriptor.Set),
-		F.Flow2(F.Bind2nd(cellAt, colPheno), cellsL.Pheno.Set),
-		F.Flow2(F.Bind2nd(cellAt, colPhenoTerm), cellsL.PhenoTerm.Set),
-		F.Flow2(F.Bind2nd(cellAt, colNote), cellsL.Note.Set),
-		F.Flow2(F.Bind2nd(cellAt, colAssay), cellsL.Assay.Set),
-		F.Flow2(F.Bind2nd(cellAt, colAssayTerm), cellsL.AssayTerm.Set),
-		F.Flow2(F.Bind2nd(cellAt, colEnv), cellsL.Env.Set),
-		F.Flow2(F.Bind2nd(cellAt, colEnvTerm), cellsL.EnvTerm.Set),
-		F.Flow2(F.Bind2nd(cellAt, colReference), cellsL.Reference.Set),
-		F.Flow2(F.Bind2nd(cellAt, colDeleted), cellsL.Deleted.Set),
-		F.Flow2(F.Bind2nd(cellAt, colCurator), cellsL.Curator.Set),
-	})
-
 	// recordHeader is the header of phenotype.csv and new-strain.csv. It
 	// follows the order of recordFields.
 	recordHeader = []string{
@@ -97,6 +79,25 @@ var (
 		"source_file", "source_row", "severity", "code", "field", "raw_value",
 	}
 )
+
+// toCells builds Cells from a row in internal column order.
+func toCells(cols []string) Cells {
+	return F.Pipe12(
+		Cells{},
+		cellsL.Strain.Set(cellAt(cols, colStrain)),
+		cellsL.Descriptor.Set(cellAt(cols, colDescriptor)),
+		cellsL.Pheno.Set(cellAt(cols, colPheno)),
+		cellsL.PhenoTerm.Set(cellAt(cols, colPhenoTerm)),
+		cellsL.Note.Set(cellAt(cols, colNote)),
+		cellsL.Assay.Set(cellAt(cols, colAssay)),
+		cellsL.AssayTerm.Set(cellAt(cols, colAssayTerm)),
+		cellsL.Env.Set(cellAt(cols, colEnv)),
+		cellsL.EnvTerm.Set(cellAt(cols, colEnvTerm)),
+		cellsL.Reference.Set(cellAt(cols, colReference)),
+		cellsL.Deleted.Set(cellAt(cols, colDeleted)),
+		cellsL.Curator.Set(cellAt(cols, colCurator)),
+	)
+}
 
 // cellAt returns the cell at index i, or an empty cell when the row is
 // short or i is negative.

@@ -31,7 +31,7 @@ func force[A any](ioe IOE.IOEither[error, A]) (A, error) { return E.UnwrapError(
 
 // dataRow builds a row in the extended layout with the production aligner.
 func dataRow(cells ...string) SourceRow {
-	return toSourceRow(newLine("Phenotype_annotation_T.xlsx", LayoutExtended, firstDataRow, cells))
+	return toSourceRow("Phenotype_annotation_T.xlsx", LayoutExtended, firstDataRow, cells)
 }
 
 func fixture(t *testing.T, path string, rows ...[]string) {
@@ -131,9 +131,9 @@ func TestHeader(t *testing.T) {
 }
 
 func TestAlignShortRow(t *testing.T) {
-	r := toSourceRow(newLine("a.xlsx", LayoutShort, 4, []string{
+	r := toSourceRow("a.xlsx", LayoutShort, 4, []string{
 		" DBS0000001 ", "DDPHENO:0000001", "", "", "", "", "", "", "1", "a@b.org", "", "x",
-	}))
+	})
 	if r.Origin.Row != 4 || r.Raw.Strain != " DBS0000001 " || r.Clean.Strain != "DBS0000001" {
 		t.Fatal(r)
 	}

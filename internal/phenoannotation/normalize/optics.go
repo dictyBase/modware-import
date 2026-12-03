@@ -18,7 +18,6 @@ var (
 	optionsL = MakeOptionsLenses()
 	stateL   = MakeStateLenses()
 	ruleL    = MakeruleLenses()
-	lineL    = MakelineLenses()
 	requestL = MakesheetRequestLenses()
 
 	// State to options.

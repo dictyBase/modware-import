@@ -8,38 +8,20 @@ import (
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
-	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	P "github.com/IBM/fp-go/v2/predicate"
 	Str "github.com/IBM/fp-go/v2/string"
-	endoutils "github.com/dictyBase/fp-go-loom/endomorphism"
 	"github.com/xuri/excelize/v2"
 )
 
 var (
-	// lineOrigin is the source file and the row number of a line.
-	lineOrigin = endoutils.BuildFrom([]func(line) En.Endomorphism[Origin]{
-		F.Flow2(lineL.File.Get, originL.File.Set),
-		F.Flow2(lineL.Row.Get, originL.Row.Set),
-	})
-
-	// toSourceRow keeps the raw cells and a trimmed copy. The trimmed copy
-	// goes into the checks and the records. The raw copy goes into the
-	// diagnostics.
-	toSourceRow = endoutils.BuildFrom([]func(line) En.Endomorphism[SourceRow]{
-		F.Flow2(lineOrigin, rowL.Origin.Set),
-		F.Flow3(expandCells, toCells, rowL.Raw.Set),
-		F.Flow4(expandCells, A.Map(strings.TrimSpace), toCells, rowL.Clean.Set),
-		F.Flow2(overflow, rowL.Extra.Set),
-	})
-
 	wantsSheet = F.Pipe1(Str.IsNonEmpty, P.ContraMap(requestL.Want.Get))
 	// chooseSheet uses the first worksheet when the option is empty.
 	chooseSheet = F.Pipe1(wantsSheet, P.Fold(firstSheet, namedSheet))
 
-	makeLine  = F.Bind12of4(dataLine)
+	makeRow   = F.Bind12of4(rowAt)
 	foldSheet = F.Bind12of3(foldRows)
 )
 
@@ -50,32 +32,35 @@ func openWorkbook(path string) IOE.IOEither[error, *excelize.File] {
 	})
 }
 
-// expandCells puts the cells of one line in internal column order.
-func expandCells(l line) []string {
+// expandCells puts the cells of one row in internal column order.
+func expandCells(layout Layout, cells []string) []string {
 	return F.Pipe1(
-		layoutColumns[lineL.Layout.Get(l)],
-		A.Map(F.Bind1st(cellAt, lineL.Cells.Get(l))),
+		layoutColumns[layout],
+		A.Map(F.Bind1st(cellAt, cells)),
 	)
 }
 
 // overflow returns the first nonblank cell after the last header column.
-func overflow(l line) string {
-	return F.Pipe3(
-		l,
-		lineL.Cells.Get,
-		A.SliceRight[string](layoutWidth[lineL.Layout.Get(l)]),
+func overflow(layout Layout, cells []string) string {
+	return F.Pipe2(
+		cells,
+		A.SliceRight[string](layoutWidth[layout]),
 		firstNonblank,
 	)
 }
 
-// newLine records one data row as read.
-func newLine(file string, layout Layout, row int, cells []string) line {
+// toSourceRow aligns one raw worksheet row to the internal column order,
+// keeping both raw cells (for diagnostics) and trimmed cells (for checks).
+func toSourceRow(file string, layout Layout, row int, cells []string) SourceRow {
+	expanded := expandCells(layout, cells)
+	trimmed := F.Pipe1(expanded, A.Map(strings.TrimSpace))
+
 	return F.Pipe4(
-		line{},
-		lineL.File.Set(file),
-		lineL.Layout.Set(layout),
-		lineL.Row.Set(row),
-		lineL.Cells.Set(cells),
+		SourceRow{},
+		rowL.Origin.Set(F.Pipe2(Origin{}, originL.File.Set(file), originL.Row.Set(row))),
+		rowL.Raw.Set(toCells(expanded)),
+		rowL.Clean.Set(toCells(trimmed)),
+		rowL.Extra.Set(overflow(layout, cells)),
 	)
 }
 
@@ -106,9 +91,9 @@ func getRows(book *excelize.File, name string) IOE.IOEither[error, [][]string] {
 	})
 }
 
-// dataLine builds a line for the i-th data row (0-based after the header).
-func dataLine(file string, layout Layout, idx int, cells []string) line {
-	return newLine(file, layout, idx+firstDataRow, cells)
+// rowAt builds a SourceRow for the i-th data row (0-based after the header).
+func rowAt(file string, layout Layout, idx int, cells []string) SourceRow {
+	return toSourceRow(file, layout, idx+firstDataRow, cells)
 }
 
 // foldRows converts data rows (rows[1:]) into a Batch under layout.
@@ -116,7 +101,7 @@ func foldRows(file string, rows [][]string, layout Layout) Batch {
 	return F.Pipe3(
 		rows,
 		A.SliceRight[[]string](1),
-		A.MapWithIndex(makeLine(file, layout)),
+		A.MapWithIndex(makeRow(file, layout)),
 		A.Reduce(addRow, Batch{}),
 	)
 }
