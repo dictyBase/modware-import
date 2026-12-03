@@ -2,17 +2,19 @@ package normalize
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
+	EQ "github.com/IBM/fp-go/v2/eq"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
+	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
 	Str "github.com/IBM/fp-go/v2/string"
+	MO "github.com/dictyBase/fp-go-loom/matchopt"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -21,8 +23,17 @@ var (
 	// chooseSheet uses the first worksheet when the option is empty.
 	chooseSheet = F.Pipe1(wantsSheet, P.Fold(firstSheet, namedSheet))
 
-	makeRow   = F.Bind12of4(rowAt)
-	foldSheet = F.Bind12of3(foldRows)
+	isShortLayout    = F.Pipe1(LayoutShort, EQ.Equals(layoutEq))
+	isExtendedLayout = F.Pipe1(LayoutExtended, EQ.Equals(layoutEq))
+
+	// rowParser picks the row-to-Record parser for the worksheet layout.
+	rowParser = MO.Match(
+		F.Constant1[[]string](Record{}),
+		[]O.Kleisli[Layout, func([]string) Record]{
+			MO.Const(isShortLayout, shortRecord),
+			MO.Const(isExtendedLayout, extendedRecord),
+		},
+	)
 )
 
 // openWorkbook lazily opens the workbook at path.
@@ -30,38 +41,6 @@ func openWorkbook(path string) IOE.IOEither[error, *excelize.File] {
 	return IOE.TryCatchError(func() (*excelize.File, error) {
 		return excelize.OpenFile(path)
 	})
-}
-
-// expandCells puts the cells of one row in internal column order.
-func expandCells(layout Layout, cells []string) []string {
-	return F.Pipe1(
-		layoutColumns[layout],
-		A.Map(F.Bind1st(cellAt, cells)),
-	)
-}
-
-// overflow returns the first nonblank cell after the last header column.
-func overflow(layout Layout, cells []string) string {
-	return F.Pipe2(
-		cells,
-		A.SliceRight[string](layoutWidth[layout]),
-		firstNonblank,
-	)
-}
-
-// toSourceRow aligns one raw worksheet row to the internal column order,
-// keeping both raw cells (for diagnostics) and trimmed cells (for checks).
-func toSourceRow(file string, layout Layout, row int, cells []string) SourceRow {
-	expanded := expandCells(layout, cells)
-	trimmed := F.Pipe1(expanded, A.Map(strings.TrimSpace))
-
-	return F.Pipe4(
-		SourceRow{},
-		rowL.Origin.Set(F.Pipe2(Origin{}, originL.File.Set(file), originL.Row.Set(row))),
-		rowL.Raw.Set(toCells(expanded)),
-		rowL.Clean.Set(toCells(trimmed)),
-		rowL.Extra.Set(overflow(layout, cells)),
-	)
 }
 
 func missingSheet(want string) error { return fmt.Errorf("missing worksheet %q", want) }
@@ -91,29 +70,27 @@ func getRows(book *excelize.File, name string) IOE.IOEither[error, [][]string] {
 	})
 }
 
-// rowAt builds a SourceRow for the i-th data row (0-based after the header).
-func rowAt(file string, layout Layout, idx int, cells []string) SourceRow {
-	return toSourceRow(file, layout, idx+firstDataRow, cells)
-}
-
-// foldRows converts data rows (rows[1:]) into a Batch under layout.
-func foldRows(file string, rows [][]string, layout Layout) Batch {
-	return F.Pipe3(
+// foldRows drops the header, trims cells, maps rows to Records by layout,
+// filters valid records, and splits them into a Batch.
+func foldRows(rows [][]string, layout Layout) Batch {
+	return F.Pipe5(
 		rows,
 		A.SliceRight[[]string](1),
-		A.MapWithIndex(makeRow(file, layout)),
-		A.Reduce(addRow, Batch{}),
+		A.Map(A.Map(strings.TrimSpace)),
+		A.Map(rowParser(layout)),
+		A.Filter(validRecord),
+		toBatch,
 	)
 }
 
 // parseRows decodes the header on row 1 and folds the remaining rows into a Batch.
-func parseRows(file string, rows [][]string) E.Either[error, Batch] {
+func parseRows(rows [][]string) E.Either[error, Batch] {
 	return F.Pipe4(
 		rows,
 		A.Head[[]string],
 		E.FromOption[[]string](F.Constant(errNoHeader)),
 		E.Chain(decodeHeader),
-		E.Map[error](foldSheet(file, rows)),
+		E.Map[error](F.Bind1st(foldRows, rows)),
 	)
 }
 
@@ -140,7 +117,7 @@ func (s State) readBook(book *excelize.File) IOE.IOEither[error, Batch] {
 		IOE.Of[error, []string],
 		IOE.ChainEitherK(F.Bind1st(pickSheet, stateSheet.Get(s))),
 		IOE.Chain(F.Bind1st(getRows, book)),
-		IOE.ChainEitherK(F.Bind1st(parseRows, filepath.Base(book.Path))),
+		IOE.ChainEitherK(parseRows),
 	)
 }
 

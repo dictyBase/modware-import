@@ -3,16 +3,12 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"testing"
 
-	E "github.com/IBM/fp-go/v2/either"
 	cli "github.com/urfave/cli/v3"
-
-	norm "github.com/dictyBase/modware-import/internal/phenoannotation/normalize"
 )
 
 func TestCancelledRun(t *testing.T) {
@@ -40,25 +36,12 @@ func TestCancelledRun(t *testing.T) {
 
 func TestExitCode(t *testing.T) {
 	cases := map[error]int{
-		nil:                                  exitOK,
-		ErrReview:                            exitReview,
-		fmt.Errorf("wrapped: %w", ErrReview): exitReview,
-		io.ErrUnexpectedEOF:                  exitFailed,
+		nil:                 exitOK,
+		io.ErrUnexpectedEOF: exitFailed,
 	}
 	for err, want := range cases {
 		if got := ExitCode(err); got != want {
 			t.Fatalf("%v: got %d want %d", err, got, want)
 		}
-	}
-}
-
-func TestReviewStatus(t *testing.T) {
-	var s norm.State
-	if E.IsLeft(requireNoRejects(s)) {
-		t.Fatal("clean batch rejected")
-	}
-	_, err := E.UnwrapError(requireNoRejects(stateRejected.Set(1)(s)))
-	if !errors.Is(err, ErrReview) {
-		t.Fatal(err)
 	}
 }

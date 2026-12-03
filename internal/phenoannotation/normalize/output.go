@@ -25,12 +25,11 @@ var (
 	renamePath = IOE.Eitherize2(renameNew)
 )
 
-// batchFiles returns the three output files of a batch in dir.
+// batchFiles returns the two output files of a batch in dir.
 func batchFiles(dir string, b Batch) []Output {
 	return []Output{
 		PR.MakePair(filepath.Join(dir, "phenotype.csv"), recordRows(batchL.Existing.Get(b))),
 		PR.MakePair(filepath.Join(dir, "new-strain.csv"), recordRows(batchL.New.Get(b))),
-		PR.MakePair(filepath.Join(dir, "rejects.csv"), diagnosticRows(batchL.Issues.Get(b))),
 	}
 }
 

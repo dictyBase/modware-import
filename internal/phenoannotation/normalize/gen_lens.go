@@ -10,939 +10,13 @@ import (
 	__lens_option "github.com/IBM/fp-go/v2/optics/lens/option"
 	__prism "github.com/IBM/fp-go/v2/optics/prism"
 	__option "github.com/IBM/fp-go/v2/option"
-	P "github.com/IBM/fp-go/v2/predicate"
 )
-
-// OriginLenses provides [lenses] for accessing fields of [Origin]
-//
-// [lenses]: __lens.Lens
-type OriginLenses struct {
-	// mandatory fields
-	File __lens.Lens[Origin, string]
-	Row  __lens.Lens[Origin, int]
-	// optional fields
-	FileO __lens_option.LensO[Origin, string]
-	RowO  __lens_option.LensO[Origin, int]
-}
-
-// OriginRefLenses provides [lenses] for accessing fields of [Origin] via a reference to [Origin]
-//
-// [lenses]: __lens.Lens
-type OriginRefLenses struct {
-	// mandatory fields
-	File __lens.Lens[*Origin, string]
-	Row  __lens.Lens[*Origin, int]
-	// optional fields
-	FileO __lens_option.LensO[*Origin, string]
-	RowO  __lens_option.LensO[*Origin, int]
-}
-
-// OriginPrisms provides [prisms] for accessing fields of [Origin]
-//
-// [prisms]: __prism.Prism
-type OriginPrisms struct {
-	File __prism.Prism[Origin, string]
-	Row  __prism.Prism[Origin, int]
-}
-
-// OriginRefPrisms provides [prisms] for accessing fields of [Origin] via a reference to [Origin]
-//
-// [prisms]: __prism.Prism
-type OriginRefPrisms struct {
-	File __prism.Prism[*Origin, string]
-	Row  __prism.Prism[*Origin, int]
-}
-
-// MakeOriginLenses creates a new [OriginLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeOriginLenses() OriginLenses {
-	// mandatory lenses
-	lensFile := __lens.MakeLensWithName(
-		func(s Origin) string { return s.File },
-		func(s Origin, v string) Origin { s.File = v; return s },
-		"Origin.File",
-	)
-	lensRow := __lens.MakeLensWithName(
-		func(s Origin) int { return s.Row },
-		func(s Origin, v int) Origin { s.Row = v; return s },
-		"Origin.Row",
-	)
-	// optional lenses
-	lensFileO := __lens_option.FromIso[Origin](__iso_option.FromZero[string]())(lensFile)
-	lensRowO := __lens_option.FromIso[Origin](__iso_option.FromZero[int]())(lensRow)
-	return OriginLenses{
-		// mandatory lenses
-		File: lensFile,
-		Row:  lensRow,
-		// optional lenses
-		FileO: lensFileO,
-		RowO:  lensRowO,
-	}
-}
-
-// MakeOriginRefLenses creates a new [OriginRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeOriginRefLenses() OriginRefLenses {
-	// mandatory lenses
-	lensFile := __lens.MakeLensStrictWithName(
-		func(s *Origin) string { return s.File },
-		func(s *Origin, v string) *Origin { s.File = v; return s },
-		"(*Origin).File",
-	)
-	lensRow := __lens.MakeLensStrictWithName(
-		func(s *Origin) int { return s.Row },
-		func(s *Origin, v int) *Origin { s.Row = v; return s },
-		"(*Origin).Row",
-	)
-	// optional lenses
-	lensFileO := __lens_option.FromIso[*Origin](__iso_option.FromZero[string]())(lensFile)
-	lensRowO := __lens_option.FromIso[*Origin](__iso_option.FromZero[int]())(lensRow)
-	return OriginRefLenses{
-		// mandatory lenses
-		File: lensFile,
-		Row:  lensRow,
-		// optional lenses
-		FileO: lensFileO,
-		RowO:  lensRowO,
-	}
-}
-
-// MakeOriginPrisms creates a new [OriginPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeOriginPrisms() OriginPrisms {
-	_fromNonZeroFile := __option.FromNonZero[string]()
-	_prismFile := __prism.MakePrismWithName(
-		func(s Origin) __option.Option[string] { return _fromNonZeroFile(s.File) },
-		func(v string) Origin {
-			return Origin{File: v}
-		},
-		"Origin.File",
-	)
-	_fromNonZeroRow := __option.FromNonZero[int]()
-	_prismRow := __prism.MakePrismWithName(
-		func(s Origin) __option.Option[int] { return _fromNonZeroRow(s.Row) },
-		func(v int) Origin {
-			return Origin{Row: v}
-		},
-		"Origin.Row",
-	)
-	return OriginPrisms{
-		File: _prismFile,
-		Row:  _prismRow,
-	}
-}
-
-// MakeOriginRefPrisms creates a new [OriginRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeOriginRefPrisms() OriginRefPrisms {
-	_fromNonZeroFile := __option.FromNonZero[string]()
-	_prismFile := __prism.MakePrismWithName(
-		func(s *Origin) __option.Option[string] { return _fromNonZeroFile(s.File) },
-		func(v string) *Origin {
-			return &Origin{File: v}
-		},
-		"Origin.File",
-	)
-	_fromNonZeroRow := __option.FromNonZero[int]()
-	_prismRow := __prism.MakePrismWithName(
-		func(s *Origin) __option.Option[int] { return _fromNonZeroRow(s.Row) },
-		func(v int) *Origin {
-			return &Origin{Row: v}
-		},
-		"Origin.Row",
-	)
-	return OriginRefPrisms{
-		File: _prismFile,
-		Row:  _prismRow,
-	}
-}
-
-// CellsLenses provides [lenses] for accessing fields of [Cells]
-//
-// [lenses]: __lens.Lens
-type CellsLenses struct {
-	// mandatory fields
-	Strain     __lens.Lens[Cells, string]
-	Descriptor __lens.Lens[Cells, string]
-	Pheno      __lens.Lens[Cells, string]
-	PhenoTerm  __lens.Lens[Cells, string]
-	Note       __lens.Lens[Cells, string]
-	Assay      __lens.Lens[Cells, string]
-	AssayTerm  __lens.Lens[Cells, string]
-	Env        __lens.Lens[Cells, string]
-	EnvTerm    __lens.Lens[Cells, string]
-	Reference  __lens.Lens[Cells, string]
-	Deleted    __lens.Lens[Cells, string]
-	Curator    __lens.Lens[Cells, string]
-	// optional fields
-	StrainO     __lens_option.LensO[Cells, string]
-	DescriptorO __lens_option.LensO[Cells, string]
-	PhenoO      __lens_option.LensO[Cells, string]
-	PhenoTermO  __lens_option.LensO[Cells, string]
-	NoteO       __lens_option.LensO[Cells, string]
-	AssayO      __lens_option.LensO[Cells, string]
-	AssayTermO  __lens_option.LensO[Cells, string]
-	EnvO        __lens_option.LensO[Cells, string]
-	EnvTermO    __lens_option.LensO[Cells, string]
-	ReferenceO  __lens_option.LensO[Cells, string]
-	DeletedO    __lens_option.LensO[Cells, string]
-	CuratorO    __lens_option.LensO[Cells, string]
-}
-
-// CellsRefLenses provides [lenses] for accessing fields of [Cells] via a reference to [Cells]
-//
-// [lenses]: __lens.Lens
-type CellsRefLenses struct {
-	// mandatory fields
-	Strain     __lens.Lens[*Cells, string]
-	Descriptor __lens.Lens[*Cells, string]
-	Pheno      __lens.Lens[*Cells, string]
-	PhenoTerm  __lens.Lens[*Cells, string]
-	Note       __lens.Lens[*Cells, string]
-	Assay      __lens.Lens[*Cells, string]
-	AssayTerm  __lens.Lens[*Cells, string]
-	Env        __lens.Lens[*Cells, string]
-	EnvTerm    __lens.Lens[*Cells, string]
-	Reference  __lens.Lens[*Cells, string]
-	Deleted    __lens.Lens[*Cells, string]
-	Curator    __lens.Lens[*Cells, string]
-	// optional fields
-	StrainO     __lens_option.LensO[*Cells, string]
-	DescriptorO __lens_option.LensO[*Cells, string]
-	PhenoO      __lens_option.LensO[*Cells, string]
-	PhenoTermO  __lens_option.LensO[*Cells, string]
-	NoteO       __lens_option.LensO[*Cells, string]
-	AssayO      __lens_option.LensO[*Cells, string]
-	AssayTermO  __lens_option.LensO[*Cells, string]
-	EnvO        __lens_option.LensO[*Cells, string]
-	EnvTermO    __lens_option.LensO[*Cells, string]
-	ReferenceO  __lens_option.LensO[*Cells, string]
-	DeletedO    __lens_option.LensO[*Cells, string]
-	CuratorO    __lens_option.LensO[*Cells, string]
-}
-
-// CellsPrisms provides [prisms] for accessing fields of [Cells]
-//
-// [prisms]: __prism.Prism
-type CellsPrisms struct {
-	Strain     __prism.Prism[Cells, string]
-	Descriptor __prism.Prism[Cells, string]
-	Pheno      __prism.Prism[Cells, string]
-	PhenoTerm  __prism.Prism[Cells, string]
-	Note       __prism.Prism[Cells, string]
-	Assay      __prism.Prism[Cells, string]
-	AssayTerm  __prism.Prism[Cells, string]
-	Env        __prism.Prism[Cells, string]
-	EnvTerm    __prism.Prism[Cells, string]
-	Reference  __prism.Prism[Cells, string]
-	Deleted    __prism.Prism[Cells, string]
-	Curator    __prism.Prism[Cells, string]
-}
-
-// CellsRefPrisms provides [prisms] for accessing fields of [Cells] via a reference to [Cells]
-//
-// [prisms]: __prism.Prism
-type CellsRefPrisms struct {
-	Strain     __prism.Prism[*Cells, string]
-	Descriptor __prism.Prism[*Cells, string]
-	Pheno      __prism.Prism[*Cells, string]
-	PhenoTerm  __prism.Prism[*Cells, string]
-	Note       __prism.Prism[*Cells, string]
-	Assay      __prism.Prism[*Cells, string]
-	AssayTerm  __prism.Prism[*Cells, string]
-	Env        __prism.Prism[*Cells, string]
-	EnvTerm    __prism.Prism[*Cells, string]
-	Reference  __prism.Prism[*Cells, string]
-	Deleted    __prism.Prism[*Cells, string]
-	Curator    __prism.Prism[*Cells, string]
-}
-
-// MakeCellsLenses creates a new [CellsLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeCellsLenses() CellsLenses {
-	// mandatory lenses
-	lensStrain := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Strain },
-		func(s Cells, v string) Cells { s.Strain = v; return s },
-		"Cells.Strain",
-	)
-	lensDescriptor := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Descriptor },
-		func(s Cells, v string) Cells { s.Descriptor = v; return s },
-		"Cells.Descriptor",
-	)
-	lensPheno := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Pheno },
-		func(s Cells, v string) Cells { s.Pheno = v; return s },
-		"Cells.Pheno",
-	)
-	lensPhenoTerm := __lens.MakeLensWithName(
-		func(s Cells) string { return s.PhenoTerm },
-		func(s Cells, v string) Cells { s.PhenoTerm = v; return s },
-		"Cells.PhenoTerm",
-	)
-	lensNote := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Note },
-		func(s Cells, v string) Cells { s.Note = v; return s },
-		"Cells.Note",
-	)
-	lensAssay := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Assay },
-		func(s Cells, v string) Cells { s.Assay = v; return s },
-		"Cells.Assay",
-	)
-	lensAssayTerm := __lens.MakeLensWithName(
-		func(s Cells) string { return s.AssayTerm },
-		func(s Cells, v string) Cells { s.AssayTerm = v; return s },
-		"Cells.AssayTerm",
-	)
-	lensEnv := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Env },
-		func(s Cells, v string) Cells { s.Env = v; return s },
-		"Cells.Env",
-	)
-	lensEnvTerm := __lens.MakeLensWithName(
-		func(s Cells) string { return s.EnvTerm },
-		func(s Cells, v string) Cells { s.EnvTerm = v; return s },
-		"Cells.EnvTerm",
-	)
-	lensReference := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Reference },
-		func(s Cells, v string) Cells { s.Reference = v; return s },
-		"Cells.Reference",
-	)
-	lensDeleted := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Deleted },
-		func(s Cells, v string) Cells { s.Deleted = v; return s },
-		"Cells.Deleted",
-	)
-	lensCurator := __lens.MakeLensWithName(
-		func(s Cells) string { return s.Curator },
-		func(s Cells, v string) Cells { s.Curator = v; return s },
-		"Cells.Curator",
-	)
-	// optional lenses
-	lensStrainO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensStrain)
-	lensDescriptorO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensDescriptor)
-	lensPhenoO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensPheno)
-	lensPhenoTermO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensPhenoTerm)
-	lensNoteO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensNote)
-	lensAssayO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensAssay)
-	lensAssayTermO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensAssayTerm)
-	lensEnvO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensEnv)
-	lensEnvTermO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensEnvTerm)
-	lensReferenceO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensReference)
-	lensDeletedO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensDeleted)
-	lensCuratorO := __lens_option.FromIso[Cells](__iso_option.FromZero[string]())(lensCurator)
-	return CellsLenses{
-		// mandatory lenses
-		Strain:     lensStrain,
-		Descriptor: lensDescriptor,
-		Pheno:      lensPheno,
-		PhenoTerm:  lensPhenoTerm,
-		Note:       lensNote,
-		Assay:      lensAssay,
-		AssayTerm:  lensAssayTerm,
-		Env:        lensEnv,
-		EnvTerm:    lensEnvTerm,
-		Reference:  lensReference,
-		Deleted:    lensDeleted,
-		Curator:    lensCurator,
-		// optional lenses
-		StrainO:     lensStrainO,
-		DescriptorO: lensDescriptorO,
-		PhenoO:      lensPhenoO,
-		PhenoTermO:  lensPhenoTermO,
-		NoteO:       lensNoteO,
-		AssayO:      lensAssayO,
-		AssayTermO:  lensAssayTermO,
-		EnvO:        lensEnvO,
-		EnvTermO:    lensEnvTermO,
-		ReferenceO:  lensReferenceO,
-		DeletedO:    lensDeletedO,
-		CuratorO:    lensCuratorO,
-	}
-}
-
-// MakeCellsRefLenses creates a new [CellsRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeCellsRefLenses() CellsRefLenses {
-	// mandatory lenses
-	lensStrain := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Strain },
-		func(s *Cells, v string) *Cells { s.Strain = v; return s },
-		"(*Cells).Strain",
-	)
-	lensDescriptor := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Descriptor },
-		func(s *Cells, v string) *Cells { s.Descriptor = v; return s },
-		"(*Cells).Descriptor",
-	)
-	lensPheno := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Pheno },
-		func(s *Cells, v string) *Cells { s.Pheno = v; return s },
-		"(*Cells).Pheno",
-	)
-	lensPhenoTerm := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.PhenoTerm },
-		func(s *Cells, v string) *Cells { s.PhenoTerm = v; return s },
-		"(*Cells).PhenoTerm",
-	)
-	lensNote := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Note },
-		func(s *Cells, v string) *Cells { s.Note = v; return s },
-		"(*Cells).Note",
-	)
-	lensAssay := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Assay },
-		func(s *Cells, v string) *Cells { s.Assay = v; return s },
-		"(*Cells).Assay",
-	)
-	lensAssayTerm := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.AssayTerm },
-		func(s *Cells, v string) *Cells { s.AssayTerm = v; return s },
-		"(*Cells).AssayTerm",
-	)
-	lensEnv := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Env },
-		func(s *Cells, v string) *Cells { s.Env = v; return s },
-		"(*Cells).Env",
-	)
-	lensEnvTerm := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.EnvTerm },
-		func(s *Cells, v string) *Cells { s.EnvTerm = v; return s },
-		"(*Cells).EnvTerm",
-	)
-	lensReference := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Reference },
-		func(s *Cells, v string) *Cells { s.Reference = v; return s },
-		"(*Cells).Reference",
-	)
-	lensDeleted := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Deleted },
-		func(s *Cells, v string) *Cells { s.Deleted = v; return s },
-		"(*Cells).Deleted",
-	)
-	lensCurator := __lens.MakeLensStrictWithName(
-		func(s *Cells) string { return s.Curator },
-		func(s *Cells, v string) *Cells { s.Curator = v; return s },
-		"(*Cells).Curator",
-	)
-	// optional lenses
-	lensStrainO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensStrain)
-	lensDescriptorO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensDescriptor)
-	lensPhenoO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensPheno)
-	lensPhenoTermO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensPhenoTerm)
-	lensNoteO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensNote)
-	lensAssayO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensAssay)
-	lensAssayTermO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensAssayTerm)
-	lensEnvO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensEnv)
-	lensEnvTermO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensEnvTerm)
-	lensReferenceO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensReference)
-	lensDeletedO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensDeleted)
-	lensCuratorO := __lens_option.FromIso[*Cells](__iso_option.FromZero[string]())(lensCurator)
-	return CellsRefLenses{
-		// mandatory lenses
-		Strain:     lensStrain,
-		Descriptor: lensDescriptor,
-		Pheno:      lensPheno,
-		PhenoTerm:  lensPhenoTerm,
-		Note:       lensNote,
-		Assay:      lensAssay,
-		AssayTerm:  lensAssayTerm,
-		Env:        lensEnv,
-		EnvTerm:    lensEnvTerm,
-		Reference:  lensReference,
-		Deleted:    lensDeleted,
-		Curator:    lensCurator,
-		// optional lenses
-		StrainO:     lensStrainO,
-		DescriptorO: lensDescriptorO,
-		PhenoO:      lensPhenoO,
-		PhenoTermO:  lensPhenoTermO,
-		NoteO:       lensNoteO,
-		AssayO:      lensAssayO,
-		AssayTermO:  lensAssayTermO,
-		EnvO:        lensEnvO,
-		EnvTermO:    lensEnvTermO,
-		ReferenceO:  lensReferenceO,
-		DeletedO:    lensDeletedO,
-		CuratorO:    lensCuratorO,
-	}
-}
-
-// MakeCellsPrisms creates a new [CellsPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeCellsPrisms() CellsPrisms {
-	_fromNonZeroStrain := __option.FromNonZero[string]()
-	_prismStrain := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroStrain(s.Strain) },
-		func(v string) Cells {
-			return Cells{Strain: v}
-		},
-		"Cells.Strain",
-	)
-	_fromNonZeroDescriptor := __option.FromNonZero[string]()
-	_prismDescriptor := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroDescriptor(s.Descriptor) },
-		func(v string) Cells {
-			return Cells{Descriptor: v}
-		},
-		"Cells.Descriptor",
-	)
-	_fromNonZeroPheno := __option.FromNonZero[string]()
-	_prismPheno := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroPheno(s.Pheno) },
-		func(v string) Cells {
-			return Cells{Pheno: v}
-		},
-		"Cells.Pheno",
-	)
-	_fromNonZeroPhenoTerm := __option.FromNonZero[string]()
-	_prismPhenoTerm := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroPhenoTerm(s.PhenoTerm) },
-		func(v string) Cells {
-			return Cells{PhenoTerm: v}
-		},
-		"Cells.PhenoTerm",
-	)
-	_fromNonZeroNote := __option.FromNonZero[string]()
-	_prismNote := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroNote(s.Note) },
-		func(v string) Cells {
-			return Cells{Note: v}
-		},
-		"Cells.Note",
-	)
-	_fromNonZeroAssay := __option.FromNonZero[string]()
-	_prismAssay := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroAssay(s.Assay) },
-		func(v string) Cells {
-			return Cells{Assay: v}
-		},
-		"Cells.Assay",
-	)
-	_fromNonZeroAssayTerm := __option.FromNonZero[string]()
-	_prismAssayTerm := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroAssayTerm(s.AssayTerm) },
-		func(v string) Cells {
-			return Cells{AssayTerm: v}
-		},
-		"Cells.AssayTerm",
-	)
-	_fromNonZeroEnv := __option.FromNonZero[string]()
-	_prismEnv := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroEnv(s.Env) },
-		func(v string) Cells {
-			return Cells{Env: v}
-		},
-		"Cells.Env",
-	)
-	_fromNonZeroEnvTerm := __option.FromNonZero[string]()
-	_prismEnvTerm := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroEnvTerm(s.EnvTerm) },
-		func(v string) Cells {
-			return Cells{EnvTerm: v}
-		},
-		"Cells.EnvTerm",
-	)
-	_fromNonZeroReference := __option.FromNonZero[string]()
-	_prismReference := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroReference(s.Reference) },
-		func(v string) Cells {
-			return Cells{Reference: v}
-		},
-		"Cells.Reference",
-	)
-	_fromNonZeroDeleted := __option.FromNonZero[string]()
-	_prismDeleted := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroDeleted(s.Deleted) },
-		func(v string) Cells {
-			return Cells{Deleted: v}
-		},
-		"Cells.Deleted",
-	)
-	_fromNonZeroCurator := __option.FromNonZero[string]()
-	_prismCurator := __prism.MakePrismWithName(
-		func(s Cells) __option.Option[string] { return _fromNonZeroCurator(s.Curator) },
-		func(v string) Cells {
-			return Cells{Curator: v}
-		},
-		"Cells.Curator",
-	)
-	return CellsPrisms{
-		Strain:     _prismStrain,
-		Descriptor: _prismDescriptor,
-		Pheno:      _prismPheno,
-		PhenoTerm:  _prismPhenoTerm,
-		Note:       _prismNote,
-		Assay:      _prismAssay,
-		AssayTerm:  _prismAssayTerm,
-		Env:        _prismEnv,
-		EnvTerm:    _prismEnvTerm,
-		Reference:  _prismReference,
-		Deleted:    _prismDeleted,
-		Curator:    _prismCurator,
-	}
-}
-
-// MakeCellsRefPrisms creates a new [CellsRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeCellsRefPrisms() CellsRefPrisms {
-	_fromNonZeroStrain := __option.FromNonZero[string]()
-	_prismStrain := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroStrain(s.Strain) },
-		func(v string) *Cells {
-			return &Cells{Strain: v}
-		},
-		"Cells.Strain",
-	)
-	_fromNonZeroDescriptor := __option.FromNonZero[string]()
-	_prismDescriptor := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroDescriptor(s.Descriptor) },
-		func(v string) *Cells {
-			return &Cells{Descriptor: v}
-		},
-		"Cells.Descriptor",
-	)
-	_fromNonZeroPheno := __option.FromNonZero[string]()
-	_prismPheno := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroPheno(s.Pheno) },
-		func(v string) *Cells {
-			return &Cells{Pheno: v}
-		},
-		"Cells.Pheno",
-	)
-	_fromNonZeroPhenoTerm := __option.FromNonZero[string]()
-	_prismPhenoTerm := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroPhenoTerm(s.PhenoTerm) },
-		func(v string) *Cells {
-			return &Cells{PhenoTerm: v}
-		},
-		"Cells.PhenoTerm",
-	)
-	_fromNonZeroNote := __option.FromNonZero[string]()
-	_prismNote := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroNote(s.Note) },
-		func(v string) *Cells {
-			return &Cells{Note: v}
-		},
-		"Cells.Note",
-	)
-	_fromNonZeroAssay := __option.FromNonZero[string]()
-	_prismAssay := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroAssay(s.Assay) },
-		func(v string) *Cells {
-			return &Cells{Assay: v}
-		},
-		"Cells.Assay",
-	)
-	_fromNonZeroAssayTerm := __option.FromNonZero[string]()
-	_prismAssayTerm := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroAssayTerm(s.AssayTerm) },
-		func(v string) *Cells {
-			return &Cells{AssayTerm: v}
-		},
-		"Cells.AssayTerm",
-	)
-	_fromNonZeroEnv := __option.FromNonZero[string]()
-	_prismEnv := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroEnv(s.Env) },
-		func(v string) *Cells {
-			return &Cells{Env: v}
-		},
-		"Cells.Env",
-	)
-	_fromNonZeroEnvTerm := __option.FromNonZero[string]()
-	_prismEnvTerm := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroEnvTerm(s.EnvTerm) },
-		func(v string) *Cells {
-			return &Cells{EnvTerm: v}
-		},
-		"Cells.EnvTerm",
-	)
-	_fromNonZeroReference := __option.FromNonZero[string]()
-	_prismReference := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroReference(s.Reference) },
-		func(v string) *Cells {
-			return &Cells{Reference: v}
-		},
-		"Cells.Reference",
-	)
-	_fromNonZeroDeleted := __option.FromNonZero[string]()
-	_prismDeleted := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroDeleted(s.Deleted) },
-		func(v string) *Cells {
-			return &Cells{Deleted: v}
-		},
-		"Cells.Deleted",
-	)
-	_fromNonZeroCurator := __option.FromNonZero[string]()
-	_prismCurator := __prism.MakePrismWithName(
-		func(s *Cells) __option.Option[string] { return _fromNonZeroCurator(s.Curator) },
-		func(v string) *Cells {
-			return &Cells{Curator: v}
-		},
-		"Cells.Curator",
-	)
-	return CellsRefPrisms{
-		Strain:     _prismStrain,
-		Descriptor: _prismDescriptor,
-		Pheno:      _prismPheno,
-		PhenoTerm:  _prismPhenoTerm,
-		Note:       _prismNote,
-		Assay:      _prismAssay,
-		AssayTerm:  _prismAssayTerm,
-		Env:        _prismEnv,
-		EnvTerm:    _prismEnvTerm,
-		Reference:  _prismReference,
-		Deleted:    _prismDeleted,
-		Curator:    _prismCurator,
-	}
-}
-
-// SourceRowLenses provides [lenses] for accessing fields of [SourceRow]
-//
-// [lenses]: __lens.Lens
-type SourceRowLenses struct {
-	// mandatory fields
-	Origin __lens.Lens[SourceRow, Origin]
-	Raw    __lens.Lens[SourceRow, Cells]
-	Clean  __lens.Lens[SourceRow, Cells]
-	Extra  __lens.Lens[SourceRow, string]
-	// optional fields
-	OriginO __lens_option.LensO[SourceRow, Origin]
-	RawO    __lens_option.LensO[SourceRow, Cells]
-	CleanO  __lens_option.LensO[SourceRow, Cells]
-	ExtraO  __lens_option.LensO[SourceRow, string]
-}
-
-// SourceRowRefLenses provides [lenses] for accessing fields of [SourceRow] via a reference to [SourceRow]
-//
-// [lenses]: __lens.Lens
-type SourceRowRefLenses struct {
-	// mandatory fields
-	Origin __lens.Lens[*SourceRow, Origin]
-	Raw    __lens.Lens[*SourceRow, Cells]
-	Clean  __lens.Lens[*SourceRow, Cells]
-	Extra  __lens.Lens[*SourceRow, string]
-	// optional fields
-	OriginO __lens_option.LensO[*SourceRow, Origin]
-	RawO    __lens_option.LensO[*SourceRow, Cells]
-	CleanO  __lens_option.LensO[*SourceRow, Cells]
-	ExtraO  __lens_option.LensO[*SourceRow, string]
-}
-
-// SourceRowPrisms provides [prisms] for accessing fields of [SourceRow]
-//
-// [prisms]: __prism.Prism
-type SourceRowPrisms struct {
-	Origin __prism.Prism[SourceRow, Origin]
-	Raw    __prism.Prism[SourceRow, Cells]
-	Clean  __prism.Prism[SourceRow, Cells]
-	Extra  __prism.Prism[SourceRow, string]
-}
-
-// SourceRowRefPrisms provides [prisms] for accessing fields of [SourceRow] via a reference to [SourceRow]
-//
-// [prisms]: __prism.Prism
-type SourceRowRefPrisms struct {
-	Origin __prism.Prism[*SourceRow, Origin]
-	Raw    __prism.Prism[*SourceRow, Cells]
-	Clean  __prism.Prism[*SourceRow, Cells]
-	Extra  __prism.Prism[*SourceRow, string]
-}
-
-// MakeSourceRowLenses creates a new [SourceRowLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeSourceRowLenses() SourceRowLenses {
-	// mandatory lenses
-	lensOrigin := __lens.MakeLensWithName(
-		func(s SourceRow) Origin { return s.Origin },
-		func(s SourceRow, v Origin) SourceRow { s.Origin = v; return s },
-		"SourceRow.Origin",
-	)
-	lensRaw := __lens.MakeLensWithName(
-		func(s SourceRow) Cells { return s.Raw },
-		func(s SourceRow, v Cells) SourceRow { s.Raw = v; return s },
-		"SourceRow.Raw",
-	)
-	lensClean := __lens.MakeLensWithName(
-		func(s SourceRow) Cells { return s.Clean },
-		func(s SourceRow, v Cells) SourceRow { s.Clean = v; return s },
-		"SourceRow.Clean",
-	)
-	lensExtra := __lens.MakeLensWithName(
-		func(s SourceRow) string { return s.Extra },
-		func(s SourceRow, v string) SourceRow { s.Extra = v; return s },
-		"SourceRow.Extra",
-	)
-	// optional lenses
-	lensOriginO := __lens_option.FromIso[SourceRow](__iso_option.FromZero[Origin]())(lensOrigin)
-	lensRawO := __lens_option.FromIso[SourceRow](__iso_option.FromZero[Cells]())(lensRaw)
-	lensCleanO := __lens_option.FromIso[SourceRow](__iso_option.FromZero[Cells]())(lensClean)
-	lensExtraO := __lens_option.FromIso[SourceRow](__iso_option.FromZero[string]())(lensExtra)
-	return SourceRowLenses{
-		// mandatory lenses
-		Origin: lensOrigin,
-		Raw:    lensRaw,
-		Clean:  lensClean,
-		Extra:  lensExtra,
-		// optional lenses
-		OriginO: lensOriginO,
-		RawO:    lensRawO,
-		CleanO:  lensCleanO,
-		ExtraO:  lensExtraO,
-	}
-}
-
-// MakeSourceRowRefLenses creates a new [SourceRowRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeSourceRowRefLenses() SourceRowRefLenses {
-	// mandatory lenses
-	lensOrigin := __lens.MakeLensStrictWithName(
-		func(s *SourceRow) Origin { return s.Origin },
-		func(s *SourceRow, v Origin) *SourceRow { s.Origin = v; return s },
-		"(*SourceRow).Origin",
-	)
-	lensRaw := __lens.MakeLensStrictWithName(
-		func(s *SourceRow) Cells { return s.Raw },
-		func(s *SourceRow, v Cells) *SourceRow { s.Raw = v; return s },
-		"(*SourceRow).Raw",
-	)
-	lensClean := __lens.MakeLensStrictWithName(
-		func(s *SourceRow) Cells { return s.Clean },
-		func(s *SourceRow, v Cells) *SourceRow { s.Clean = v; return s },
-		"(*SourceRow).Clean",
-	)
-	lensExtra := __lens.MakeLensStrictWithName(
-		func(s *SourceRow) string { return s.Extra },
-		func(s *SourceRow, v string) *SourceRow { s.Extra = v; return s },
-		"(*SourceRow).Extra",
-	)
-	// optional lenses
-	lensOriginO := __lens_option.FromIso[*SourceRow](__iso_option.FromZero[Origin]())(lensOrigin)
-	lensRawO := __lens_option.FromIso[*SourceRow](__iso_option.FromZero[Cells]())(lensRaw)
-	lensCleanO := __lens_option.FromIso[*SourceRow](__iso_option.FromZero[Cells]())(lensClean)
-	lensExtraO := __lens_option.FromIso[*SourceRow](__iso_option.FromZero[string]())(lensExtra)
-	return SourceRowRefLenses{
-		// mandatory lenses
-		Origin: lensOrigin,
-		Raw:    lensRaw,
-		Clean:  lensClean,
-		Extra:  lensExtra,
-		// optional lenses
-		OriginO: lensOriginO,
-		RawO:    lensRawO,
-		CleanO:  lensCleanO,
-		ExtraO:  lensExtraO,
-	}
-}
-
-// MakeSourceRowPrisms creates a new [SourceRowPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeSourceRowPrisms() SourceRowPrisms {
-	_fromNonZeroOrigin := __option.FromNonZero[Origin]()
-	_prismOrigin := __prism.MakePrismWithName(
-		func(s SourceRow) __option.Option[Origin] { return _fromNonZeroOrigin(s.Origin) },
-		func(v Origin) SourceRow {
-			return SourceRow{Origin: v}
-		},
-		"SourceRow.Origin",
-	)
-	_fromNonZeroRaw := __option.FromNonZero[Cells]()
-	_prismRaw := __prism.MakePrismWithName(
-		func(s SourceRow) __option.Option[Cells] { return _fromNonZeroRaw(s.Raw) },
-		func(v Cells) SourceRow {
-			return SourceRow{Raw: v}
-		},
-		"SourceRow.Raw",
-	)
-	_fromNonZeroClean := __option.FromNonZero[Cells]()
-	_prismClean := __prism.MakePrismWithName(
-		func(s SourceRow) __option.Option[Cells] { return _fromNonZeroClean(s.Clean) },
-		func(v Cells) SourceRow {
-			return SourceRow{Clean: v}
-		},
-		"SourceRow.Clean",
-	)
-	_fromNonZeroExtra := __option.FromNonZero[string]()
-	_prismExtra := __prism.MakePrismWithName(
-		func(s SourceRow) __option.Option[string] { return _fromNonZeroExtra(s.Extra) },
-		func(v string) SourceRow {
-			return SourceRow{Extra: v}
-		},
-		"SourceRow.Extra",
-	)
-	return SourceRowPrisms{
-		Origin: _prismOrigin,
-		Raw:    _prismRaw,
-		Clean:  _prismClean,
-		Extra:  _prismExtra,
-	}
-}
-
-// MakeSourceRowRefPrisms creates a new [SourceRowRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeSourceRowRefPrisms() SourceRowRefPrisms {
-	_fromNonZeroOrigin := __option.FromNonZero[Origin]()
-	_prismOrigin := __prism.MakePrismWithName(
-		func(s *SourceRow) __option.Option[Origin] { return _fromNonZeroOrigin(s.Origin) },
-		func(v Origin) *SourceRow {
-			return &SourceRow{Origin: v}
-		},
-		"SourceRow.Origin",
-	)
-	_fromNonZeroRaw := __option.FromNonZero[Cells]()
-	_prismRaw := __prism.MakePrismWithName(
-		func(s *SourceRow) __option.Option[Cells] { return _fromNonZeroRaw(s.Raw) },
-		func(v Cells) *SourceRow {
-			return &SourceRow{Raw: v}
-		},
-		"SourceRow.Raw",
-	)
-	_fromNonZeroClean := __option.FromNonZero[Cells]()
-	_prismClean := __prism.MakePrismWithName(
-		func(s *SourceRow) __option.Option[Cells] { return _fromNonZeroClean(s.Clean) },
-		func(v Cells) *SourceRow {
-			return &SourceRow{Clean: v}
-		},
-		"SourceRow.Clean",
-	)
-	_fromNonZeroExtra := __option.FromNonZero[string]()
-	_prismExtra := __prism.MakePrismWithName(
-		func(s *SourceRow) __option.Option[string] { return _fromNonZeroExtra(s.Extra) },
-		func(v string) *SourceRow {
-			return &SourceRow{Extra: v}
-		},
-		"SourceRow.Extra",
-	)
-	return SourceRowRefPrisms{
-		Origin: _prismOrigin,
-		Raw:    _prismRaw,
-		Clean:  _prismClean,
-		Extra:  _prismExtra,
-	}
-}
 
 // RecordLenses provides [lenses] for accessing fields of [Record]
 //
 // [lenses]: __lens.Lens
 type RecordLenses struct {
 	// mandatory fields
-	Origin     __lens.Lens[Record, Origin]
 	StrainID   __lens.Lens[Record, string]
 	Descriptor __lens.Lens[Record, string]
 	PhenoID    __lens.Lens[Record, string]
@@ -950,9 +24,9 @@ type RecordLenses struct {
 	EnvID      __lens.Lens[Record, string]
 	Note       __lens.Lens[Record, string]
 	PMID       __lens.Lens[Record, string]
+	Deleted    __lens.Lens[Record, string]
 	AssignedBy __lens.Lens[Record, string]
 	// optional fields
-	OriginO     __lens_option.LensO[Record, Origin]
 	StrainIDO   __lens_option.LensO[Record, string]
 	DescriptorO __lens_option.LensO[Record, string]
 	PhenoIDO    __lens_option.LensO[Record, string]
@@ -960,6 +34,7 @@ type RecordLenses struct {
 	EnvIDO      __lens_option.LensO[Record, string]
 	NoteO       __lens_option.LensO[Record, string]
 	PMIDO       __lens_option.LensO[Record, string]
+	DeletedO    __lens_option.LensO[Record, string]
 	AssignedByO __lens_option.LensO[Record, string]
 }
 
@@ -968,7 +43,6 @@ type RecordLenses struct {
 // [lenses]: __lens.Lens
 type RecordRefLenses struct {
 	// mandatory fields
-	Origin     __lens.Lens[*Record, Origin]
 	StrainID   __lens.Lens[*Record, string]
 	Descriptor __lens.Lens[*Record, string]
 	PhenoID    __lens.Lens[*Record, string]
@@ -976,9 +50,9 @@ type RecordRefLenses struct {
 	EnvID      __lens.Lens[*Record, string]
 	Note       __lens.Lens[*Record, string]
 	PMID       __lens.Lens[*Record, string]
+	Deleted    __lens.Lens[*Record, string]
 	AssignedBy __lens.Lens[*Record, string]
 	// optional fields
-	OriginO     __lens_option.LensO[*Record, Origin]
 	StrainIDO   __lens_option.LensO[*Record, string]
 	DescriptorO __lens_option.LensO[*Record, string]
 	PhenoIDO    __lens_option.LensO[*Record, string]
@@ -986,6 +60,7 @@ type RecordRefLenses struct {
 	EnvIDO      __lens_option.LensO[*Record, string]
 	NoteO       __lens_option.LensO[*Record, string]
 	PMIDO       __lens_option.LensO[*Record, string]
+	DeletedO    __lens_option.LensO[*Record, string]
 	AssignedByO __lens_option.LensO[*Record, string]
 }
 
@@ -993,7 +68,6 @@ type RecordRefLenses struct {
 //
 // [prisms]: __prism.Prism
 type RecordPrisms struct {
-	Origin     __prism.Prism[Record, Origin]
 	StrainID   __prism.Prism[Record, string]
 	Descriptor __prism.Prism[Record, string]
 	PhenoID    __prism.Prism[Record, string]
@@ -1001,6 +75,7 @@ type RecordPrisms struct {
 	EnvID      __prism.Prism[Record, string]
 	Note       __prism.Prism[Record, string]
 	PMID       __prism.Prism[Record, string]
+	Deleted    __prism.Prism[Record, string]
 	AssignedBy __prism.Prism[Record, string]
 }
 
@@ -1008,7 +83,6 @@ type RecordPrisms struct {
 //
 // [prisms]: __prism.Prism
 type RecordRefPrisms struct {
-	Origin     __prism.Prism[*Record, Origin]
 	StrainID   __prism.Prism[*Record, string]
 	Descriptor __prism.Prism[*Record, string]
 	PhenoID    __prism.Prism[*Record, string]
@@ -1016,6 +90,7 @@ type RecordRefPrisms struct {
 	EnvID      __prism.Prism[*Record, string]
 	Note       __prism.Prism[*Record, string]
 	PMID       __prism.Prism[*Record, string]
+	Deleted    __prism.Prism[*Record, string]
 	AssignedBy __prism.Prism[*Record, string]
 }
 
@@ -1024,11 +99,6 @@ type RecordRefPrisms struct {
 // [lenses]:__lens.Lens
 func MakeRecordLenses() RecordLenses {
 	// mandatory lenses
-	lensOrigin := __lens.MakeLensWithName(
-		func(s Record) Origin { return s.Origin },
-		func(s Record, v Origin) Record { s.Origin = v; return s },
-		"Record.Origin",
-	)
 	lensStrainID := __lens.MakeLensWithName(
 		func(s Record) string { return s.StrainID },
 		func(s Record, v string) Record { s.StrainID = v; return s },
@@ -1064,13 +134,17 @@ func MakeRecordLenses() RecordLenses {
 		func(s Record, v string) Record { s.PMID = v; return s },
 		"Record.PMID",
 	)
+	lensDeleted := __lens.MakeLensWithName(
+		func(s Record) string { return s.Deleted },
+		func(s Record, v string) Record { s.Deleted = v; return s },
+		"Record.Deleted",
+	)
 	lensAssignedBy := __lens.MakeLensWithName(
 		func(s Record) string { return s.AssignedBy },
 		func(s Record, v string) Record { s.AssignedBy = v; return s },
 		"Record.AssignedBy",
 	)
 	// optional lenses
-	lensOriginO := __lens_option.FromIso[Record](__iso_option.FromZero[Origin]())(lensOrigin)
 	lensStrainIDO := __lens_option.FromIso[Record](__iso_option.FromZero[string]())(lensStrainID)
 	lensDescriptorO := __lens_option.FromIso[Record](__iso_option.FromZero[string]())(lensDescriptor)
 	lensPhenoIDO := __lens_option.FromIso[Record](__iso_option.FromZero[string]())(lensPhenoID)
@@ -1078,10 +152,10 @@ func MakeRecordLenses() RecordLenses {
 	lensEnvIDO := __lens_option.FromIso[Record](__iso_option.FromZero[string]())(lensEnvID)
 	lensNoteO := __lens_option.FromIso[Record](__iso_option.FromZero[string]())(lensNote)
 	lensPMIDO := __lens_option.FromIso[Record](__iso_option.FromZero[string]())(lensPMID)
+	lensDeletedO := __lens_option.FromIso[Record](__iso_option.FromZero[string]())(lensDeleted)
 	lensAssignedByO := __lens_option.FromIso[Record](__iso_option.FromZero[string]())(lensAssignedBy)
 	return RecordLenses{
 		// mandatory lenses
-		Origin:     lensOrigin,
 		StrainID:   lensStrainID,
 		Descriptor: lensDescriptor,
 		PhenoID:    lensPhenoID,
@@ -1089,9 +163,9 @@ func MakeRecordLenses() RecordLenses {
 		EnvID:      lensEnvID,
 		Note:       lensNote,
 		PMID:       lensPMID,
+		Deleted:    lensDeleted,
 		AssignedBy: lensAssignedBy,
 		// optional lenses
-		OriginO:     lensOriginO,
 		StrainIDO:   lensStrainIDO,
 		DescriptorO: lensDescriptorO,
 		PhenoIDO:    lensPhenoIDO,
@@ -1099,6 +173,7 @@ func MakeRecordLenses() RecordLenses {
 		EnvIDO:      lensEnvIDO,
 		NoteO:       lensNoteO,
 		PMIDO:       lensPMIDO,
+		DeletedO:    lensDeletedO,
 		AssignedByO: lensAssignedByO,
 	}
 }
@@ -1108,11 +183,6 @@ func MakeRecordLenses() RecordLenses {
 // [lenses]:__lens.Lens
 func MakeRecordRefLenses() RecordRefLenses {
 	// mandatory lenses
-	lensOrigin := __lens.MakeLensStrictWithName(
-		func(s *Record) Origin { return s.Origin },
-		func(s *Record, v Origin) *Record { s.Origin = v; return s },
-		"(*Record).Origin",
-	)
 	lensStrainID := __lens.MakeLensStrictWithName(
 		func(s *Record) string { return s.StrainID },
 		func(s *Record, v string) *Record { s.StrainID = v; return s },
@@ -1148,13 +218,17 @@ func MakeRecordRefLenses() RecordRefLenses {
 		func(s *Record, v string) *Record { s.PMID = v; return s },
 		"(*Record).PMID",
 	)
+	lensDeleted := __lens.MakeLensStrictWithName(
+		func(s *Record) string { return s.Deleted },
+		func(s *Record, v string) *Record { s.Deleted = v; return s },
+		"(*Record).Deleted",
+	)
 	lensAssignedBy := __lens.MakeLensStrictWithName(
 		func(s *Record) string { return s.AssignedBy },
 		func(s *Record, v string) *Record { s.AssignedBy = v; return s },
 		"(*Record).AssignedBy",
 	)
 	// optional lenses
-	lensOriginO := __lens_option.FromIso[*Record](__iso_option.FromZero[Origin]())(lensOrigin)
 	lensStrainIDO := __lens_option.FromIso[*Record](__iso_option.FromZero[string]())(lensStrainID)
 	lensDescriptorO := __lens_option.FromIso[*Record](__iso_option.FromZero[string]())(lensDescriptor)
 	lensPhenoIDO := __lens_option.FromIso[*Record](__iso_option.FromZero[string]())(lensPhenoID)
@@ -1162,10 +236,10 @@ func MakeRecordRefLenses() RecordRefLenses {
 	lensEnvIDO := __lens_option.FromIso[*Record](__iso_option.FromZero[string]())(lensEnvID)
 	lensNoteO := __lens_option.FromIso[*Record](__iso_option.FromZero[string]())(lensNote)
 	lensPMIDO := __lens_option.FromIso[*Record](__iso_option.FromZero[string]())(lensPMID)
+	lensDeletedO := __lens_option.FromIso[*Record](__iso_option.FromZero[string]())(lensDeleted)
 	lensAssignedByO := __lens_option.FromIso[*Record](__iso_option.FromZero[string]())(lensAssignedBy)
 	return RecordRefLenses{
 		// mandatory lenses
-		Origin:     lensOrigin,
 		StrainID:   lensStrainID,
 		Descriptor: lensDescriptor,
 		PhenoID:    lensPhenoID,
@@ -1173,9 +247,9 @@ func MakeRecordRefLenses() RecordRefLenses {
 		EnvID:      lensEnvID,
 		Note:       lensNote,
 		PMID:       lensPMID,
+		Deleted:    lensDeleted,
 		AssignedBy: lensAssignedBy,
 		// optional lenses
-		OriginO:     lensOriginO,
 		StrainIDO:   lensStrainIDO,
 		DescriptorO: lensDescriptorO,
 		PhenoIDO:    lensPhenoIDO,
@@ -1183,6 +257,7 @@ func MakeRecordRefLenses() RecordRefLenses {
 		EnvIDO:      lensEnvIDO,
 		NoteO:       lensNoteO,
 		PMIDO:       lensPMIDO,
+		DeletedO:    lensDeletedO,
 		AssignedByO: lensAssignedByO,
 	}
 }
@@ -1191,14 +266,6 @@ func MakeRecordRefLenses() RecordRefLenses {
 //
 // [prisms]:__prism.Prism
 func MakeRecordPrisms() RecordPrisms {
-	_fromNonZeroOrigin := __option.FromNonZero[Origin]()
-	_prismOrigin := __prism.MakePrismWithName(
-		func(s Record) __option.Option[Origin] { return _fromNonZeroOrigin(s.Origin) },
-		func(v Origin) Record {
-			return Record{Origin: v}
-		},
-		"Record.Origin",
-	)
 	_fromNonZeroStrainID := __option.FromNonZero[string]()
 	_prismStrainID := __prism.MakePrismWithName(
 		func(s Record) __option.Option[string] { return _fromNonZeroStrainID(s.StrainID) },
@@ -1255,6 +322,14 @@ func MakeRecordPrisms() RecordPrisms {
 		},
 		"Record.PMID",
 	)
+	_fromNonZeroDeleted := __option.FromNonZero[string]()
+	_prismDeleted := __prism.MakePrismWithName(
+		func(s Record) __option.Option[string] { return _fromNonZeroDeleted(s.Deleted) },
+		func(v string) Record {
+			return Record{Deleted: v}
+		},
+		"Record.Deleted",
+	)
 	_fromNonZeroAssignedBy := __option.FromNonZero[string]()
 	_prismAssignedBy := __prism.MakePrismWithName(
 		func(s Record) __option.Option[string] { return _fromNonZeroAssignedBy(s.AssignedBy) },
@@ -1264,7 +339,6 @@ func MakeRecordPrisms() RecordPrisms {
 		"Record.AssignedBy",
 	)
 	return RecordPrisms{
-		Origin:     _prismOrigin,
 		StrainID:   _prismStrainID,
 		Descriptor: _prismDescriptor,
 		PhenoID:    _prismPhenoID,
@@ -1272,6 +346,7 @@ func MakeRecordPrisms() RecordPrisms {
 		EnvID:      _prismEnvID,
 		Note:       _prismNote,
 		PMID:       _prismPMID,
+		Deleted:    _prismDeleted,
 		AssignedBy: _prismAssignedBy,
 	}
 }
@@ -1280,14 +355,6 @@ func MakeRecordPrisms() RecordPrisms {
 //
 // [prisms]:__prism.Prism
 func MakeRecordRefPrisms() RecordRefPrisms {
-	_fromNonZeroOrigin := __option.FromNonZero[Origin]()
-	_prismOrigin := __prism.MakePrismWithName(
-		func(s *Record) __option.Option[Origin] { return _fromNonZeroOrigin(s.Origin) },
-		func(v Origin) *Record {
-			return &Record{Origin: v}
-		},
-		"Record.Origin",
-	)
 	_fromNonZeroStrainID := __option.FromNonZero[string]()
 	_prismStrainID := __prism.MakePrismWithName(
 		func(s *Record) __option.Option[string] { return _fromNonZeroStrainID(s.StrainID) },
@@ -1344,6 +411,14 @@ func MakeRecordRefPrisms() RecordRefPrisms {
 		},
 		"Record.PMID",
 	)
+	_fromNonZeroDeleted := __option.FromNonZero[string]()
+	_prismDeleted := __prism.MakePrismWithName(
+		func(s *Record) __option.Option[string] { return _fromNonZeroDeleted(s.Deleted) },
+		func(v string) *Record {
+			return &Record{Deleted: v}
+		},
+		"Record.Deleted",
+	)
 	_fromNonZeroAssignedBy := __option.FromNonZero[string]()
 	_prismAssignedBy := __prism.MakePrismWithName(
 		func(s *Record) __option.Option[string] { return _fromNonZeroAssignedBy(s.AssignedBy) },
@@ -1353,7 +428,6 @@ func MakeRecordRefPrisms() RecordRefPrisms {
 		"Record.AssignedBy",
 	)
 	return RecordRefPrisms{
-		Origin:     _prismOrigin,
 		StrainID:   _prismStrainID,
 		Descriptor: _prismDescriptor,
 		PhenoID:    _prismPhenoID,
@@ -1361,455 +435,8 @@ func MakeRecordRefPrisms() RecordRefPrisms {
 		EnvID:      _prismEnvID,
 		Note:       _prismNote,
 		PMID:       _prismPMID,
+		Deleted:    _prismDeleted,
 		AssignedBy: _prismAssignedBy,
-	}
-}
-
-// DiagnosticLenses provides [lenses] for accessing fields of [Diagnostic]
-//
-// [lenses]: __lens.Lens
-type DiagnosticLenses struct {
-	// mandatory fields
-	Origin   __lens.Lens[Diagnostic, Origin]
-	Severity __lens.Lens[Diagnostic, Severity]
-	Code     __lens.Lens[Diagnostic, Code]
-	Field    __lens.Lens[Diagnostic, FieldName]
-	Raw      __lens.Lens[Diagnostic, string]
-	// optional fields
-	OriginO   __lens_option.LensO[Diagnostic, Origin]
-	SeverityO __lens_option.LensO[Diagnostic, Severity]
-	CodeO     __lens_option.LensO[Diagnostic, Code]
-	FieldO    __lens_option.LensO[Diagnostic, FieldName]
-	RawO      __lens_option.LensO[Diagnostic, string]
-}
-
-// DiagnosticRefLenses provides [lenses] for accessing fields of [Diagnostic] via a reference to [Diagnostic]
-//
-// [lenses]: __lens.Lens
-type DiagnosticRefLenses struct {
-	// mandatory fields
-	Origin   __lens.Lens[*Diagnostic, Origin]
-	Severity __lens.Lens[*Diagnostic, Severity]
-	Code     __lens.Lens[*Diagnostic, Code]
-	Field    __lens.Lens[*Diagnostic, FieldName]
-	Raw      __lens.Lens[*Diagnostic, string]
-	// optional fields
-	OriginO   __lens_option.LensO[*Diagnostic, Origin]
-	SeverityO __lens_option.LensO[*Diagnostic, Severity]
-	CodeO     __lens_option.LensO[*Diagnostic, Code]
-	FieldO    __lens_option.LensO[*Diagnostic, FieldName]
-	RawO      __lens_option.LensO[*Diagnostic, string]
-}
-
-// DiagnosticPrisms provides [prisms] for accessing fields of [Diagnostic]
-//
-// [prisms]: __prism.Prism
-type DiagnosticPrisms struct {
-	Origin   __prism.Prism[Diagnostic, Origin]
-	Severity __prism.Prism[Diagnostic, Severity]
-	Code     __prism.Prism[Diagnostic, Code]
-	Field    __prism.Prism[Diagnostic, FieldName]
-	Raw      __prism.Prism[Diagnostic, string]
-}
-
-// DiagnosticRefPrisms provides [prisms] for accessing fields of [Diagnostic] via a reference to [Diagnostic]
-//
-// [prisms]: __prism.Prism
-type DiagnosticRefPrisms struct {
-	Origin   __prism.Prism[*Diagnostic, Origin]
-	Severity __prism.Prism[*Diagnostic, Severity]
-	Code     __prism.Prism[*Diagnostic, Code]
-	Field    __prism.Prism[*Diagnostic, FieldName]
-	Raw      __prism.Prism[*Diagnostic, string]
-}
-
-// MakeDiagnosticLenses creates a new [DiagnosticLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeDiagnosticLenses() DiagnosticLenses {
-	// mandatory lenses
-	lensOrigin := __lens.MakeLensWithName(
-		func(s Diagnostic) Origin { return s.Origin },
-		func(s Diagnostic, v Origin) Diagnostic { s.Origin = v; return s },
-		"Diagnostic.Origin",
-	)
-	lensSeverity := __lens.MakeLensWithName(
-		func(s Diagnostic) Severity { return s.Severity },
-		func(s Diagnostic, v Severity) Diagnostic { s.Severity = v; return s },
-		"Diagnostic.Severity",
-	)
-	lensCode := __lens.MakeLensWithName(
-		func(s Diagnostic) Code { return s.Code },
-		func(s Diagnostic, v Code) Diagnostic { s.Code = v; return s },
-		"Diagnostic.Code",
-	)
-	lensField := __lens.MakeLensWithName(
-		func(s Diagnostic) FieldName { return s.Field },
-		func(s Diagnostic, v FieldName) Diagnostic { s.Field = v; return s },
-		"Diagnostic.Field",
-	)
-	lensRaw := __lens.MakeLensWithName(
-		func(s Diagnostic) string { return s.Raw },
-		func(s Diagnostic, v string) Diagnostic { s.Raw = v; return s },
-		"Diagnostic.Raw",
-	)
-	// optional lenses
-	lensOriginO := __lens_option.FromIso[Diagnostic](__iso_option.FromZero[Origin]())(lensOrigin)
-	lensSeverityO := __lens_option.FromIso[Diagnostic](__iso_option.FromZero[Severity]())(lensSeverity)
-	lensCodeO := __lens_option.FromIso[Diagnostic](__iso_option.FromZero[Code]())(lensCode)
-	lensFieldO := __lens_option.FromIso[Diagnostic](__iso_option.FromZero[FieldName]())(lensField)
-	lensRawO := __lens_option.FromIso[Diagnostic](__iso_option.FromZero[string]())(lensRaw)
-	return DiagnosticLenses{
-		// mandatory lenses
-		Origin:   lensOrigin,
-		Severity: lensSeverity,
-		Code:     lensCode,
-		Field:    lensField,
-		Raw:      lensRaw,
-		// optional lenses
-		OriginO:   lensOriginO,
-		SeverityO: lensSeverityO,
-		CodeO:     lensCodeO,
-		FieldO:    lensFieldO,
-		RawO:      lensRawO,
-	}
-}
-
-// MakeDiagnosticRefLenses creates a new [DiagnosticRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeDiagnosticRefLenses() DiagnosticRefLenses {
-	// mandatory lenses
-	lensOrigin := __lens.MakeLensStrictWithName(
-		func(s *Diagnostic) Origin { return s.Origin },
-		func(s *Diagnostic, v Origin) *Diagnostic { s.Origin = v; return s },
-		"(*Diagnostic).Origin",
-	)
-	lensSeverity := __lens.MakeLensStrictWithName(
-		func(s *Diagnostic) Severity { return s.Severity },
-		func(s *Diagnostic, v Severity) *Diagnostic { s.Severity = v; return s },
-		"(*Diagnostic).Severity",
-	)
-	lensCode := __lens.MakeLensStrictWithName(
-		func(s *Diagnostic) Code { return s.Code },
-		func(s *Diagnostic, v Code) *Diagnostic { s.Code = v; return s },
-		"(*Diagnostic).Code",
-	)
-	lensField := __lens.MakeLensStrictWithName(
-		func(s *Diagnostic) FieldName { return s.Field },
-		func(s *Diagnostic, v FieldName) *Diagnostic { s.Field = v; return s },
-		"(*Diagnostic).Field",
-	)
-	lensRaw := __lens.MakeLensStrictWithName(
-		func(s *Diagnostic) string { return s.Raw },
-		func(s *Diagnostic, v string) *Diagnostic { s.Raw = v; return s },
-		"(*Diagnostic).Raw",
-	)
-	// optional lenses
-	lensOriginO := __lens_option.FromIso[*Diagnostic](__iso_option.FromZero[Origin]())(lensOrigin)
-	lensSeverityO := __lens_option.FromIso[*Diagnostic](__iso_option.FromZero[Severity]())(lensSeverity)
-	lensCodeO := __lens_option.FromIso[*Diagnostic](__iso_option.FromZero[Code]())(lensCode)
-	lensFieldO := __lens_option.FromIso[*Diagnostic](__iso_option.FromZero[FieldName]())(lensField)
-	lensRawO := __lens_option.FromIso[*Diagnostic](__iso_option.FromZero[string]())(lensRaw)
-	return DiagnosticRefLenses{
-		// mandatory lenses
-		Origin:   lensOrigin,
-		Severity: lensSeverity,
-		Code:     lensCode,
-		Field:    lensField,
-		Raw:      lensRaw,
-		// optional lenses
-		OriginO:   lensOriginO,
-		SeverityO: lensSeverityO,
-		CodeO:     lensCodeO,
-		FieldO:    lensFieldO,
-		RawO:      lensRawO,
-	}
-}
-
-// MakeDiagnosticPrisms creates a new [DiagnosticPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeDiagnosticPrisms() DiagnosticPrisms {
-	_fromNonZeroOrigin := __option.FromNonZero[Origin]()
-	_prismOrigin := __prism.MakePrismWithName(
-		func(s Diagnostic) __option.Option[Origin] { return _fromNonZeroOrigin(s.Origin) },
-		func(v Origin) Diagnostic {
-			return Diagnostic{Origin: v}
-		},
-		"Diagnostic.Origin",
-	)
-	_fromNonZeroSeverity := __option.FromNonZero[Severity]()
-	_prismSeverity := __prism.MakePrismWithName(
-		func(s Diagnostic) __option.Option[Severity] { return _fromNonZeroSeverity(s.Severity) },
-		func(v Severity) Diagnostic {
-			return Diagnostic{Severity: v}
-		},
-		"Diagnostic.Severity",
-	)
-	_fromNonZeroCode := __option.FromNonZero[Code]()
-	_prismCode := __prism.MakePrismWithName(
-		func(s Diagnostic) __option.Option[Code] { return _fromNonZeroCode(s.Code) },
-		func(v Code) Diagnostic {
-			return Diagnostic{Code: v}
-		},
-		"Diagnostic.Code",
-	)
-	_fromNonZeroField := __option.FromNonZero[FieldName]()
-	_prismField := __prism.MakePrismWithName(
-		func(s Diagnostic) __option.Option[FieldName] { return _fromNonZeroField(s.Field) },
-		func(v FieldName) Diagnostic {
-			return Diagnostic{Field: v}
-		},
-		"Diagnostic.Field",
-	)
-	_fromNonZeroRaw := __option.FromNonZero[string]()
-	_prismRaw := __prism.MakePrismWithName(
-		func(s Diagnostic) __option.Option[string] { return _fromNonZeroRaw(s.Raw) },
-		func(v string) Diagnostic {
-			return Diagnostic{Raw: v}
-		},
-		"Diagnostic.Raw",
-	)
-	return DiagnosticPrisms{
-		Origin:   _prismOrigin,
-		Severity: _prismSeverity,
-		Code:     _prismCode,
-		Field:    _prismField,
-		Raw:      _prismRaw,
-	}
-}
-
-// MakeDiagnosticRefPrisms creates a new [DiagnosticRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeDiagnosticRefPrisms() DiagnosticRefPrisms {
-	_fromNonZeroOrigin := __option.FromNonZero[Origin]()
-	_prismOrigin := __prism.MakePrismWithName(
-		func(s *Diagnostic) __option.Option[Origin] { return _fromNonZeroOrigin(s.Origin) },
-		func(v Origin) *Diagnostic {
-			return &Diagnostic{Origin: v}
-		},
-		"Diagnostic.Origin",
-	)
-	_fromNonZeroSeverity := __option.FromNonZero[Severity]()
-	_prismSeverity := __prism.MakePrismWithName(
-		func(s *Diagnostic) __option.Option[Severity] { return _fromNonZeroSeverity(s.Severity) },
-		func(v Severity) *Diagnostic {
-			return &Diagnostic{Severity: v}
-		},
-		"Diagnostic.Severity",
-	)
-	_fromNonZeroCode := __option.FromNonZero[Code]()
-	_prismCode := __prism.MakePrismWithName(
-		func(s *Diagnostic) __option.Option[Code] { return _fromNonZeroCode(s.Code) },
-		func(v Code) *Diagnostic {
-			return &Diagnostic{Code: v}
-		},
-		"Diagnostic.Code",
-	)
-	_fromNonZeroField := __option.FromNonZero[FieldName]()
-	_prismField := __prism.MakePrismWithName(
-		func(s *Diagnostic) __option.Option[FieldName] { return _fromNonZeroField(s.Field) },
-		func(v FieldName) *Diagnostic {
-			return &Diagnostic{Field: v}
-		},
-		"Diagnostic.Field",
-	)
-	_fromNonZeroRaw := __option.FromNonZero[string]()
-	_prismRaw := __prism.MakePrismWithName(
-		func(s *Diagnostic) __option.Option[string] { return _fromNonZeroRaw(s.Raw) },
-		func(v string) *Diagnostic {
-			return &Diagnostic{Raw: v}
-		},
-		"Diagnostic.Raw",
-	)
-	return DiagnosticRefPrisms{
-		Origin:   _prismOrigin,
-		Severity: _prismSeverity,
-		Code:     _prismCode,
-		Field:    _prismField,
-		Raw:      _prismRaw,
-	}
-}
-
-// RowOutcomeLenses provides [lenses] for accessing fields of [RowOutcome]
-//
-// [lenses]: __lens.Lens
-type RowOutcomeLenses struct {
-	// mandatory fields
-	Kind   __lens.Lens[RowOutcome, RowKind]
-	Record __lens.Lens[RowOutcome, Record]
-	Issues __lens.Lens[RowOutcome, []Diagnostic]
-	// optional fields
-	KindO   __lens_option.LensO[RowOutcome, RowKind]
-	RecordO __lens_option.LensO[RowOutcome, Record]
-}
-
-// RowOutcomeRefLenses provides [lenses] for accessing fields of [RowOutcome] via a reference to [RowOutcome]
-//
-// [lenses]: __lens.Lens
-type RowOutcomeRefLenses struct {
-	// mandatory fields
-	Kind   __lens.Lens[*RowOutcome, RowKind]
-	Record __lens.Lens[*RowOutcome, Record]
-	Issues __lens.Lens[*RowOutcome, []Diagnostic]
-	// optional fields
-	KindO   __lens_option.LensO[*RowOutcome, RowKind]
-	RecordO __lens_option.LensO[*RowOutcome, Record]
-}
-
-// RowOutcomePrisms provides [prisms] for accessing fields of [RowOutcome]
-//
-// [prisms]: __prism.Prism
-type RowOutcomePrisms struct {
-	Kind   __prism.Prism[RowOutcome, RowKind]
-	Record __prism.Prism[RowOutcome, Record]
-	Issues __prism.Prism[RowOutcome, []Diagnostic]
-}
-
-// RowOutcomeRefPrisms provides [prisms] for accessing fields of [RowOutcome] via a reference to [RowOutcome]
-//
-// [prisms]: __prism.Prism
-type RowOutcomeRefPrisms struct {
-	Kind   __prism.Prism[*RowOutcome, RowKind]
-	Record __prism.Prism[*RowOutcome, Record]
-	Issues __prism.Prism[*RowOutcome, []Diagnostic]
-}
-
-// MakeRowOutcomeLenses creates a new [RowOutcomeLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeRowOutcomeLenses() RowOutcomeLenses {
-	// mandatory lenses
-	lensKind := __lens.MakeLensWithName(
-		func(s RowOutcome) RowKind { return s.Kind },
-		func(s RowOutcome, v RowKind) RowOutcome { s.Kind = v; return s },
-		"RowOutcome.Kind",
-	)
-	lensRecord := __lens.MakeLensWithName(
-		func(s RowOutcome) Record { return s.Record },
-		func(s RowOutcome, v Record) RowOutcome { s.Record = v; return s },
-		"RowOutcome.Record",
-	)
-	lensIssues := __lens.MakeLensWithName(
-		func(s RowOutcome) []Diagnostic { return s.Issues },
-		func(s RowOutcome, v []Diagnostic) RowOutcome { s.Issues = v; return s },
-		"RowOutcome.Issues",
-	)
-	// optional lenses
-	lensKindO := __lens_option.FromIso[RowOutcome](__iso_option.FromZero[RowKind]())(lensKind)
-	lensRecordO := __lens_option.FromIso[RowOutcome](__iso_option.FromZero[Record]())(lensRecord)
-	return RowOutcomeLenses{
-		// mandatory lenses
-		Kind:   lensKind,
-		Record: lensRecord,
-		Issues: lensIssues,
-		// optional lenses
-		KindO:   lensKindO,
-		RecordO: lensRecordO,
-	}
-}
-
-// MakeRowOutcomeRefLenses creates a new [RowOutcomeRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeRowOutcomeRefLenses() RowOutcomeRefLenses {
-	// mandatory lenses
-	lensKind := __lens.MakeLensStrictWithName(
-		func(s *RowOutcome) RowKind { return s.Kind },
-		func(s *RowOutcome, v RowKind) *RowOutcome { s.Kind = v; return s },
-		"(*RowOutcome).Kind",
-	)
-	lensRecord := __lens.MakeLensStrictWithName(
-		func(s *RowOutcome) Record { return s.Record },
-		func(s *RowOutcome, v Record) *RowOutcome { s.Record = v; return s },
-		"(*RowOutcome).Record",
-	)
-	lensIssues := __lens.MakeLensRefWithName(
-		func(s *RowOutcome) []Diagnostic { return s.Issues },
-		func(s *RowOutcome, v []Diagnostic) *RowOutcome { s.Issues = v; return s },
-		"(*RowOutcome).Issues",
-	)
-	// optional lenses
-	lensKindO := __lens_option.FromIso[*RowOutcome](__iso_option.FromZero[RowKind]())(lensKind)
-	lensRecordO := __lens_option.FromIso[*RowOutcome](__iso_option.FromZero[Record]())(lensRecord)
-	return RowOutcomeRefLenses{
-		// mandatory lenses
-		Kind:   lensKind,
-		Record: lensRecord,
-		Issues: lensIssues,
-		// optional lenses
-		KindO:   lensKindO,
-		RecordO: lensRecordO,
-	}
-}
-
-// MakeRowOutcomePrisms creates a new [RowOutcomePrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeRowOutcomePrisms() RowOutcomePrisms {
-	_fromNonZeroKind := __option.FromNonZero[RowKind]()
-	_prismKind := __prism.MakePrismWithName(
-		func(s RowOutcome) __option.Option[RowKind] { return _fromNonZeroKind(s.Kind) },
-		func(v RowKind) RowOutcome {
-			return RowOutcome{Kind: v}
-		},
-		"RowOutcome.Kind",
-	)
-	_fromNonZeroRecord := __option.FromNonZero[Record]()
-	_prismRecord := __prism.MakePrismWithName(
-		func(s RowOutcome) __option.Option[Record] { return _fromNonZeroRecord(s.Record) },
-		func(v Record) RowOutcome {
-			return RowOutcome{Record: v}
-		},
-		"RowOutcome.Record",
-	)
-	_prismIssues := __prism.MakePrismWithName(
-		func(s RowOutcome) __option.Option[[]Diagnostic] { return __option.Some(s.Issues) },
-		func(v []Diagnostic) RowOutcome {
-			return RowOutcome{Issues: v}
-		},
-		"RowOutcome.Issues",
-	)
-	return RowOutcomePrisms{
-		Kind:   _prismKind,
-		Record: _prismRecord,
-		Issues: _prismIssues,
-	}
-}
-
-// MakeRowOutcomeRefPrisms creates a new [RowOutcomeRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeRowOutcomeRefPrisms() RowOutcomeRefPrisms {
-	_fromNonZeroKind := __option.FromNonZero[RowKind]()
-	_prismKind := __prism.MakePrismWithName(
-		func(s *RowOutcome) __option.Option[RowKind] { return _fromNonZeroKind(s.Kind) },
-		func(v RowKind) *RowOutcome {
-			return &RowOutcome{Kind: v}
-		},
-		"RowOutcome.Kind",
-	)
-	_fromNonZeroRecord := __option.FromNonZero[Record]()
-	_prismRecord := __prism.MakePrismWithName(
-		func(s *RowOutcome) __option.Option[Record] { return _fromNonZeroRecord(s.Record) },
-		func(v Record) *RowOutcome {
-			return &RowOutcome{Record: v}
-		},
-		"RowOutcome.Record",
-	)
-	_prismIssues := __prism.MakePrismWithName(
-		func(s *RowOutcome) __option.Option[[]Diagnostic] { return __option.Some(s.Issues) },
-		func(v []Diagnostic) *RowOutcome {
-			return &RowOutcome{Issues: v}
-		},
-		"RowOutcome.Issues",
-	)
-	return RowOutcomeRefPrisms{
-		Kind:   _prismKind,
-		Record: _prismRecord,
-		Issues: _prismIssues,
 	}
 }
 
@@ -1820,14 +447,7 @@ type BatchLenses struct {
 	// mandatory fields
 	Existing __lens.Lens[Batch, []Record]
 	New      __lens.Lens[Batch, []Record]
-	Issues   __lens.Lens[Batch, []Diagnostic]
-	Blank    __lens.Lens[Batch, int]
-	Rejected __lens.Lens[Batch, int]
-	Warnings __lens.Lens[Batch, int]
 	// optional fields
-	BlankO    __lens_option.LensO[Batch, int]
-	RejectedO __lens_option.LensO[Batch, int]
-	WarningsO __lens_option.LensO[Batch, int]
 }
 
 // BatchRefLenses provides [lenses] for accessing fields of [Batch] via a reference to [Batch]
@@ -1837,14 +457,7 @@ type BatchRefLenses struct {
 	// mandatory fields
 	Existing __lens.Lens[*Batch, []Record]
 	New      __lens.Lens[*Batch, []Record]
-	Issues   __lens.Lens[*Batch, []Diagnostic]
-	Blank    __lens.Lens[*Batch, int]
-	Rejected __lens.Lens[*Batch, int]
-	Warnings __lens.Lens[*Batch, int]
 	// optional fields
-	BlankO    __lens_option.LensO[*Batch, int]
-	RejectedO __lens_option.LensO[*Batch, int]
-	WarningsO __lens_option.LensO[*Batch, int]
 }
 
 // BatchPrisms provides [prisms] for accessing fields of [Batch]
@@ -1853,10 +466,6 @@ type BatchRefLenses struct {
 type BatchPrisms struct {
 	Existing __prism.Prism[Batch, []Record]
 	New      __prism.Prism[Batch, []Record]
-	Issues   __prism.Prism[Batch, []Diagnostic]
-	Blank    __prism.Prism[Batch, int]
-	Rejected __prism.Prism[Batch, int]
-	Warnings __prism.Prism[Batch, int]
 }
 
 // BatchRefPrisms provides [prisms] for accessing fields of [Batch] via a reference to [Batch]
@@ -1865,10 +474,6 @@ type BatchPrisms struct {
 type BatchRefPrisms struct {
 	Existing __prism.Prism[*Batch, []Record]
 	New      __prism.Prism[*Batch, []Record]
-	Issues   __prism.Prism[*Batch, []Diagnostic]
-	Blank    __prism.Prism[*Batch, int]
-	Rejected __prism.Prism[*Batch, int]
-	Warnings __prism.Prism[*Batch, int]
 }
 
 // MakeBatchLenses creates a new [BatchLenses] with [lenses] for all fields
@@ -1886,42 +491,12 @@ func MakeBatchLenses() BatchLenses {
 		func(s Batch, v []Record) Batch { s.New = v; return s },
 		"Batch.New",
 	)
-	lensIssues := __lens.MakeLensWithName(
-		func(s Batch) []Diagnostic { return s.Issues },
-		func(s Batch, v []Diagnostic) Batch { s.Issues = v; return s },
-		"Batch.Issues",
-	)
-	lensBlank := __lens.MakeLensWithName(
-		func(s Batch) int { return s.Blank },
-		func(s Batch, v int) Batch { s.Blank = v; return s },
-		"Batch.Blank",
-	)
-	lensRejected := __lens.MakeLensWithName(
-		func(s Batch) int { return s.Rejected },
-		func(s Batch, v int) Batch { s.Rejected = v; return s },
-		"Batch.Rejected",
-	)
-	lensWarnings := __lens.MakeLensWithName(
-		func(s Batch) int { return s.Warnings },
-		func(s Batch, v int) Batch { s.Warnings = v; return s },
-		"Batch.Warnings",
-	)
 	// optional lenses
-	lensBlankO := __lens_option.FromIso[Batch](__iso_option.FromZero[int]())(lensBlank)
-	lensRejectedO := __lens_option.FromIso[Batch](__iso_option.FromZero[int]())(lensRejected)
-	lensWarningsO := __lens_option.FromIso[Batch](__iso_option.FromZero[int]())(lensWarnings)
 	return BatchLenses{
 		// mandatory lenses
 		Existing: lensExisting,
 		New:      lensNew,
-		Issues:   lensIssues,
-		Blank:    lensBlank,
-		Rejected: lensRejected,
-		Warnings: lensWarnings,
 		// optional lenses
-		BlankO:    lensBlankO,
-		RejectedO: lensRejectedO,
-		WarningsO: lensWarningsO,
 	}
 }
 
@@ -1940,42 +515,12 @@ func MakeBatchRefLenses() BatchRefLenses {
 		func(s *Batch, v []Record) *Batch { s.New = v; return s },
 		"(*Batch).New",
 	)
-	lensIssues := __lens.MakeLensRefWithName(
-		func(s *Batch) []Diagnostic { return s.Issues },
-		func(s *Batch, v []Diagnostic) *Batch { s.Issues = v; return s },
-		"(*Batch).Issues",
-	)
-	lensBlank := __lens.MakeLensStrictWithName(
-		func(s *Batch) int { return s.Blank },
-		func(s *Batch, v int) *Batch { s.Blank = v; return s },
-		"(*Batch).Blank",
-	)
-	lensRejected := __lens.MakeLensStrictWithName(
-		func(s *Batch) int { return s.Rejected },
-		func(s *Batch, v int) *Batch { s.Rejected = v; return s },
-		"(*Batch).Rejected",
-	)
-	lensWarnings := __lens.MakeLensStrictWithName(
-		func(s *Batch) int { return s.Warnings },
-		func(s *Batch, v int) *Batch { s.Warnings = v; return s },
-		"(*Batch).Warnings",
-	)
 	// optional lenses
-	lensBlankO := __lens_option.FromIso[*Batch](__iso_option.FromZero[int]())(lensBlank)
-	lensRejectedO := __lens_option.FromIso[*Batch](__iso_option.FromZero[int]())(lensRejected)
-	lensWarningsO := __lens_option.FromIso[*Batch](__iso_option.FromZero[int]())(lensWarnings)
 	return BatchRefLenses{
 		// mandatory lenses
 		Existing: lensExisting,
 		New:      lensNew,
-		Issues:   lensIssues,
-		Blank:    lensBlank,
-		Rejected: lensRejected,
-		Warnings: lensWarnings,
 		// optional lenses
-		BlankO:    lensBlankO,
-		RejectedO: lensRejectedO,
-		WarningsO: lensWarningsO,
 	}
 }
 
@@ -1997,44 +542,9 @@ func MakeBatchPrisms() BatchPrisms {
 		},
 		"Batch.New",
 	)
-	_prismIssues := __prism.MakePrismWithName(
-		func(s Batch) __option.Option[[]Diagnostic] { return __option.Some(s.Issues) },
-		func(v []Diagnostic) Batch {
-			return Batch{Issues: v}
-		},
-		"Batch.Issues",
-	)
-	_fromNonZeroBlank := __option.FromNonZero[int]()
-	_prismBlank := __prism.MakePrismWithName(
-		func(s Batch) __option.Option[int] { return _fromNonZeroBlank(s.Blank) },
-		func(v int) Batch {
-			return Batch{Blank: v}
-		},
-		"Batch.Blank",
-	)
-	_fromNonZeroRejected := __option.FromNonZero[int]()
-	_prismRejected := __prism.MakePrismWithName(
-		func(s Batch) __option.Option[int] { return _fromNonZeroRejected(s.Rejected) },
-		func(v int) Batch {
-			return Batch{Rejected: v}
-		},
-		"Batch.Rejected",
-	)
-	_fromNonZeroWarnings := __option.FromNonZero[int]()
-	_prismWarnings := __prism.MakePrismWithName(
-		func(s Batch) __option.Option[int] { return _fromNonZeroWarnings(s.Warnings) },
-		func(v int) Batch {
-			return Batch{Warnings: v}
-		},
-		"Batch.Warnings",
-	)
 	return BatchPrisms{
 		Existing: _prismExisting,
 		New:      _prismNew,
-		Issues:   _prismIssues,
-		Blank:    _prismBlank,
-		Rejected: _prismRejected,
-		Warnings: _prismWarnings,
 	}
 }
 
@@ -2056,44 +566,9 @@ func MakeBatchRefPrisms() BatchRefPrisms {
 		},
 		"Batch.New",
 	)
-	_prismIssues := __prism.MakePrismWithName(
-		func(s *Batch) __option.Option[[]Diagnostic] { return __option.Some(s.Issues) },
-		func(v []Diagnostic) *Batch {
-			return &Batch{Issues: v}
-		},
-		"Batch.Issues",
-	)
-	_fromNonZeroBlank := __option.FromNonZero[int]()
-	_prismBlank := __prism.MakePrismWithName(
-		func(s *Batch) __option.Option[int] { return _fromNonZeroBlank(s.Blank) },
-		func(v int) *Batch {
-			return &Batch{Blank: v}
-		},
-		"Batch.Blank",
-	)
-	_fromNonZeroRejected := __option.FromNonZero[int]()
-	_prismRejected := __prism.MakePrismWithName(
-		func(s *Batch) __option.Option[int] { return _fromNonZeroRejected(s.Rejected) },
-		func(v int) *Batch {
-			return &Batch{Rejected: v}
-		},
-		"Batch.Rejected",
-	)
-	_fromNonZeroWarnings := __option.FromNonZero[int]()
-	_prismWarnings := __prism.MakePrismWithName(
-		func(s *Batch) __option.Option[int] { return _fromNonZeroWarnings(s.Warnings) },
-		func(v int) *Batch {
-			return &Batch{Warnings: v}
-		},
-		"Batch.Warnings",
-	)
 	return BatchRefPrisms{
 		Existing: _prismExisting,
 		New:      _prismNew,
-		Issues:   _prismIssues,
-		Blank:    _prismBlank,
-		Rejected: _prismRejected,
-		Warnings: _prismWarnings,
 	}
 }
 
@@ -2494,258 +969,6 @@ func MakeStateRefPrisms() StateRefPrisms {
 		Options: _prismOptions,
 		Files:   _prismFiles,
 		Batch:   _prismBatch,
-	}
-}
-
-// ruleLenses provides [lenses] for accessing fields of [rule]
-//
-// [lenses]: __lens.Lens
-type ruleLenses struct {
-	// mandatory fields
-	Broken   __lens.Lens[rule, P.Predicate[SourceRow]]
-	Severity __lens.Lens[rule, Severity]
-	Code     __lens.Lens[rule, Code]
-	Field    __lens.Lens[rule, FieldName]
-	Raw      __lens.Lens[rule, func(SourceRow) string]
-	// optional fields
-	SeverityO __lens_option.LensO[rule, Severity]
-	CodeO     __lens_option.LensO[rule, Code]
-	FieldO    __lens_option.LensO[rule, FieldName]
-}
-
-// ruleRefLenses provides [lenses] for accessing fields of [rule] via a reference to [rule]
-//
-// [lenses]: __lens.Lens
-type ruleRefLenses struct {
-	// mandatory fields
-	Broken   __lens.Lens[*rule, P.Predicate[SourceRow]]
-	Severity __lens.Lens[*rule, Severity]
-	Code     __lens.Lens[*rule, Code]
-	Field    __lens.Lens[*rule, FieldName]
-	Raw      __lens.Lens[*rule, func(SourceRow) string]
-	// optional fields
-	SeverityO __lens_option.LensO[*rule, Severity]
-	CodeO     __lens_option.LensO[*rule, Code]
-	FieldO    __lens_option.LensO[*rule, FieldName]
-}
-
-// rulePrisms provides [prisms] for accessing fields of [rule]
-//
-// [prisms]: __prism.Prism
-type rulePrisms struct {
-	Broken   __prism.Prism[rule, P.Predicate[SourceRow]]
-	Severity __prism.Prism[rule, Severity]
-	Code     __prism.Prism[rule, Code]
-	Field    __prism.Prism[rule, FieldName]
-	Raw      __prism.Prism[rule, func(SourceRow) string]
-}
-
-// ruleRefPrisms provides [prisms] for accessing fields of [rule] via a reference to [rule]
-//
-// [prisms]: __prism.Prism
-type ruleRefPrisms struct {
-	Broken   __prism.Prism[*rule, P.Predicate[SourceRow]]
-	Severity __prism.Prism[*rule, Severity]
-	Code     __prism.Prism[*rule, Code]
-	Field    __prism.Prism[*rule, FieldName]
-	Raw      __prism.Prism[*rule, func(SourceRow) string]
-}
-
-// MakeruleLenses creates a new [ruleLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeruleLenses() ruleLenses {
-	// mandatory lenses
-	lensBroken := __lens.MakeLensWithName(
-		func(s rule) P.Predicate[SourceRow] { return s.Broken },
-		func(s rule, v P.Predicate[SourceRow]) rule { s.Broken = v; return s },
-		"rule.Broken",
-	)
-	lensSeverity := __lens.MakeLensWithName(
-		func(s rule) Severity { return s.Severity },
-		func(s rule, v Severity) rule { s.Severity = v; return s },
-		"rule.Severity",
-	)
-	lensCode := __lens.MakeLensWithName(
-		func(s rule) Code { return s.Code },
-		func(s rule, v Code) rule { s.Code = v; return s },
-		"rule.Code",
-	)
-	lensField := __lens.MakeLensWithName(
-		func(s rule) FieldName { return s.Field },
-		func(s rule, v FieldName) rule { s.Field = v; return s },
-		"rule.Field",
-	)
-	lensRaw := __lens.MakeLensWithName(
-		func(s rule) func(SourceRow) string { return s.Raw },
-		func(s rule, v func(SourceRow) string) rule { s.Raw = v; return s },
-		"rule.Raw",
-	)
-	// optional lenses
-	lensSeverityO := __lens_option.FromIso[rule](__iso_option.FromZero[Severity]())(lensSeverity)
-	lensCodeO := __lens_option.FromIso[rule](__iso_option.FromZero[Code]())(lensCode)
-	lensFieldO := __lens_option.FromIso[rule](__iso_option.FromZero[FieldName]())(lensField)
-	return ruleLenses{
-		// mandatory lenses
-		Broken:   lensBroken,
-		Severity: lensSeverity,
-		Code:     lensCode,
-		Field:    lensField,
-		Raw:      lensRaw,
-		// optional lenses
-		SeverityO: lensSeverityO,
-		CodeO:     lensCodeO,
-		FieldO:    lensFieldO,
-	}
-}
-
-// MakeruleRefLenses creates a new [ruleRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeruleRefLenses() ruleRefLenses {
-	// mandatory lenses
-	lensBroken := __lens.MakeLensRefWithName(
-		func(s *rule) P.Predicate[SourceRow] { return s.Broken },
-		func(s *rule, v P.Predicate[SourceRow]) *rule { s.Broken = v; return s },
-		"(*rule).Broken",
-	)
-	lensSeverity := __lens.MakeLensStrictWithName(
-		func(s *rule) Severity { return s.Severity },
-		func(s *rule, v Severity) *rule { s.Severity = v; return s },
-		"(*rule).Severity",
-	)
-	lensCode := __lens.MakeLensStrictWithName(
-		func(s *rule) Code { return s.Code },
-		func(s *rule, v Code) *rule { s.Code = v; return s },
-		"(*rule).Code",
-	)
-	lensField := __lens.MakeLensStrictWithName(
-		func(s *rule) FieldName { return s.Field },
-		func(s *rule, v FieldName) *rule { s.Field = v; return s },
-		"(*rule).Field",
-	)
-	lensRaw := __lens.MakeLensRefWithName(
-		func(s *rule) func(SourceRow) string { return s.Raw },
-		func(s *rule, v func(SourceRow) string) *rule { s.Raw = v; return s },
-		"(*rule).Raw",
-	)
-	// optional lenses
-	lensSeverityO := __lens_option.FromIso[*rule](__iso_option.FromZero[Severity]())(lensSeverity)
-	lensCodeO := __lens_option.FromIso[*rule](__iso_option.FromZero[Code]())(lensCode)
-	lensFieldO := __lens_option.FromIso[*rule](__iso_option.FromZero[FieldName]())(lensField)
-	return ruleRefLenses{
-		// mandatory lenses
-		Broken:   lensBroken,
-		Severity: lensSeverity,
-		Code:     lensCode,
-		Field:    lensField,
-		Raw:      lensRaw,
-		// optional lenses
-		SeverityO: lensSeverityO,
-		CodeO:     lensCodeO,
-		FieldO:    lensFieldO,
-	}
-}
-
-// MakerulePrisms creates a new [rulePrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakerulePrisms() rulePrisms {
-	_prismBroken := __prism.MakePrismWithName(
-		func(s rule) __option.Option[P.Predicate[SourceRow]] { return __option.Some(s.Broken) },
-		func(v P.Predicate[SourceRow]) rule {
-			return rule{Broken: v}
-		},
-		"rule.Broken",
-	)
-	_fromNonZeroSeverity := __option.FromNonZero[Severity]()
-	_prismSeverity := __prism.MakePrismWithName(
-		func(s rule) __option.Option[Severity] { return _fromNonZeroSeverity(s.Severity) },
-		func(v Severity) rule {
-			return rule{Severity: v}
-		},
-		"rule.Severity",
-	)
-	_fromNonZeroCode := __option.FromNonZero[Code]()
-	_prismCode := __prism.MakePrismWithName(
-		func(s rule) __option.Option[Code] { return _fromNonZeroCode(s.Code) },
-		func(v Code) rule {
-			return rule{Code: v}
-		},
-		"rule.Code",
-	)
-	_fromNonZeroField := __option.FromNonZero[FieldName]()
-	_prismField := __prism.MakePrismWithName(
-		func(s rule) __option.Option[FieldName] { return _fromNonZeroField(s.Field) },
-		func(v FieldName) rule {
-			return rule{Field: v}
-		},
-		"rule.Field",
-	)
-	_prismRaw := __prism.MakePrismWithName(
-		func(s rule) __option.Option[func(SourceRow) string] { return __option.Some(s.Raw) },
-		func(v func(SourceRow) string) rule {
-			return rule{Raw: v}
-		},
-		"rule.Raw",
-	)
-	return rulePrisms{
-		Broken:   _prismBroken,
-		Severity: _prismSeverity,
-		Code:     _prismCode,
-		Field:    _prismField,
-		Raw:      _prismRaw,
-	}
-}
-
-// MakeruleRefPrisms creates a new [ruleRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeruleRefPrisms() ruleRefPrisms {
-	_prismBroken := __prism.MakePrismWithName(
-		func(s *rule) __option.Option[P.Predicate[SourceRow]] { return __option.Some(s.Broken) },
-		func(v P.Predicate[SourceRow]) *rule {
-			return &rule{Broken: v}
-		},
-		"rule.Broken",
-	)
-	_fromNonZeroSeverity := __option.FromNonZero[Severity]()
-	_prismSeverity := __prism.MakePrismWithName(
-		func(s *rule) __option.Option[Severity] { return _fromNonZeroSeverity(s.Severity) },
-		func(v Severity) *rule {
-			return &rule{Severity: v}
-		},
-		"rule.Severity",
-	)
-	_fromNonZeroCode := __option.FromNonZero[Code]()
-	_prismCode := __prism.MakePrismWithName(
-		func(s *rule) __option.Option[Code] { return _fromNonZeroCode(s.Code) },
-		func(v Code) *rule {
-			return &rule{Code: v}
-		},
-		"rule.Code",
-	)
-	_fromNonZeroField := __option.FromNonZero[FieldName]()
-	_prismField := __prism.MakePrismWithName(
-		func(s *rule) __option.Option[FieldName] { return _fromNonZeroField(s.Field) },
-		func(v FieldName) *rule {
-			return &rule{Field: v}
-		},
-		"rule.Field",
-	)
-	_prismRaw := __prism.MakePrismWithName(
-		func(s *rule) __option.Option[func(SourceRow) string] { return __option.Some(s.Raw) },
-		func(v func(SourceRow) string) *rule {
-			return &rule{Raw: v}
-		},
-		"rule.Raw",
-	)
-	return ruleRefPrisms{
-		Broken:   _prismBroken,
-		Severity: _prismSeverity,
-		Code:     _prismCode,
-		Field:    _prismField,
-		Raw:      _prismRaw,
 	}
 }
 
