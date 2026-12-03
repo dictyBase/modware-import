@@ -1,7 +1,6 @@
 package normalize
 
 import (
-	"strconv"
 	"strings"
 
 	A "github.com/IBM/fp-go/v2/array"
@@ -11,23 +10,6 @@ import (
 	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
 	MO "github.com/dictyBase/fp-go-loom/matchopt"
-)
-
-// Internal column positions. The workbook adapter expands a short row to
-// these positions before it builds Cells.
-const (
-	colStrain = iota
-	colDescriptor
-	colPheno
-	colPhenoTerm
-	colNote
-	colAssay
-	colAssayTerm
-	colEnv
-	colEnvTerm
-	colReference
-	colDeleted
-	colCurator
 )
 
 var (
@@ -55,54 +37,78 @@ var (
 		MO.Const(isExtendedHeader, LayoutExtended),
 	})
 
-	// layoutColumns maps each internal column to its source column. The
-	// value -1 marks a column that the short layout does not have.
-	layoutColumns = map[Layout][]int{
-		LayoutShort:    {0, -1, 1, 2, 3, 4, 5, 6, 7, 8, -1, 9},
-		LayoutExtended: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
-	}
-	layoutWidth = map[Layout]int{
-		LayoutShort:    shortWidth,
-		LayoutExtended: extendedWidth,
-	}
-
 	// recordHeader is the header of phenotype.csv and new-strain.csv. It
 	// follows the order of recordFields.
 	recordHeader = []string{
-		"source_file", "source_row", "strain_id", "descriptor", "pheno_id",
-		"assay_id", "env_id", "note", "pmid", "assigned_by",
-	}
-
-	// diagnosticHeader is the header of rejects.csv. It follows the order of
-	// diagnosticFields.
-	diagnosticHeader = []string{
-		"source_file", "source_row", "severity", "code", "field", "raw_value",
+		"strain_id", "descriptor", "pheno_id", "assay_id", "env_id",
+		"note", "pmid", "assigned_by",
 	}
 )
-
-// toCells builds Cells from a row in internal column order.
-func toCells(cols []string) Cells {
-	return F.Pipe12(
-		Cells{},
-		cellsL.Strain.Set(cellAt(cols, colStrain)),
-		cellsL.Descriptor.Set(cellAt(cols, colDescriptor)),
-		cellsL.Pheno.Set(cellAt(cols, colPheno)),
-		cellsL.PhenoTerm.Set(cellAt(cols, colPhenoTerm)),
-		cellsL.Note.Set(cellAt(cols, colNote)),
-		cellsL.Assay.Set(cellAt(cols, colAssay)),
-		cellsL.AssayTerm.Set(cellAt(cols, colAssayTerm)),
-		cellsL.Env.Set(cellAt(cols, colEnv)),
-		cellsL.EnvTerm.Set(cellAt(cols, colEnvTerm)),
-		cellsL.Reference.Set(cellAt(cols, colReference)),
-		cellsL.Deleted.Set(cellAt(cols, colDeleted)),
-		cellsL.Curator.Set(cellAt(cols, colCurator)),
-	)
-}
 
 // cellAt returns the cell at index i, or an empty cell when the row is
 // short or i is negative.
 func cellAt(cells []string, i int) string {
 	return F.Pipe2(cells, A.Lookup[string](i), O.GetOrElse(F.Constant("")))
+}
+
+// Column positions in the 10-column (short) worksheet layout.
+const (
+	shortStrain = iota
+	shortPheno
+	_ // Phenotype term
+	shortNote
+	shortAssay
+	_ // Assay term
+	shortEnv
+	_ // Environment term
+	shortReference
+	shortCurator
+)
+
+// Column positions in the 12-column (extended) worksheet layout.
+const (
+	extStrain = iota
+	extDescriptor
+	extPheno
+	_ // Phenotype term
+	extNote
+	extAssay
+	_ // Assay term
+	extEnv
+	_ // Environment term
+	extReference
+	extDeleted
+	extCurator
+)
+
+// shortRecord maps a trimmed 10-column row into a normalized Record.
+func shortRecord(cols []string) Record {
+	return F.Pipe7(
+		Record{},
+		recordL.StrainID.Set(cellAt(cols, shortStrain)),
+		recordL.PhenoID.Set(cellAt(cols, shortPheno)),
+		recordL.AssayID.Set(supportedAssay(cellAt(cols, shortAssay))),
+		recordL.EnvID.Set(correctEnv(cellAt(cols, shortEnv))),
+		recordL.Note.Set(cellAt(cols, shortNote)),
+		recordL.PMID.Set(stripPMID(cellAt(cols, shortReference))),
+		recordL.AssignedBy.Set(cellAt(cols, shortCurator)),
+	)
+}
+
+// extendedRecord maps a trimmed 12-column row into a normalized Record.
+func extendedRecord(cols []string) Record {
+	return F.Pipe9(
+		Record{},
+		recordL.StrainID.Set(cellAt(cols, extStrain)),
+		recordL.Descriptor.Set(cellAt(cols, extDescriptor)),
+		recordL.PhenoID.Set(cellAt(cols, extPheno)),
+		recordL.AssayID.Set(supportedAssay(cellAt(cols, extAssay))),
+		recordL.EnvID.Set(correctEnv(cellAt(cols, extEnv))),
+		recordL.Note.Set(cellAt(cols, extNote)),
+		recordL.PMID.Set(stripPMID(cellAt(cols, extReference))),
+		recordL.Deleted.Set(cellAt(cols, extDeleted)),
+		recordL.AssignedBy.Set(cellAt(cols, extCurator)),
+	)
 }
 
 // decodeHeader trims each header cell, accepts the alias for the
@@ -119,8 +125,6 @@ func decodeHeader(cells []string) E.Either[error, Layout] {
 // recordFields returns one CSV line of an accepted record.
 func recordFields(r Record) []string {
 	return []string{
-		recFile.Get(r),
-		strconv.Itoa(recordRow.Get(r)),
 		recordL.StrainID.Get(r),
 		recordL.Descriptor.Get(r),
 		recordL.PhenoID.Get(r),
@@ -132,24 +136,7 @@ func recordFields(r Record) []string {
 	}
 }
 
-// diagnosticFields returns one CSV line of a diagnostic.
-func diagnosticFields(d Diagnostic) []string {
-	return []string{
-		diagFile.Get(d),
-		strconv.Itoa(diagRow.Get(d)),
-		string(diagL.Severity.Get(d)),
-		string(diagL.Code.Get(d)),
-		string(diagL.Field.Get(d)),
-		diagL.Raw.Get(d),
-	}
-}
-
 // recordRows returns the lines of a record file, header first.
 func recordRows(records []Record) [][]string {
 	return F.Pipe2(records, A.Map(recordFields), A.Prepend(recordHeader))
-}
-
-// diagnosticRows returns the lines of rejects.csv, header first.
-func diagnosticRows(issues []Diagnostic) [][]string {
-	return F.Pipe2(issues, A.Map(diagnosticFields), A.Prepend(diagnosticHeader))
 }

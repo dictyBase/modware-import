@@ -18,7 +18,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-var outputNames = []string{"phenotype.csv", "new-strain.csv", "rejects.csv"}
+var outputNames = []string{"phenotype.csv", "new-strain.csv"}
 
 func check(t *testing.T, err error) {
 	t.Helper()
@@ -28,11 +28,6 @@ func check(t *testing.T, err error) {
 }
 
 func force[A any](ioe IOE.IOEither[error, A]) (A, error) { return E.UnwrapError(ioe()) }
-
-// dataRow builds a row in the extended layout with the production aligner.
-func dataRow(cells ...string) SourceRow {
-	return toSourceRow("Phenotype_annotation_T.xlsx", LayoutExtended, firstDataRow, cells)
-}
 
 func fixture(t *testing.T, path string, rows ...[]string) {
 	t.Helper()
@@ -58,14 +53,6 @@ func readCSV(t *testing.T, path string) [][]string {
 	check(t, err)
 	check(t, f.Close())
 	return records
-}
-
-func codes(o RowOutcome) []Code {
-	var out []Code
-	for _, d := range o.Issues {
-		out = append(out, d.Code)
-	}
-	return out
 }
 
 func emptyDir(t *testing.T, dir string) {
@@ -111,9 +98,6 @@ func TestCSVColumns(t *testing.T) {
 	if len(recordHeader) != len(recordFields(Record{})) {
 		t.Fatal("record header and fields differ")
 	}
-	if len(diagnosticHeader) != len(diagnosticFields(Diagnostic{})) {
-		t.Fatal("diagnostic header and fields differ")
-	}
 }
 
 func TestHeader(t *testing.T) {
@@ -130,72 +114,79 @@ func TestHeader(t *testing.T) {
 	}
 }
 
-func TestAlignShortRow(t *testing.T) {
-	r := toSourceRow("a.xlsx", LayoutShort, 4, []string{
-		" DBS0000001 ", "DDPHENO:0000001", "", "", "", "", "", "", "1", "a@b.org", "", "x",
+func TestShortRecord(t *testing.T) {
+	r := shortRecord([]string{
+		"DBS0000001", "DDPHENO:0000001", "", "", "", "", "", "", "1", "a@b.org",
 	})
-	if r.Origin.Row != 4 || r.Raw.Strain != " DBS0000001 " || r.Clean.Strain != "DBS0000001" {
-		t.Fatal(r)
-	}
-	if r.Raw.Descriptor != "" || r.Clean.Curator != "a@b.org" || r.Extra != "x" {
+	if r.StrainID != "DBS0000001" || r.Descriptor != "" || r.AssignedBy != "a@b.org" {
 		t.Fatal(r)
 	}
 }
 
 func TestValidTerms(t *testing.T) {
-	o := classify(dataRow(
+	r := extendedRecord([]string{
 		"DBS0000001", "", "DDPHENO:0000001", "", "", "DDASSAY:0000057", "",
 		"DDENVIR:0000026", "", "36982997", "", "a@b.org",
-	))
-	if o.Kind != KindExisting || len(o.Issues) != 0 {
-		t.Fatal(o)
+	})
+	if !validRecord(r) {
+		t.Fatal(r)
 	}
-	if o.Record.AssayID != "DDASSAY:0000057" || o.Record.EnvID != "DDENVIR:0000026" {
-		t.Fatal(o.Record)
-	}
-}
-
-func TestRowFaults(t *testing.T) {
-	cells := []string{
-		"DBS0000001", "", "DDPHENO:0000001", "", "", "", "assay label", "",
-		"environment label", "PMID:0", "", "Display Name <curator@example.org>", "outside",
-	}
-	o := classify(dataRow(cells...))
-	want := []Code{
-		CodeLabelWithoutID, CodeLabelWithoutID, CodeInvalidPMID,
-		CodeInvalidCurator, CodeExtraCell,
-	}
-	if o.Kind != KindRejected || !slices.Equal(codes(o), want) {
-		t.Fatal(o)
-	}
-	cells = cells[:12]
-	cells[5], cells[7], cells[9], cells[11] = "BAD:0000001", "DDDENVIR:xyz", "1", "c@a.org,c@b.org"
-	want = []Code{CodeInvalidAssayID, CodeInvalidEnvID, CodeInvalidCurator}
-	if got := codes(classify(dataRow(cells...))); !slices.Equal(got, want) {
-		t.Fatal(got)
-	}
-	got := codes(classify(dataRow(
-		"", "", "DDPHENO:0000001", "", "", "", "", "", "", "1", "", "a@b.org",
-	)))
-	if !slices.Equal(got, []Code{CodeMissingDescriptor}) {
-		t.Fatal(got)
+	if r.AssayID != "DDASSAY:0000057" || r.EnvID != "DDENVIR:0000026" {
+		t.Fatal(r)
 	}
 }
 
-func TestAccounting(t *testing.T) {
-	cells := []string{
+func TestInvalidRowsFiltered(t *testing.T) {
+	badRows := [][]string{
+		{"DBS0000001", "", "DDPHENO:0000001", "", "", "", "", "", "", "PMID:0", "", "a@b.org"},
+		{
+			"DBS0000001",
+			"",
+			"DDPHENO:0000001",
+			"",
+			"",
+			"BAD:0000001",
+			"",
+			"",
+			"",
+			"1",
+			"",
+			"a@b.org",
+		},
+		{
+			"DBS0000001",
+			"",
+			"DDPHENO:0000001",
+			"",
+			"",
+			"",
+			"",
+			"DDDENVIR:xyz",
+			"",
+			"1",
+			"",
+			"a@b.org",
+		},
+		{"DBS0000001", "", "DDPHENO:0000001", "", "", "", "", "", "", "1", "yes", "a@b.org"},
+		{"DBS0000001", "", "DDPHENO:0000001", "", "", "", "", "", "", "1", "", "not-an-email"},
+		{"", "", "DDPHENO:0000001", "", "", "", "", "", "", "1", "", "a@b.org"},
+	}
+	for _, row := range badRows {
+		if validRecord(extendedRecord(row)) {
+			t.Fatalf("invalid row accepted: %v", row)
+		}
+	}
+}
+
+func TestFoldRows(t *testing.T) {
+	fresh := []string{
 		"", "same", "DDPHENO:0000001", "", "", "DDSTRAINCHAR:0000002", "", "",
 		"", "1", "", "x@y.org",
 	}
-	fresh := dataRow(cells...)
-	cells[0] = "DBS0000001"
-	known := dataRow(cells...)
-	var b Batch
-	for _, r := range []SourceRow{fresh, fresh, known, {}} {
-		b = joinBatch(b, outcomeBatch(classify(r)))
-	}
-	got := []int{len(b.Existing), len(b.New), b.Blank, b.Warnings, b.Rejected}
-	if !slices.Equal(got, []int{1, 2, 1, 3, 0}) {
+	known := slices.Clone(fresh)
+	known[0] = "DBS0000001"
+	b := foldRows([][]string{header12, fresh, fresh, known, {}}, LayoutExtended)
+	if len(b.Existing) != 1 || len(b.New) != 2 {
 		t.Fatal(b)
 	}
 	if b.New[0].Descriptor != b.New[1].Descriptor || b.New[0].AssayID != "" {
@@ -271,7 +262,7 @@ func TestWorkbookFailures(t *testing.T) {
 	}
 	b, err := force(stateSheet.Set("Curated")(s).readWorkbook(path))
 	check(t, err)
-	if b.Blank != 2 || b.Rejected != 1 || b.Issues[0].Origin.Row != 4 {
+	if len(b.Existing) != 0 || len(b.New) != 0 {
 		t.Fatal(b)
 	}
 }
@@ -378,10 +369,11 @@ func checkClean(t *testing.T, dir string) {
 	p := readCSV(t, filepath.Join(dir, "phenotype.csv"))
 	header := recordHeader
 	want := []string{
-		"Phenotype_annotation_Z.xlsx", "2", "DBS0000001", "", "DDPHENO:0000001", "",
+		"DBS0000001", "", "DDPHENO:0000001", "",
 		"DDENVIR:0000001", processNote, "123", "a@b.org",
 	}
-	if len(p) != 3 || !slices.Equal(p[0], header) || !slices.Equal(p[1], want) || p[2][1] != "4" {
+	if len(p) != 3 || !slices.Equal(p[0], header) || !slices.Equal(p[1], want) ||
+		!slices.Equal(p[2], want) {
 		t.Fatal(p)
 	}
 }
@@ -398,20 +390,8 @@ func checkFolder(t *testing.T, first, second string) {
 		}
 	}
 	n := readCSV(t, filepath.Join(first, "new-strain.csv"))
-	if len(n) != 3 || n[1][3] != n[2][3] || n[2][1] != "3" {
+	if len(n) != 3 || n[1][1] != n[2][1] {
 		t.Fatal(n)
-	}
-	var got []string
-	for _, d := range readCSV(t, filepath.Join(first, "rejects.csv"))[1:] {
-		got = append(got, d[3])
-	}
-	want := []string{
-		"invalid_strain_id", "deleted_in_create", "invalid_assigned_by",
-		"unsupported_strain_characteristic", "corrected_env_prefix",
-		"unsupported_strain_characteristic", "corrected_env_prefix",
-	}
-	if !slices.Equal(got, want) {
-		t.Fatal(got)
 	}
 }
 
@@ -433,13 +413,13 @@ func TestProcess(t *testing.T) {
 	// Without --out the batch goes to pheno_normalize in the work dir.
 	work := filepath.Join(d, "work")
 	check(t, os.Mkdir(work, 0o700))
-	invokeIn(t, work, bin, 2, "normalize", "--folder", src)
+	invokeIn(t, work, bin, 0, "normalize", "--folder", src)
 	checkFolder(t, filepath.Join(work, "pheno_normalize"), filepath.Join(work, "pheno_normalize"))
 
 	first, second := filepath.Join(d, "first"), filepath.Join(d, "second")
 	for _, dest := range []string{first, second} {
-		msg := invoke(t, bin, 2, "normalize", "--folder", src, "--out", dest)
-		if !strings.Contains(msg, "files=2 blank=1 existing=2 new=2 rejected=1 warnings=4") {
+		msg := invoke(t, bin, 0, "normalize", "--folder", src, "--out", dest)
+		if !strings.Contains(msg, "files=2 existing=2 new=2") {
 			t.Fatal(msg)
 		}
 	}
