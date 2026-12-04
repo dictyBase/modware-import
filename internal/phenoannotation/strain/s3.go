@@ -1,0 +1,164 @@
+package strain
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net"
+	"path"
+
+	E "github.com/IBM/fp-go/v2/either"
+	F "github.com/IBM/fp-go/v2/function"
+	IOE "github.com/IBM/fp-go/v2/ioeither"
+	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
+	P "github.com/IBM/fp-go/v2/predicate"
+	ioeutils "github.com/dictyBase/fp-go-loom/ioeitherutils"
+	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
+	"github.com/minio/minio-go/v6"
+)
+
+const csvContentType = "text/csv"
+
+type minioStore struct {
+	client *minio.Client
+}
+
+func (m minioStore) GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
+	return E.UnwrapError(F.Pipe2(
+		IOE.TryCatchError(func() (*minio.Object, error) {
+			return m.client.GetObjectWithContext(ctx, bucket, key, minio.GetObjectOptions{})
+		}),
+		IOEF.ReadAll[*minio.Object],
+		ioeutils.ToEither[error, []byte],
+	))
+}
+
+func (m minioStore) PutObject(ctx context.Context, bucket, key string, data []byte) error {
+	var opts minio.PutObjectOptions
+	opts.ContentType = csvContentType
+	_, err := m.client.PutObjectWithContext(
+		ctx,
+		bucket,
+		key,
+		bytes.NewReader(data),
+		int64(len(data)),
+		opts,
+	)
+	return err
+}
+
+var (
+	isFolderSource = F.Flow2(stateInputSource.Get, predord.StrEq(sourceFolder))
+	isBucketSource = F.Flow2(stateInputSource.Get, predord.StrEq(sourceBucket))
+	validSource    = F.Pipe1(isFolderSource, P.Or(isBucketSource))
+	hasStore       = F.Flow2(stateL.Store.Get, P.IsNonZero[ObjectStore]())
+	needsMinio     = F.Pipe1(isBucketSource, P.And(P.Not(hasStore)))
+
+	requiredS3Options = F.Pipe4(
+		F.Flow2(stateS3Bucket.Get, nonblank),
+		P.And(F.Flow2(stateS3Server.Get, nonblank)),
+		P.And(F.Flow2(stateS3Port.Get, nonblank)),
+		P.And(F.Flow2(stateAccessKey.Get, nonblank)),
+		P.And(F.Flow2(stateSecretKey.Get, nonblank)),
+	)
+	validS3IfBucket = F.Pipe1(P.Not(isBucketSource), P.Or(requiredS3Options))
+
+	isDotName = F.Pipe1(predord.StrEq("."), P.Or(predord.StrEq("..")))
+	// bareName holds when the name has no directory part, so that the S3 key
+	// is exactly path.Join(--s3-bucket-path, name).
+	bareName = F.Pipe1(
+		F.Flow2(path.Dir, predord.StrEq(".")),
+		P.And(P.Not(isDotName)),
+	)
+	bareNamesIfBucket = F.Pipe1(
+		P.Not(isBucketSource),
+		P.Or(F.Pipe1(
+			F.Flow2(stateInput.Get, bareName),
+			P.And(F.Flow2(stateOut.Get, bareName)),
+		)),
+	)
+	requireStore = E.FromPredicate(hasStore, F.Constant1[State](errNoStore))
+)
+
+func s3Key(s State, name string) string {
+	return path.Join(stateS3BucketPath.Get(s), name)
+}
+
+func wrapMinioClient(c *minio.Client) ObjectStore {
+	var store minioStore
+	store.client = c
+	return store
+}
+
+func newMinioStoreError(endpoint string, err error) error {
+	return fmt.Errorf("connect S3/MinIO %s: %w", endpoint, err)
+}
+
+func dialMinioStore(s State) IOE.IOEither[error, ObjectStore] {
+	endpoint := net.JoinHostPort(stateS3Server.Get(s), stateS3Port.Get(s))
+	return F.Pipe2(
+		IOE.TryCatchError(func() (*minio.Client, error) {
+			return minio.New(
+				endpoint,
+				stateAccessKey.Get(s),
+				stateSecretKey.Get(s),
+				false,
+			)
+		}),
+		IOE.Map[error](wrapMinioClient),
+		IOE.MapLeft[ObjectStore](F.Bind1st(newMinioStoreError, endpoint)),
+	)
+}
+
+func attachMinioStore(s State) IOE.IOEither[error, State] {
+	return F.Pipe2(
+		s,
+		IOE.Of[error, State],
+		IOE.Bind(stateL.Store.Set, dialMinioStore),
+	)
+}
+
+// EnsureStore initializes the MinIO ObjectStore when --input-source is bucket
+// and no store was injected. In folder mode it returns the state unchanged.
+func EnsureStore(s State) IOE.IOEither[error, State] {
+	return F.Pipe3(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(liveState),
+		IOE.Chain(F.Pipe1(needsMinio, P.Fold(IOE.Of[error, State], attachMinioStore))),
+	)
+}
+
+func readS3Bytes(s State) IOE.IOEither[error, []byte] {
+	return F.Pipe3(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(requireStore),
+		IOE.Chain(getS3Object),
+	)
+}
+
+func writeS3Bytes(s State, data []byte) IOE.IOEither[error, []byte] {
+	return F.Pipe3(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(requireStore),
+		IOE.Chain(F.Bind2nd(putS3Object, data)),
+	)
+}
+
+func getS3Object(s State) IOE.IOEither[error, []byte] {
+	bucket := stateS3Bucket.Get(s)
+	key := s3Key(s, stateInput.Get(s))
+	return IOE.TryCatchError(func() ([]byte, error) {
+		return stateL.Store.Get(s).GetObject(stateL.Context.Get(s), bucket, key)
+	})
+}
+
+func putS3Object(s State, data []byte) IOE.IOEither[error, []byte] {
+	bucket := stateS3Bucket.Get(s)
+	key := s3Key(s, stateOut.Get(s))
+	return IOE.TryCatchError(func() ([]byte, error) {
+		return data, stateL.Store.Get(s).PutObject(stateL.Context.Get(s), bucket, key, data)
+	})
+}

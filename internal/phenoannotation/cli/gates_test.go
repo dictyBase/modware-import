@@ -11,14 +11,14 @@ import (
 // roots lists the fp-go packages of the phenoannotation command. The
 // cmd/phenoannotation main package is a plain urfave/cli definition and
 // is not checked.
-var roots = []string{".", "../normalize"}
+var roots = []string{".", "../normalize", "../strain"}
 
 func isEntrypoint(name string) bool {
 	return strings.HasPrefix(name, "run") || strings.HasPrefix(name, "Run")
 }
 
 // TestFunctionalGates runs every pipelinecheck rule and loomcheck on the
-// two packages. The checks are syntax only. A pass is not a proof.
+// phenoannotation packages. The checks are syntax only. A pass is not a proof.
 func TestFunctionalGates(t *testing.T) {
 	var cfg pc.Config
 	cfg.Roots = roots
