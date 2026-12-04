@@ -13,7 +13,7 @@ import (
 	pheno "github.com/dictyBase/modware-import/internal/phenoannotation/cli"
 )
 
-func main() {
+func main() { //nolint:funlen
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	app := &cli.Command{
 		Name:  "phenoannotation",
@@ -37,6 +37,85 @@ func main() {
 					&cli.StringFlag{
 						Name:  "sheet",
 						Usage: "Worksheet name (default: first worksheet)",
+					},
+				},
+			},
+			{
+				Name:   "create-strains",
+				Usage:  "Create new strains from normalized new-strain.csv and write resolved CSV",
+				Action: pheno.RunCreateStrains,
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:  "input",
+						Usage: "Input new-strain CSV path (folder mode) or bare file name (bucket mode)",
+						Value: "pheno_normalize/new-strain.csv",
+					},
+					&cli.StringFlag{
+						Name:  "out",
+						Usage: "Output resolved CSV path (folder mode) or bare file name (bucket mode)",
+						Value: "pheno_normalize/created-strain.csv",
+					},
+					&cli.StringFlag{
+						Name:  "input-source",
+						Usage: "Storage source for input and output CSV (folder or bucket)",
+						Value: "folder",
+					},
+					&cli.StringFlag{
+						Name:  "s3-bucket",
+						Usage: "S3 bucket for input and output CSV files",
+						Value: "dictybase",
+					},
+					&cli.StringFlag{
+						Name:  "s3-bucket-path",
+						Usage: "Path prefix inside S3 bucket",
+						Value: "import/data/phenoannotation",
+					},
+					&cli.StringFlag{
+						Name:    "s3-server",
+						Usage:   "S3 server endpoint",
+						Value:   "minio",
+						Sources: cli.EnvVars("MINIO_SERVICE_HOST"),
+					},
+					&cli.StringFlag{
+						Name:    "s3-server-port",
+						Usage:   "S3 server port",
+						Sources: cli.EnvVars("MINIO_SERVICE_PORT"),
+					},
+					&cli.StringFlag{
+						Name:    "access-key",
+						Usage:   "S3 access key",
+						Sources: cli.EnvVars("user"),
+					},
+					&cli.StringFlag{
+						Name:    "secret-key",
+						Usage:   "S3 secret key",
+						Sources: cli.EnvVars("pass"),
+					},
+					&cli.StringFlag{
+						Name:     "stock-grpc-host",
+						Usage:    "gRPC host address for stock service",
+						Required: true,
+						Sources:  cli.EnvVars("STOCK_API_SERVICE_HOST"),
+					},
+					&cli.StringFlag{
+						Name:     "stock-grpc-port",
+						Usage:    "gRPC port for stock service",
+						Required: true,
+						Sources:  cli.EnvVars("STOCK_API_SERVICE_PORT"),
+					},
+					&cli.StringFlag{
+						Name:  "depositor",
+						Usage: "Depositor email for created strains",
+						Value: "dictystocks@northwestern.edu",
+					},
+					&cli.StringFlag{
+						Name:  "species",
+						Usage: "Species for created strains",
+						Value: "Dictyostelium discoideum",
+					},
+					&cli.StringFlag{
+						Name:  "strain-property",
+						Usage: "Strain ontology property term (empty uses stock service default)",
 					},
 				},
 			},
