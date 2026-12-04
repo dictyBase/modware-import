@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "TAG"
+  ],
+  "properties": {
+    "TAG": {
+      "type": "string",
+      "description": "The phenoannotation image tag to run (ghcr.io/dictybase/phenoannotation)",
+      "minLength": 1
+    },
+    "ENV": {
+      "type": "string",
+      "description": "Target environment (dev, staging, production)",
+      "default": "dev",
+      "enum": [
+        "dev",
+        "staging",
+        "production"
+      ]
+    },
+    "NAMESPACE": {
+      "type": "string",
+      "description": "Kubernetes namespace",
+      "default": "dev"
+    },
+    "S3_BUCKET": {
+      "type": "string",
+      "description": "S3 bucket name",
+      "default": "dictybase"
+    },
+    "S3_BUCKET_PATH": {
+      "type": "string",
+      "description": "Key prefix inside the S3 bucket for the input and output CSV files",
+      "default": "import/data/phenoannotation"
+    },
+    "INPUT": {
+      "type": "string",
+      "description": "Input CSV file name (bare name: no slash, not . or ..) under S3_BUCKET_PATH",
+      "default": "new-strain.csv",
+      "pattern": "^[^/]+$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "OUT": {
+      "type": "string",
+      "description": "Output CSV file name (bare name: no slash, not . or ..) under S3_BUCKET_PATH",
+      "default": "created-strain.csv",
+      "pattern": "^[^/]+$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "KUBE_CFG": {
+      "type": "string",
+      "description": "Path to kubeconfig file (required for non-dev)",
+      "default": ""
+    }
+  }
+}
