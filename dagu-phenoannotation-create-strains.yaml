@@ -1,0 +1,60 @@
+type: graph
+description: "Creates new stock strains from new-strain.csv and writes the resolved CSV with DBS IDs"
+params:
+  schema: "./schemas/phenoannotation-create-strains-params.json"
+  values:
+    ENV: dev
+    NAMESPACE: dev
+    S3_BUCKET: dictybase
+    S3_BUCKET_PATH: import/data/phenoannotation
+    INPUT: new-strain.csv
+    OUT: created-strain.csv
+    KUBE_CFG: ""
+
+steps:
+  - id: k8s_generate
+    name: k8s-generate
+    description: "setup kubernetes config file"
+    output: KPATH
+    command: |
+      set -euo pipefail
+      if [ -n "${KUBE_CFG:-}" ]; then
+        echo "${KUBE_CFG}"
+      elif [ "${ENV}" = 'dev' ]; then
+        KTEMP=`mktemp`
+        k3d kubeconfig get k3d-dev-cluster > ${KTEMP}
+        echo ${KTEMP}
+      else
+        echo "ERROR: KUBE_CFG must be provided for ${ENV} environment"
+        exit 1
+      fi
+
+  # create-strains is not idempotent: a rerun creates duplicate strains.
+  # Do not add a retry policy to this step.
+  - name: submit
+    depends: [k8s-generate]
+    description: "Launch the create-strains Kubernetes job"
+    command: |
+      set -euo pipefail
+      JOB_OUTPUT=$(just phenoannotation::create-strains --tag "${TAG}" --k8s-config "${KPATH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --input "${INPUT}" --out "${OUT}" --k8s-namespace "${NAMESPACE}")
+      echo "$JOB_OUTPUT"
+    output: JOB_NAME
+
+  - name: wait
+    description: "Wait for Kubernetes to finish execution"
+    depends: [submit]
+    command: just wait-job "${JOB_NAME}" "${KPATH}" "${NAMESPACE}"
+
+  - name: get-logs
+    description: "Fetch and print job output (includes one created strain_id line per new strain)"
+    depends: [wait]
+    command: just job-logs "${JOB_NAME}" "${KPATH}" "${NAMESPACE}"
+
+handler_on:
+  failure:
+    command: |
+      if [ -n "${JOB_NAME:-}" ]; then
+        just job-debug "${JOB_NAME}" "${KPATH}" "${NAMESPACE:-dev}"
+      else
+        echo "Job submission failed before a name could be captured."
+      fi
