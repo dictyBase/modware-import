@@ -45,3 +45,5 @@ goldenbraid-data
 .worktrees/
 kubeconfig.yaml
 /worktrees
+/pheno_normalize
+/pheno_normalize_pending
