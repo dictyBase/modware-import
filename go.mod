@@ -33,7 +33,7 @@ require (
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/net v0.63.0
 	golang.org/x/oauth2 v0.37.0 // indirect
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	google.golang.org/grpc v1.85.0
@@ -48,7 +48,7 @@ require (
 require (
 	buf.build/go/protovalidate v1.4.1
 	github.com/IBM/fp-go v1.1.84
-	github.com/IBM/fp-go/v2 v2.13.3
+	github.com/IBM/fp-go/v2 v2.13.4
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/arangodb/go-driver v1.6.9
