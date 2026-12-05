@@ -371,8 +371,8 @@ github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/mwitkow/go-proto-validators v0.3.0 h1:2WkInbIheqmDevK9h0S/K6f0Os/HlTPGJeRwDAeQE1w=
 github.com/mwitkow/go-proto-validators v0.3.0/go.mod h1:ej0Qp0qMgHN/KtDyUt+Q1/tA7a5VarXUOUxD+oeD30w=
-github.com/nao1215/filesql v0.60.2 h1:QcxB0K770Y7dHpPpgJKVBd/3zwl3VEvKyL966NVTLB8=
-github.com/nao1215/filesql v0.60.2/go.mod h1:giQ3fm57cWwsrX418UxzvtHZu7/HmQ6rx7sMNKC5Djo=
+github.com/nao1215/filesql v0.60.6 h1:NIie7wIQZh5MkRM19am+5lig0m7hB7000SVd9fB8HIA=
+github.com/nao1215/filesql v0.60.6/go.mod h1:giQ3fm57cWwsrX418UxzvtHZu7/HmQ6rx7sMNKC5Djo=
 github.com/ncruces/go-strftime v1.1.0 h1:vtPmPWMkb539RGV9WpWT9EwJGvrOCKvMNI4obWL47Hk=
 github.com/ncruces/go-strftime v1.1.0/go.mod h1:yVaq7iwCN09vHRrKBrrflXT0M9tTMG2KmZ9Fj7xeG/g=
 github.com/nxadm/tail v1.4.4 h1:DQuhQpB1tVlglWS2hLQ5OV6B5r8aGxSrPc5Qo6uTN78=
