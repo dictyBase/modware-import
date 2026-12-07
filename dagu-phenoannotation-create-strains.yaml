@@ -7,6 +7,7 @@ params:
     NAMESPACE: dev
     S3_BUCKET: dictybase
     S3_BUCKET_PATH: import/data/phenoannotation
+    S3_OUT_PATH: export/data/phenoannotation
     INPUT: new-strain.csv
     OUT: created-strain.csv
     KUBE_CFG: ""
@@ -36,7 +37,7 @@ steps:
     description: "Launch the create-strains Kubernetes job"
     command: |
       set -euo pipefail
-      JOB_OUTPUT=$(just phenoannotation::create-strains --tag "${TAG}" --k8s-config "${KPATH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --input "${INPUT}" --out "${OUT}" --k8s-namespace "${NAMESPACE}")
+      JOB_OUTPUT=$(just phenoannotation::create-strains --tag "${TAG}" --k8s-config "${KPATH}" --batch "${BATCH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --s3-out-path "${S3_OUT_PATH}" --input "${INPUT}" --out "${OUT}" --k8s-namespace "${NAMESPACE}")
       echo "$JOB_OUTPUT"
     output: JOB_NAME
 

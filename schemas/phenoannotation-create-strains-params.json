@@ -2,13 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "required": [
-    "TAG"
+    "TAG",
+    "BATCH"
   ],
   "properties": {
     "TAG": {
       "type": "string",
       "description": "The phenoannotation image tag to run (ghcr.io/dictybase/phenoannotation)",
       "minLength": 1
+    },
+    "BATCH": {
+      "type": "string",
+      "description": "Batch folder name under the input and output prefixes, for example 2026-12-rdodson",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
     },
     "ENV": {
       "type": "string",
@@ -32,12 +38,17 @@
     },
     "S3_BUCKET_PATH": {
       "type": "string",
-      "description": "Key prefix inside the S3 bucket for the input and output CSV files",
+      "description": "Input key prefix inside the S3 bucket",
       "default": "import/data/phenoannotation"
+    },
+    "S3_OUT_PATH": {
+      "type": "string",
+      "description": "Output key prefix inside the S3 bucket",
+      "default": "export/data/phenoannotation"
     },
     "INPUT": {
       "type": "string",
-      "description": "Input CSV file name (bare name: no slash, not . or ..) under S3_BUCKET_PATH",
+      "description": "Input CSV file name (bare name: no slash, not . or ..) under S3_BUCKET_PATH/BATCH",
       "default": "new-strain.csv",
       "pattern": "^[^/]+$",
       "not": {
@@ -49,7 +60,7 @@
     },
     "OUT": {
       "type": "string",
-      "description": "Output CSV file name (bare name: no slash, not . or ..) under S3_BUCKET_PATH",
+      "description": "Output CSV file name (bare name: no slash, not . or ..) under S3_OUT_PATH/BATCH",
       "default": "created-strain.csv",
       "pattern": "^[^/]+$",
       "not": {
