@@ -18,6 +18,8 @@ var (
 	stateInputSource  = F.Pipe1(stateL.Options, L.Compose[State](optionsL.InputSource))
 	stateS3Bucket     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3Bucket))
 	stateS3BucketPath = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3BucketPath))
+	stateBatch        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Batch))
+	stateS3OutPath    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3OutPath))
 	stateS3Server     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3Server))
 	stateS3Port       = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3ServerPort))
 	stateAccessKey    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AccessKey))

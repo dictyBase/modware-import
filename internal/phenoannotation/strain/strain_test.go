@@ -248,54 +248,59 @@ func TestValidOptions(t *testing.T) {
 	if E.IsLeft(Valid(ok)) {
 		t.Fatal("valid options rejected")
 	}
-	for i, s := range []State{
-		stateInput.Set("  ")(ok),
-		stateOut.Set("")(ok),
-		stateHost.Set("\t")(ok),
-		statePort.Set(" ")(ok),
-		stateDepositor.Set("")(ok),
-		stateSpecies.Set("   ")(ok),
-	} {
-		if _, err := E.UnwrapError(Valid(s)); !errors.Is(err, errSpec) {
-			t.Fatalf("case %d: got %v want %v", i, err, errSpec)
-		}
-	}
-	if _, err := E.UnwrapError(Valid(stateDepositor.Set("bad")(ok))); !errors.Is(
-		err,
-		errBadDepositor,
-	) {
-		t.Fatalf("bad depositor: got %v", err)
-	}
-	if _, err := E.UnwrapError(Valid(stateOut.Set("./in.csv")(ok))); !errors.Is(err, errSamePath) {
-		t.Fatalf("same path: got %v", err)
-	}
-	if _, err := E.UnwrapError(Valid(stateInputSource.Set("ftp")(ok))); !errors.Is(
-		err,
-		errBadSource,
-	) {
-		t.Fatalf("bad source: got %v", err)
-	}
-	if _, err := E.UnwrapError(Valid(stateInputSource.Set(sourceBucket)(ok))); !errors.Is(
-		err,
-		errS3Spec,
-	) {
-		t.Fatalf("missing S3 options in bucket mode: got %v", err)
-	}
 	bucket := bucketState("new-strain.csv", "created-strain.csv")
 	_, err := E.UnwrapError(Valid(bucket))
 	check(t, err)
-	for _, names := range [][2]string{
-		{"pheno_normalize/new-strain.csv", "created-strain.csv"},
-		{"new-strain.csv", "out/created-strain.csv"},
-		{"..", "created-strain.csv"},
-		{"new-strain.csv", "."},
-	} {
-		if _, err := E.UnwrapError(Valid(bucketState(names[0], names[1]))); !errors.Is(
-			err,
+
+	cases := []struct {
+		name string
+		st   State
+		want error
+	}{
+		{"blank input", stateInput.Set("  ")(ok), errSpec},
+		{"blank out", stateOut.Set("")(ok), errSpec},
+		{"blank host", stateHost.Set("\t")(ok), errSpec},
+		{"blank port", statePort.Set(" ")(ok), errSpec},
+		{"blank depositor", stateDepositor.Set("")(ok), errSpec},
+		{"blank species", stateSpecies.Set("   ")(ok), errSpec},
+		{"bad depositor", stateDepositor.Set("bad")(ok), errBadDepositor},
+		{"same path", stateOut.Set("./in.csv")(ok), errSamePath},
+		{"bad source", stateInputSource.Set("ftp")(ok), errBadSource},
+		{"missing S3 options", stateInputSource.Set(sourceBucket)(ok), errS3Spec},
+		{"missing S3 out path", stateS3OutPath.Set("")(bucket), errS3Spec},
+		{
+			"input with dir",
+			bucketState("pheno_normalize/new-strain.csv", "created-strain.csv"),
 			errBucketName,
-		) {
-			t.Fatalf("bucket names %v: got %v want %v", names, err, errBucketName)
+		},
+		{"out with dir", bucketState("new-strain.csv", "out/created-strain.csv"), errBucketName},
+		{"dotdot input", bucketState("..", "created-strain.csv"), errBucketName},
+		{"dot out", bucketState("new-strain.csv", "."), errBucketName},
+	}
+	for _, tc := range cases {
+		if _, err := E.UnwrapError(Valid(tc.st)); !errors.Is(err, tc.want) {
+			t.Fatalf("%s: got %v want %v", tc.name, err, tc.want)
 		}
+	}
+}
+
+func TestValidBatch(t *testing.T) {
+	bucket := bucketState("new-strain.csv", "created-strain.csv")
+	for _, batch := range []string{"", ".", "..", "a/b", "../x", " x", "x y"} {
+		if _, err := E.UnwrapError(Valid(stateBatch.Set(batch)(bucket))); !errors.Is(
+			err,
+			errBadBatch,
+		) {
+			t.Fatalf("batch %q: got %v want %v", batch, err, errBadBatch)
+		}
+	}
+	if _, err := E.UnwrapError(Valid(stateBatch.Set("2026-12-rdodson")(bucket))); err != nil {
+		t.Fatalf("valid batch rejected: %v", err)
+	}
+	folder := baseState("in.csv", "out.csv")
+	folder.Options.Batch = ""
+	if _, err := E.UnwrapError(Valid(folder)); err != nil {
+		t.Fatalf("folder mode with blank batch rejected: %v", err)
 	}
 }
 
@@ -304,6 +309,8 @@ func bucketState(input, out string) State {
 	st.Options.InputSource = sourceBucket
 	st.Options.S3Bucket = "dictybase"
 	st.Options.S3BucketPath = "import/data/phenoannotation"
+	st.Options.Batch = "2026-12-rdodson"
+	st.Options.S3OutPath = "export/data/phenoannotation"
 	st.Options.S3Server = "minio"
 	st.Options.S3ServerPort = "9000"
 	st.Options.AccessKey = "key"
@@ -314,7 +321,7 @@ func bucketState(input, out string) State {
 func TestBucketModeReadAndPublish(t *testing.T) {
 	store := &stubObjectStore{
 		objects: map[string][]byte{
-			"dictybase/import/data/phenoannotation/new-strain.csv": []byte(
+			"dictybase/import/data/phenoannotation/2026-12-rdodson/new-strain.csv": []byte(
 				strings.Join(recordHeader, ",") +
 					"\n,wasA-,DDPHENO:0000151,,,,37010470," + testCuratorA + "\n",
 			),
@@ -340,7 +347,7 @@ func TestBucketModeReadAndPublish(t *testing.T) {
 	_, err = force(Publish(st))
 	check(t, err)
 
-	wantKey := "dictybase/import/data/phenoannotation/created-strain.csv"
+	wantKey := "dictybase/export/data/phenoannotation/2026-12-rdodson/created-strain.csv"
 	if !slices.Equal(store.putKeys, []string{wantKey}) {
 		t.Fatalf("putKeys = %v, want [%s]", store.putKeys, wantKey)
 	}

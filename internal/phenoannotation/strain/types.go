@@ -22,7 +22,11 @@ var (
 	)
 	errBadSource = errors.New("--input-source must be folder or bucket")
 	errS3Spec    = errors.New(
-		"--s3-bucket, --s3-server, --s3-server-port, --access-key, and --secret-key must not be blank in bucket mode",
+		"--s3-bucket, --s3-out-path, --s3-server, --s3-server-port, " +
+			"--access-key, and --secret-key must not be blank in bucket mode",
+	)
+	errBadBatch = errors.New(
+		"--batch must be one folder name of letters, digits, '.', '_', or '-' in bucket mode",
 	)
 	errBadDepositor = errors.New("--depositor must be a valid email address")
 	errSamePath     = errors.New("--out must not be the same path as --input")
@@ -33,7 +37,8 @@ var (
 	errOutIsDir     = errors.New("--out must name a file, not an existing directory")
 	errNoStore      = errors.New("bucket mode has no S3/MinIO object store")
 	errBucketName   = errors.New(
-		"--input and --out must be bare file names in bucket mode; set the key prefix with --s3-bucket-path",
+		"--input and --out must be bare file names in bucket mode; " +
+			"set the key prefixes with --s3-bucket-path and --s3-out-path",
 	)
 )
 
@@ -79,6 +84,8 @@ type Options struct {
 	InputSource    string
 	S3Bucket       string
 	S3BucketPath   string
+	Batch          string
+	S3OutPath      string
 	S3Server       string
 	S3ServerPort   string
 	AccessKey      string

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"path"
+	"regexp"
 
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
@@ -54,8 +55,9 @@ var (
 	hasStore       = F.Flow2(stateL.Store.Get, P.IsNonZero[ObjectStore]())
 	needsMinio     = F.Pipe1(isBucketSource, P.And(P.Not(hasStore)))
 
-	requiredS3Options = F.Pipe4(
+	requiredS3Options = F.Pipe5(
 		F.Flow2(stateS3Bucket.Get, nonblank),
+		P.And(F.Flow2(stateS3OutPath.Get, nonblank)),
 		P.And(F.Flow2(stateS3Server.Get, nonblank)),
 		P.And(F.Flow2(stateS3Port.Get, nonblank)),
 		P.And(F.Flow2(stateAccessKey.Get, nonblank)),
@@ -63,9 +65,15 @@ var (
 	)
 	validS3IfBucket = F.Pipe1(P.Not(isBucketSource), P.Or(requiredS3Options))
 
+	batchName          = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]*$")
+	validBatchIfBucket = F.Pipe1(
+		P.Not(isBucketSource),
+		P.Or(F.Flow2(stateBatch.Get, batchName.MatchString)),
+	)
+
 	isDotName = F.Pipe1(predord.StrEq("."), P.Or(predord.StrEq("..")))
-	// bareName holds when the name has no directory part, so that the S3 key
-	// is exactly path.Join(--s3-bucket-path, name).
+	// bareName holds when the name has no directory part, so that S3 keys are
+	// built under --s3-bucket-path/--s3-out-path and --batch.
 	bareName = F.Pipe1(
 		F.Flow2(path.Dir, predord.StrEq(".")),
 		P.And(P.Not(isDotName)),
@@ -80,8 +88,12 @@ var (
 	requireStore = E.FromPredicate(hasStore, F.Constant1[State](errNoStore))
 )
 
-func s3Key(s State, name string) string {
-	return path.Join(stateS3BucketPath.Get(s), name)
+func inputKey(s State) string {
+	return path.Join(stateS3BucketPath.Get(s), stateBatch.Get(s), stateInput.Get(s))
+}
+
+func outputKey(s State) string {
+	return path.Join(stateS3OutPath.Get(s), stateBatch.Get(s), stateOut.Get(s))
 }
 
 func wrapMinioClient(c *minio.Client) ObjectStore {
@@ -149,7 +161,7 @@ func writeS3Bytes(s State, data []byte) IOE.IOEither[error, []byte] {
 
 func getS3Object(s State) IOE.IOEither[error, []byte] {
 	bucket := stateS3Bucket.Get(s)
-	key := s3Key(s, stateInput.Get(s))
+	key := inputKey(s)
 	return IOE.TryCatchError(func() ([]byte, error) {
 		return stateL.Store.Get(s).GetObject(stateL.Context.Get(s), bucket, key)
 	})
@@ -157,7 +169,7 @@ func getS3Object(s State) IOE.IOEither[error, []byte] {
 
 func putS3Object(s State, data []byte) IOE.IOEither[error, []byte] {
 	bucket := stateS3Bucket.Get(s)
-	key := s3Key(s, stateOut.Get(s))
+	key := outputKey(s)
 	return IOE.TryCatchError(func() ([]byte, error) {
 		return data, stateL.Store.Get(s).PutObject(stateL.Context.Get(s), bucket, key, data)
 	})

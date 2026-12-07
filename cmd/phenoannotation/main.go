@@ -67,8 +67,17 @@ func main() { //nolint:funlen
 					},
 					&cli.StringFlag{
 						Name:  "s3-bucket-path",
-						Usage: "Path prefix inside S3 bucket",
+						Usage: "Input key prefix inside the S3 bucket",
 						Value: "import/data/phenoannotation",
+					},
+					&cli.StringFlag{
+						Name:  "batch",
+						Usage: "Batch folder name under the input and output prefixes (required in bucket mode)",
+					},
+					&cli.StringFlag{
+						Name:  "s3-out-path",
+						Usage: "Output key prefix inside the S3 bucket",
+						Value: "export/data/phenoannotation",
 					},
 					&cli.StringFlag{
 						Name:    "s3-server",

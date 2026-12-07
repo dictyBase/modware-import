@@ -101,12 +101,13 @@ func distinctPaths(s State) bool {
 
 // Valid checks options before any file or network access.
 func Valid(s State) E.Either[error, State] {
-	return F.Pipe6(
+	return F.Pipe7(
 		s,
 		E.FromPredicate(requiredOptions, F.Constant1[State](errSpec)),
 		E.Chain(E.FromPredicate(validSource, F.Constant1[State](errBadSource))),
 		E.Chain(E.FromPredicate(validS3IfBucket, F.Constant1[State](errS3Spec))),
 		E.Chain(E.FromPredicate(bareNamesIfBucket, F.Constant1[State](errBucketName))),
+		E.Chain(E.FromPredicate(validBatchIfBucket, F.Constant1[State](errBadBatch))),
 		E.Chain(E.FromPredicate(validDepositor, F.Constant1[State](errBadDepositor))),
 		E.Chain(E.FromPredicate(distinctPaths, F.Constant1[State](errSamePath))),
 	)
