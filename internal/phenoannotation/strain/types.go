@@ -35,8 +35,12 @@ var (
 	errEmptyInput   = errors.New("input CSV has no data rows")
 	errBadResponse  = errors.New("stock service returned an invalid strain ID")
 	errOutIsDir     = errors.New("--out must name a file, not an existing directory")
-	errNoStore      = errors.New("bucket mode has no S3/MinIO object store")
-	errBucketName   = errors.New(
+	errOutExists    = errors.New(
+		"output already exists for this batch; " +
+			"a rerun creates duplicate strains, so use a new --batch or remove the old output",
+	)
+	errNoStore    = errors.New("bucket mode has no S3/MinIO object store")
+	errBucketName = errors.New(
 		"--input and --out must be bare file names in bucket mode; " +
 			"set the key prefixes with --s3-bucket-path and --s3-out-path",
 	)
@@ -44,6 +48,7 @@ var (
 
 // ObjectStore reads and writes raw CSV objects in S3/MinIO.
 type ObjectStore interface {
+	ObjectExists(ctx context.Context, bucket, key string) (bool, error)
 	GetObject(ctx context.Context, bucket, key string) ([]byte, error)
 	PutObject(ctx context.Context, bucket, key string, data []byte) error
 }

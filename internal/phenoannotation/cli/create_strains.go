@@ -40,17 +40,19 @@ func toStrainOptions(c *cli.Command) strain.Options {
 }
 
 // RunCreateStrains is the action of the create-strains subcommand. It
-// validates options, initializes S3/MinIO when in bucket mode, reads and
-// deduplicates new-strain.csv, creates unique strains via stock gRPC, resolves
-// every row, publishes the resolved CSV, and prints the summary.
+// validates options, initializes S3/MinIO when in bucket mode, refuses to run
+// when the batch output object already exists, reads and deduplicates
+// new-strain.csv, creates unique strains via stock gRPC, resolves every row,
+// publishes the resolved CSV, and prints the summary.
 func RunCreateStrains(ctx context.Context, c *cli.Command) error {
-	return F.Pipe13(
+	return F.Pipe14(
 		strain.State{},
 		IOE.Of[error, strain.State],
 		IOE.LetTo[error](strainStateL.Context.Set, ctx),
 		IOE.LetTo[error](strainStateL.Options.Set, toStrainOptions(c)),
 		IOE.ChainEitherK(strain.Valid),
 		IOE.Chain(strain.EnsureStore),
+		IOE.Chain(strain.RejectExistingOut),
 		IOE.Bind(strainStateL.Rows.Set, strain.ReadInput),
 		IOE.ChainEitherK(strain.BuildSpecs),
 		IOE.Bind(strainStateL.Created.Set, strain.CreateWithDial),

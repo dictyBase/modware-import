@@ -24,6 +24,16 @@ type minioStore struct {
 	client *minio.Client
 }
 
+func errorResponseCode(r minio.ErrorResponse) string { return r.Code }
+
+func (m minioStore) ObjectExists(ctx context.Context, bucket, key string) (bool, error) {
+	_, err := m.client.StatObjectWithContext(ctx, bucket, key, minio.StatObjectOptions{})
+	return E.UnwrapError(F.Pipe1(
+		E.TryCatchError(true, err),
+		E.OrElse(recoverMissingObject),
+	))
+}
+
 func (m minioStore) GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
 	return E.UnwrapError(F.Pipe2(
 		IOE.TryCatchError(func() (*minio.Object, error) {
@@ -54,6 +64,16 @@ var (
 	validSource    = F.Pipe1(isFolderSource, P.Or(isBucketSource))
 	hasStore       = F.Flow2(stateL.Store.Get, P.IsNonZero[ObjectStore]())
 	needsMinio     = F.Pipe1(isBucketSource, P.And(P.Not(hasStore)))
+
+	isNoSuchKey = F.Flow3(
+		minio.ToErrorResponse,
+		errorResponseCode,
+		predord.StrEq("NoSuchKey"),
+	)
+	recoverMissingObject = F.Pipe1(
+		isNoSuchKey,
+		P.Fold(E.Left[bool, error], F.Constant1[error](E.Right[error](false))),
+	)
 
 	requiredS3Options = F.Pipe5(
 		F.Flow2(stateS3Bucket.Get, nonblank),
@@ -138,6 +158,40 @@ func EnsureStore(s State) IOE.IOEither[error, State] {
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
 		IOE.Chain(F.Pipe1(needsMinio, P.Fold(IOE.Of[error, State], attachMinioStore))),
+	)
+}
+
+func newOutExistsError(s State, _ bool) error {
+	return fmt.Errorf("%w: s3://%s/%s", errOutExists, stateS3Bucket.Get(s), outputKey(s))
+}
+
+func statS3Output(s State) IOE.IOEither[error, bool] {
+	bucket := stateS3Bucket.Get(s)
+	key := outputKey(s)
+	return IOE.TryCatchError(func() (bool, error) {
+		return stateL.Store.Get(s).ObjectExists(stateL.Context.Get(s), bucket, key)
+	})
+}
+
+func rejectExistingS3Out(s State) IOE.IOEither[error, State] {
+	return F.Pipe5(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(requireStore),
+		IOE.Chain(statS3Output),
+		IOE.ChainEitherK(E.FromPredicate(P.IsZero[bool](), F.Bind1st(newOutExistsError, s))),
+		IOE.Map[error](F.Constant1[bool](s)),
+	)
+}
+
+// RejectExistingOut stops in bucket mode before any strain is created when the
+// batch output object already exists. In folder mode it returns the state unchanged.
+func RejectExistingOut(s State) IOE.IOEither[error, State] {
+	return F.Pipe3(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(liveState),
+		IOE.Chain(F.Pipe1(isBucketSource, P.Fold(IOE.Of[error, State], rejectExistingS3Out))),
 	)
 }
 
