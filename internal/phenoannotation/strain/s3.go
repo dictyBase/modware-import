@@ -85,7 +85,7 @@ var (
 	)
 	validS3IfBucket = F.Pipe1(P.Not(isBucketSource), P.Or(requiredS3Options))
 
-	batchName          = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]*$")
+	batchName          = regexp.MustCompile(`^[[:alnum:]][\w.-]*$`)
 	validBatchIfBucket = F.Pipe1(
 		P.Not(isBucketSource),
 		P.Or(F.Flow2(stateBatch.Get, batchName.MatchString)),
