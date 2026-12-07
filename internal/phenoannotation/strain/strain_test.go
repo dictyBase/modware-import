@@ -19,6 +19,7 @@ import (
 	"time"
 
 	E "github.com/IBM/fp-go/v2/either"
+	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
@@ -80,6 +81,16 @@ type stubObjectStore struct {
 	objects map[string][]byte
 	putKeys []string
 	ctxVals []any
+	statErr error
+}
+
+func (s *stubObjectStore) ObjectExists(ctx context.Context, bucket, key string) (bool, error) {
+	s.ctxVals = append(s.ctxVals, ctx.Value(ctxKey{}))
+	if s.statErr != nil {
+		return false, s.statErr
+	}
+	_, ok := s.objects[bucket+"/"+key]
+	return ok, nil
 }
 
 func (s *stubObjectStore) GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
@@ -436,6 +447,132 @@ func TestMinioStoreHonorsContext(t *testing.T) {
 	_, err = force(Publish(stateL.Context.Set(putCtx)(st)))
 	if err == nil || time.Since(start) > 2*time.Second {
 		t.Fatalf("PutObject ignored context: err=%v elapsed=%s", err, time.Since(start))
+	}
+
+	statCtx, cancelStat := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancelStat()
+	start = time.Now()
+	_, err = force(RejectExistingOut(stateL.Context.Set(statCtx)(st)))
+	if err == nil || time.Since(start) > 2*time.Second {
+		t.Fatalf("ObjectExists ignored context: err=%v elapsed=%s", err, time.Since(start))
+	}
+}
+
+func TestRejectExistingOut(t *testing.T) {
+	outKey := "dictybase/export/data/phenoannotation/2026-12-rdodson/created-strain.csv"
+	existing := bucketState("new-strain.csv", "created-strain.csv")
+	existing.Store = &stubObjectStore{
+		objects: map[string][]byte{outKey: []byte("existing")},
+	}
+	if _, err := force(RejectExistingOut(existing)); !errors.Is(err, errOutExists) ||
+		!strings.Contains(err.Error(), outKey) {
+		t.Fatalf("existing out: got %v want %v with %q", err, errOutExists, outKey)
+	}
+
+	absent := bucketState("new-strain.csv", "created-strain.csv")
+	absent.Store = &stubObjectStore{objects: map[string][]byte{}}
+	if _, err := force(RejectExistingOut(absent)); err != nil {
+		t.Fatalf("absent out: got %v", err)
+	}
+
+	denied := bucketState("new-strain.csv", "created-strain.csv")
+	denied.Store = &stubObjectStore{statErr: errors.New("denied")}
+	_, err := force(RejectExistingOut(denied))
+	if err == nil || !strings.Contains(err.Error(), "denied") || errors.Is(err, errOutExists) {
+		t.Fatalf("stat error: got %v want wrapped denied (not errOutExists)", err)
+	}
+
+	folder := baseState("in.csv", "out.csv")
+	if _, err := force(RejectExistingOut(folder)); err != nil {
+		t.Fatalf("folder mode without store: got %v", err)
+	}
+
+	noStore := bucketState("new-strain.csv", "created-strain.csv")
+	if _, err := force(RejectExistingOut(noStore)); !errors.Is(err, errNoStore) {
+		t.Fatalf("bucket mode without store: got %v want %v", err, errNoStore)
+	}
+}
+
+func TestBucketPipelineStopsOnExistingOut(t *testing.T) {
+	inKey := "dictybase/import/data/phenoannotation/2026-12-rdodson/new-strain.csv"
+	outKey := "dictybase/export/data/phenoannotation/2026-12-rdodson/created-strain.csv"
+	wantOut := []byte("already-created\n")
+	store := &stubObjectStore{
+		objects: map[string][]byte{
+			inKey: []byte(
+				strings.Join(recordHeader, ",") +
+					"\n,wasA-,DDPHENO:0000151,,,,37010470," + testCuratorA + "\n",
+			),
+			outKey: slices.Clone(wantOut),
+		},
+	}
+	st := bucketState("new-strain.csv", "created-strain.csv")
+	st.Store = store
+
+	_, err := force(F.Pipe5(
+		st,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(Valid),
+		IOE.Chain(EnsureStore),
+		IOE.Chain(RejectExistingOut),
+		IOE.Bind(stateL.Rows.Set, ReadInput),
+	))
+	if !errors.Is(err, errOutExists) {
+		t.Fatalf("pipeline on existing out: got %v want %v", err, errOutExists)
+	}
+	if len(store.putKeys) != 0 {
+		t.Fatalf("expected 0 PutObject calls, got %v", store.putKeys)
+	}
+	if !slices.Equal(store.objects[outKey], wantOut) {
+		t.Fatalf("existing output was modified: %q", string(store.objects[outKey]))
+	}
+}
+
+func TestMinioObjectExists(t *testing.T) {
+	var headStatus int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("location") {
+			w.Header().Set("Content-Type", "application/xml")
+			_, _ = io.WriteString(
+				w,
+				`<LocationConstraint xmlns="http://s3.amazonaws.com/doc/2006-03-01/">us-east-1</LocationConstraint>`,
+			)
+			return
+		}
+		if headStatus == http.StatusOK {
+			w.Header().Set("Content-Length", "0")
+			w.Header().Set("Last-Modified", "Mon, 02 Jan 2006 15:04:05 GMT")
+			w.Header().Set("ETag", `"abc"`)
+		}
+		w.WriteHeader(headStatus)
+	}))
+	t.Cleanup(srv.Close)
+
+	host, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	check(t, err)
+	st := bucketState("new-strain.csv", "created-strain.csv")
+	st.Options.S3Server = host
+	st.Options.S3ServerPort = port
+	st, err = force(EnsureStore(st))
+	check(t, err)
+
+	key := outputKey(st)
+	headStatus = http.StatusNotFound
+	exists, err := st.Store.ObjectExists(context.Background(), st.Options.S3Bucket, key)
+	if err != nil || exists {
+		t.Fatalf("404 HEAD: got (%v, %v) want (false, nil)", exists, err)
+	}
+
+	headStatus = http.StatusOK
+	exists, err = st.Store.ObjectExists(context.Background(), st.Options.S3Bucket, key)
+	if err != nil || !exists {
+		t.Fatalf("200 HEAD: got (%v, %v) want (true, nil)", exists, err)
+	}
+
+	headStatus = http.StatusForbidden
+	exists, err = st.Store.ObjectExists(context.Background(), st.Options.S3Bucket, key)
+	if err == nil || exists {
+		t.Fatalf("403 HEAD: got (%v, %v) want (false, non-nil error)", exists, err)
 	}
 }
 
