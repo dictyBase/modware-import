@@ -25,6 +25,8 @@ func toStrainOptions(c *cli.Command) strain.Options {
 		strainOptionsL.InputSource.Set(c.String("input-source")),
 		strainOptionsL.S3Bucket.Set(c.String("s3-bucket")),
 		strainOptionsL.S3BucketPath.Set(c.String("s3-bucket-path")),
+		strainOptionsL.Batch.Set(c.String("batch")),
+		strainOptionsL.S3OutPath.Set(c.String("s3-out-path")),
 		strainOptionsL.S3Server.Set(c.String("s3-server")),
 		strainOptionsL.S3ServerPort.Set(c.String("s3-server-port")),
 		strainOptionsL.AccessKey.Set(c.String("access-key")),

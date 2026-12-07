@@ -25,6 +25,8 @@ func TestCreateStrainsCancelledRun(t *testing.T) {
 			&cli.StringFlag{Name: "input-source", Value: "folder"},
 			&cli.StringFlag{Name: "s3-bucket"},
 			&cli.StringFlag{Name: "s3-bucket-path"},
+			&cli.StringFlag{Name: "batch"},
+			&cli.StringFlag{Name: "s3-out-path"},
 			&cli.StringFlag{Name: "s3-server"},
 			&cli.StringFlag{Name: "s3-server-port"},
 			&cli.StringFlag{Name: "access-key"},

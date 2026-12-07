@@ -739,6 +739,8 @@ type OptionsLenses struct {
 	InputSource    __lens.Lens[Options, string]
 	S3Bucket       __lens.Lens[Options, string]
 	S3BucketPath   __lens.Lens[Options, string]
+	Batch          __lens.Lens[Options, string]
+	S3OutPath      __lens.Lens[Options, string]
 	S3Server       __lens.Lens[Options, string]
 	S3ServerPort   __lens.Lens[Options, string]
 	AccessKey      __lens.Lens[Options, string]
@@ -754,6 +756,8 @@ type OptionsLenses struct {
 	InputSourceO    __lens_option.LensO[Options, string]
 	S3BucketO       __lens_option.LensO[Options, string]
 	S3BucketPathO   __lens_option.LensO[Options, string]
+	BatchO          __lens_option.LensO[Options, string]
+	S3OutPathO      __lens_option.LensO[Options, string]
 	S3ServerO       __lens_option.LensO[Options, string]
 	S3ServerPortO   __lens_option.LensO[Options, string]
 	AccessKeyO      __lens_option.LensO[Options, string]
@@ -775,6 +779,8 @@ type OptionsRefLenses struct {
 	InputSource    __lens.Lens[*Options, string]
 	S3Bucket       __lens.Lens[*Options, string]
 	S3BucketPath   __lens.Lens[*Options, string]
+	Batch          __lens.Lens[*Options, string]
+	S3OutPath      __lens.Lens[*Options, string]
 	S3Server       __lens.Lens[*Options, string]
 	S3ServerPort   __lens.Lens[*Options, string]
 	AccessKey      __lens.Lens[*Options, string]
@@ -790,6 +796,8 @@ type OptionsRefLenses struct {
 	InputSourceO    __lens_option.LensO[*Options, string]
 	S3BucketO       __lens_option.LensO[*Options, string]
 	S3BucketPathO   __lens_option.LensO[*Options, string]
+	BatchO          __lens_option.LensO[*Options, string]
+	S3OutPathO      __lens_option.LensO[*Options, string]
 	S3ServerO       __lens_option.LensO[*Options, string]
 	S3ServerPortO   __lens_option.LensO[*Options, string]
 	AccessKeyO      __lens_option.LensO[*Options, string]
@@ -810,6 +818,8 @@ type OptionsPrisms struct {
 	InputSource    __prism.Prism[Options, string]
 	S3Bucket       __prism.Prism[Options, string]
 	S3BucketPath   __prism.Prism[Options, string]
+	Batch          __prism.Prism[Options, string]
+	S3OutPath      __prism.Prism[Options, string]
 	S3Server       __prism.Prism[Options, string]
 	S3ServerPort   __prism.Prism[Options, string]
 	AccessKey      __prism.Prism[Options, string]
@@ -830,6 +840,8 @@ type OptionsRefPrisms struct {
 	InputSource    __prism.Prism[*Options, string]
 	S3Bucket       __prism.Prism[*Options, string]
 	S3BucketPath   __prism.Prism[*Options, string]
+	Batch          __prism.Prism[*Options, string]
+	S3OutPath      __prism.Prism[*Options, string]
 	S3Server       __prism.Prism[*Options, string]
 	S3ServerPort   __prism.Prism[*Options, string]
 	AccessKey      __prism.Prism[*Options, string]
@@ -870,6 +882,16 @@ func MakeOptionsLenses() OptionsLenses {
 		func(s Options) string { return s.S3BucketPath },
 		func(s Options, v string) Options { s.S3BucketPath = v; return s },
 		"Options.S3BucketPath",
+	)
+	lensBatch := __lens.MakeLensWithName(
+		func(s Options) string { return s.Batch },
+		func(s Options, v string) Options { s.Batch = v; return s },
+		"Options.Batch",
+	)
+	lensS3OutPath := __lens.MakeLensWithName(
+		func(s Options) string { return s.S3OutPath },
+		func(s Options, v string) Options { s.S3OutPath = v; return s },
+		"Options.S3OutPath",
 	)
 	lensS3Server := __lens.MakeLensWithName(
 		func(s Options) string { return s.S3Server },
@@ -922,6 +944,8 @@ func MakeOptionsLenses() OptionsLenses {
 	lensInputSourceO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensInputSource)
 	lensS3BucketO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3Bucket)
 	lensS3BucketPathO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3BucketPath)
+	lensBatchO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensBatch)
+	lensS3OutPathO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3OutPath)
 	lensS3ServerO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3Server)
 	lensS3ServerPortO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3ServerPort)
 	lensAccessKeyO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensAccessKey)
@@ -938,6 +962,8 @@ func MakeOptionsLenses() OptionsLenses {
 		InputSource:    lensInputSource,
 		S3Bucket:       lensS3Bucket,
 		S3BucketPath:   lensS3BucketPath,
+		Batch:          lensBatch,
+		S3OutPath:      lensS3OutPath,
 		S3Server:       lensS3Server,
 		S3ServerPort:   lensS3ServerPort,
 		AccessKey:      lensAccessKey,
@@ -953,6 +979,8 @@ func MakeOptionsLenses() OptionsLenses {
 		InputSourceO:    lensInputSourceO,
 		S3BucketO:       lensS3BucketO,
 		S3BucketPathO:   lensS3BucketPathO,
+		BatchO:          lensBatchO,
+		S3OutPathO:      lensS3OutPathO,
 		S3ServerO:       lensS3ServerO,
 		S3ServerPortO:   lensS3ServerPortO,
 		AccessKeyO:      lensAccessKeyO,
@@ -994,6 +1022,16 @@ func MakeOptionsRefLenses() OptionsRefLenses {
 		func(s *Options) string { return s.S3BucketPath },
 		func(s *Options, v string) *Options { s.S3BucketPath = v; return s },
 		"(*Options).S3BucketPath",
+	)
+	lensBatch := __lens.MakeLensStrictWithName(
+		func(s *Options) string { return s.Batch },
+		func(s *Options, v string) *Options { s.Batch = v; return s },
+		"(*Options).Batch",
+	)
+	lensS3OutPath := __lens.MakeLensStrictWithName(
+		func(s *Options) string { return s.S3OutPath },
+		func(s *Options, v string) *Options { s.S3OutPath = v; return s },
+		"(*Options).S3OutPath",
 	)
 	lensS3Server := __lens.MakeLensStrictWithName(
 		func(s *Options) string { return s.S3Server },
@@ -1046,6 +1084,8 @@ func MakeOptionsRefLenses() OptionsRefLenses {
 	lensInputSourceO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensInputSource)
 	lensS3BucketO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3Bucket)
 	lensS3BucketPathO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3BucketPath)
+	lensBatchO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensBatch)
+	lensS3OutPathO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3OutPath)
 	lensS3ServerO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3Server)
 	lensS3ServerPortO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3ServerPort)
 	lensAccessKeyO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensAccessKey)
@@ -1062,6 +1102,8 @@ func MakeOptionsRefLenses() OptionsRefLenses {
 		InputSource:    lensInputSource,
 		S3Bucket:       lensS3Bucket,
 		S3BucketPath:   lensS3BucketPath,
+		Batch:          lensBatch,
+		S3OutPath:      lensS3OutPath,
 		S3Server:       lensS3Server,
 		S3ServerPort:   lensS3ServerPort,
 		AccessKey:      lensAccessKey,
@@ -1077,6 +1119,8 @@ func MakeOptionsRefLenses() OptionsRefLenses {
 		InputSourceO:    lensInputSourceO,
 		S3BucketO:       lensS3BucketO,
 		S3BucketPathO:   lensS3BucketPathO,
+		BatchO:          lensBatchO,
+		S3OutPathO:      lensS3OutPathO,
 		S3ServerO:       lensS3ServerO,
 		S3ServerPortO:   lensS3ServerPortO,
 		AccessKeyO:      lensAccessKeyO,
@@ -1132,6 +1176,22 @@ func MakeOptionsPrisms() OptionsPrisms {
 			return Options{S3BucketPath: v}
 		},
 		"Options.S3BucketPath",
+	)
+	_fromNonZeroBatch := __option.FromNonZero[string]()
+	_prismBatch := __prism.MakePrismWithName(
+		func(s Options) __option.Option[string] { return _fromNonZeroBatch(s.Batch) },
+		func(v string) Options {
+			return Options{Batch: v}
+		},
+		"Options.Batch",
+	)
+	_fromNonZeroS3OutPath := __option.FromNonZero[string]()
+	_prismS3OutPath := __prism.MakePrismWithName(
+		func(s Options) __option.Option[string] { return _fromNonZeroS3OutPath(s.S3OutPath) },
+		func(v string) Options {
+			return Options{S3OutPath: v}
+		},
+		"Options.S3OutPath",
 	)
 	_fromNonZeroS3Server := __option.FromNonZero[string]()
 	_prismS3Server := __prism.MakePrismWithName(
@@ -1211,6 +1271,8 @@ func MakeOptionsPrisms() OptionsPrisms {
 		InputSource:    _prismInputSource,
 		S3Bucket:       _prismS3Bucket,
 		S3BucketPath:   _prismS3BucketPath,
+		Batch:          _prismBatch,
+		S3OutPath:      _prismS3OutPath,
 		S3Server:       _prismS3Server,
 		S3ServerPort:   _prismS3ServerPort,
 		AccessKey:      _prismAccessKey,
@@ -1266,6 +1328,22 @@ func MakeOptionsRefPrisms() OptionsRefPrisms {
 			return &Options{S3BucketPath: v}
 		},
 		"Options.S3BucketPath",
+	)
+	_fromNonZeroBatch := __option.FromNonZero[string]()
+	_prismBatch := __prism.MakePrismWithName(
+		func(s *Options) __option.Option[string] { return _fromNonZeroBatch(s.Batch) },
+		func(v string) *Options {
+			return &Options{Batch: v}
+		},
+		"Options.Batch",
+	)
+	_fromNonZeroS3OutPath := __option.FromNonZero[string]()
+	_prismS3OutPath := __prism.MakePrismWithName(
+		func(s *Options) __option.Option[string] { return _fromNonZeroS3OutPath(s.S3OutPath) },
+		func(v string) *Options {
+			return &Options{S3OutPath: v}
+		},
+		"Options.S3OutPath",
 	)
 	_fromNonZeroS3Server := __option.FromNonZero[string]()
 	_prismS3Server := __prism.MakePrismWithName(
@@ -1345,6 +1423,8 @@ func MakeOptionsRefPrisms() OptionsRefPrisms {
 		InputSource:    _prismInputSource,
 		S3Bucket:       _prismS3Bucket,
 		S3BucketPath:   _prismS3BucketPath,
+		Batch:          _prismBatch,
+		S3OutPath:      _prismS3OutPath,
 		S3Server:       _prismS3Server,
 		S3ServerPort:   _prismS3ServerPort,
 		AccessKey:      _prismAccessKey,
