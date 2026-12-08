@@ -7,12 +7,13 @@ import (
 
 // Generated lenses for each record, and composed lenses from State.
 var (
-	recordL   = MakeRecordLenses()
-	existingL = MakeExistingLenses()
-	plannedL  = MakePlannedLenses()
-	planAccL  = MakeplanAccLenses()
-	optionsL  = MakeOptionsLenses()
-	stateL    = MakeStateLenses()
+	recordL     = MakeRecordLenses()
+	existingL   = MakeExistingLenses()
+	plannedL    = MakePlannedLenses()
+	planAccL    = MakeplanAccLenses()
+	rowAttemptL = MakerowAttemptLenses()
+	optionsL    = MakeOptionsLenses()
+	stateL      = MakeStateLenses()
 
 	statePhenotypeInput = F.Pipe1(stateL.Options, L.Compose[State](optionsL.PhenotypeInput))
 	stateCreatedInput   = F.Pipe1(stateL.Options, L.Compose[State](optionsL.CreatedInput))
@@ -30,4 +31,5 @@ var (
 	stateStockPort      = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockPort))
 	stateAnnoHost       = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoHost))
 	stateAnnoPort       = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoPort))
+	stateDryRun         = F.Pipe1(stateL.Options, L.Compose[State](optionsL.DryRun))
 )

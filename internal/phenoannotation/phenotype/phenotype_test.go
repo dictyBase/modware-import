@@ -715,3 +715,250 @@ func TestReadExistingFollowsCursor(t *testing.T) {
 		t.Fatalf("DBS0000002 Existing = %+v, want zero", e2)
 	}
 }
+
+func assertAnnoReq(
+	t *testing.T,
+	req *annopb.NewTaggedAnnotation,
+	entryID string,
+	rank int64,
+	onto, tag, val string,
+) {
+	t.Helper()
+	attrs := req.GetData().GetAttributes()
+	got := [7]any{
+		req.GetData().GetType(), attrs.GetEntryId(), attrs.GetRank(),
+		attrs.GetCreatedBy(), attrs.GetOntology(), attrs.GetTag(), attrs.GetValue(),
+	}
+	want := [7]any{annoResourceType, entryID, rank, testCurator, onto, tag, val}
+	if got != want {
+		t.Fatalf("req = %v, want %v", got, want)
+	}
+}
+
+func TestAnnotationRequests(t *testing.T) {
+	full := Planned{
+		Record: Record{
+			StrainID:   "DBS0000001",
+			PhenoID:    "DDPHENO:0001068",
+			AssayID:    "DDASSAY:0000007",
+			EnvID:      "DDENVIR:0000002",
+			Note:       "short note",
+			PMID:       "38378453",
+			AssignedBy: testCurator,
+		},
+		Rank:   3,
+		Status: statusCreated,
+	}
+	reqs := annotationRequests(full)
+	if len(reqs) != 5 {
+		t.Fatalf("full row len(reqs) = %d, want 5", len(reqs))
+	}
+	want := []struct{ onto, tag, val string }{
+		{ontoPhenotype, "DDPHENO:0001068", termNoValue},
+		{ontoAssay, "DDASSAY:0000007", termNoValue},
+		{ontoEnv, "DDENVIR:0000002", termNoValue},
+		{ontoDictyAnno, tagPubmedID, "38378453"},
+		{ontoDictyAnno, tagPublicNote, "short note"},
+	}
+	for i, w := range want {
+		assertAnnoReq(t, reqs[i], "DBS0000001", 3, w.onto, w.tag, w.val)
+	}
+
+	minimal := Planned{
+		Record: Record{
+			StrainID:   "DBS0000002",
+			PhenoID:    "DDPHENO:0000151",
+			PMID:       "37010470",
+			AssignedBy: testCurator,
+		},
+		Rank:   0,
+		Status: statusCreated,
+	}
+	minReqs := annotationRequests(minimal)
+	if len(minReqs) != 2 {
+		t.Fatalf("minimal row len(reqs) = %d, want 2", len(minReqs))
+	}
+}
+
+func TestCreateRowPurgesOnGroupFailure(t *testing.T) {
+	annoSrv := &fakeAnnoServer{failCreateGroup: true}
+	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Stock = stockClient
+	st.Anno = annoClient
+
+	row := Planned{
+		Record: Record{
+			StrainID:   "DBS0000001",
+			PhenoID:    "DDPHENO:0001068",
+			AssayID:    "DDASSAY:0000007",
+			EnvID:      "DDENVIR:0000002",
+			Note:       "a note",
+			PMID:       "38378453",
+			AssignedBy: testCurator,
+		},
+		Rank:   3,
+		Status: statusCreated,
+	}
+	_, err := force(st.createRow(row))
+	if err == nil || !strings.Contains(err.Error(), "load DBS0000001 rank 3") {
+		t.Fatalf("got %v, want error containing 'load DBS0000001 rank 3'", err)
+	}
+	if annoSrv.createAnnoCalls != 5 {
+		t.Fatalf("createAnnoCalls = %d, want 5", annoSrv.createAnnoCalls)
+	}
+	if len(annoSrv.deletedReqs) != 5 {
+		t.Fatalf("deletedReqs = %d, want 5", len(annoSrv.deletedReqs))
+	}
+	for _, del := range annoSrv.deletedReqs {
+		if !del.GetPurge() {
+			t.Fatalf("delete request %+v did not set Purge=true", del)
+		}
+	}
+	if len(annoSrv.groups) != 0 || len(annoSrv.annos) != 0 {
+		t.Fatalf("leftover state: groups=%d annos=%d", len(annoSrv.groups), len(annoSrv.annos))
+	}
+}
+
+func TestCreateRowPurgesOnMidRowFailure(t *testing.T) {
+	annoSrv := &fakeAnnoServer{failCreateAnnoAt: 4}
+	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Stock = stockClient
+	st.Anno = annoClient
+
+	row := Planned{
+		Record: Record{
+			StrainID:   "DBS0000001",
+			PhenoID:    "DDPHENO:0001068",
+			AssayID:    "DDASSAY:0000007",
+			EnvID:      "DDENVIR:0000002",
+			Note:       "a note",
+			PMID:       "38378453",
+			AssignedBy: testCurator,
+		},
+		Rank:   3,
+		Status: statusCreated,
+	}
+	st.Plan = []Planned{
+		row,
+		{
+			Record: Record{
+				StrainID:   "DBS0000002",
+				PhenoID:    "DDPHENO:0000151",
+				PMID:       "37010470",
+				AssignedBy: testCurator,
+			},
+			Rank:   0,
+			Status: statusCreated,
+		},
+	}
+
+	_, err := force(LoadPlan(st))
+	if err == nil || !strings.Contains(err.Error(), "load DBS0000001 rank 3") {
+		t.Fatalf("got %v, want error containing 'load DBS0000001 rank 3'", err)
+	}
+	if annoSrv.createAnnoCalls != 4 {
+		t.Fatalf("createAnnoCalls = %d, want 4", annoSrv.createAnnoCalls)
+	}
+	if annoSrv.createGroupCalls != 0 {
+		t.Fatalf("createGroupCalls = %d, want 0", annoSrv.createGroupCalls)
+	}
+	var purgedIDs []string
+	for _, del := range annoSrv.deletedReqs {
+		if !del.GetPurge() {
+			t.Fatalf("delete request %+v did not set Purge=true", del)
+		}
+		purgedIDs = append(purgedIDs, del.GetId())
+	}
+	wantPurged := []string{"anno-1", "anno-2", "anno-3"}
+	if !slices.Equal(purgedIDs, wantPurged) {
+		t.Fatalf("purgedIDs = %v, want %v", purgedIDs, wantPurged)
+	}
+	if len(annoSrv.annos) != 0 {
+		t.Fatalf("leftover annos = %d, want 0", len(annoSrv.annos))
+	}
+}
+
+func TestLoadSkipsDialWhenNothingToCreate(t *testing.T) {
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Options.AnnoHost = "127.0.0.1"
+	st.Options.AnnoPort = "1"
+	st.Plan = []Planned{
+		{
+			Record: Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
+			Rank:   0,
+			Status: statusSkipped,
+		},
+	}
+
+	got, err := force(Load(st))
+	check(t, err)
+	if len(got.Report) != 1 || got.Report[0].Status != statusSkipped {
+		t.Fatalf("unexpected report: %+v", got.Report)
+	}
+}
+
+func TestLoadPlanDryRun(t *testing.T) {
+	annoSrv := &fakeAnnoServer{}
+	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Options.DryRun = true
+	st.Stock = stockClient
+	st.Anno = annoClient
+	st.Plan = []Planned{
+		{
+			Record: Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
+			Rank:   0,
+			Status: statusCreated,
+		},
+		{
+			Record: Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000151", PMID: "222"},
+			Rank:   0,
+			Status: statusSkipped,
+		},
+	}
+
+	got, err := force(LoadPlan(st))
+	check(t, err)
+	if len(got) != 2 || got[0].Status != statusWouldCreate || got[1].Status != statusSkipped {
+		t.Fatalf("dry run report = %+v", got)
+	}
+	if annoSrv.createAnnoCalls != 0 || annoSrv.createGroupCalls != 0 {
+		t.Fatalf(
+			"dry run made RPC calls: annos=%d groups=%d",
+			annoSrv.createAnnoCalls,
+			annoSrv.createGroupCalls,
+		)
+	}
+}
+
+func TestLoadPlanStopsOnCancel(t *testing.T) {
+	annoSrv := &fakeAnnoServer{}
+	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Context = ctx
+	st.Stock = stockClient
+	st.Anno = annoClient
+	st.Plan = []Planned{
+		{
+			Record: Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
+			Rank:   0,
+			Status: statusCreated,
+		},
+	}
+
+	_, err := force(LoadPlan(st))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
+	}
+	if annoSrv.createAnnoCalls != 0 {
+		t.Fatalf("createAnnoCalls = %d, want 0", annoSrv.createAnnoCalls)
+	}
+}
