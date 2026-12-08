@@ -2,17 +2,64 @@ package phenotype
 
 import (
 	"context"
+	"encoding/csv"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	E "github.com/IBM/fp-go/v2/either"
+	IOE "github.com/IBM/fp-go/v2/ioeither"
 )
+
+const testCurator = "robert-dodson@northwestern.edu"
 
 func check(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func force[A any](ioe IOE.IOEither[error, A]) (A, error) { return E.UnwrapError(ioe()) }
+
+func writeCSVFixture(t *testing.T, path string, rows [][]string) {
+	t.Helper()
+	f, err := os.Create(path)
+	check(t, err)
+	check(t, csv.NewWriter(f).WriteAll(rows))
+	check(t, f.Close())
+}
+
+type stubObjectStore struct {
+	objects map[string][]byte
+	putKeys []string
+}
+
+func (s *stubObjectStore) ObjectExists(_ context.Context, bucket, key string) (bool, error) {
+	_, ok := s.objects[bucket+"/"+key]
+	return ok, nil
+}
+
+func (s *stubObjectStore) GetObject(_ context.Context, bucket, key string) ([]byte, error) {
+	data, ok := s.objects[bucket+"/"+key]
+	if !ok {
+		return nil, fmt.Errorf("missing object %s/%s", bucket, key)
+	}
+	return data, nil
+}
+
+func (s *stubObjectStore) PutObject(
+	_ context.Context,
+	bucket, key string,
+	data []byte,
+) error {
+	s.objects[bucket+"/"+key] = slices.Clone(data)
+	s.putKeys = append(s.putKeys, bucket+"/"+key)
+	return nil
 }
 
 func baseState(phenoIn, createdIn, out string) State {
@@ -96,5 +143,234 @@ func TestValidOptions(t *testing.T) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestReadRowsFolder(t *testing.T) {
+	dir := t.TempDir()
+	phenoPath := filepath.Join(dir, "phenotype.csv")
+	createdPath := filepath.Join(dir, "created-strain.csv")
+	outPath := filepath.Join(dir, "loaded-phenotype.csv")
+	writeCSVFixture(t, phenoPath, [][]string{
+		recordHeader,
+		{
+			"DBS0000001", "axeA2", "DDPHENO:0001068", "DDASSAY:0000007",
+			"DDENVIR:0000002", "note 1", "38378453", testCurator,
+		},
+		{
+			"DBS0000002", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCurator,
+		},
+	})
+	writeCSVFixture(t, createdPath, [][]string{
+		recordHeader,
+		{
+			"DBS0000099", "cpnC-", "DDPHENO:0000149", "DDASSAY:0000041",
+			"", "note 3", "37070811", testCurator,
+		},
+	})
+
+	rows, err := force(ReadRows(baseState(phenoPath, createdPath, outPath)))
+	check(t, err)
+	if len(rows) != 3 {
+		t.Fatalf("len(rows) = %d, want 3", len(rows))
+	}
+	if rows[0].StrainID != "DBS0000001" ||
+		rows[1].StrainID != "DBS0000002" ||
+		rows[2].StrainID != "DBS0000099" {
+		t.Fatalf("unexpected row order: %+v", rows)
+	}
+}
+
+func TestReadRowsCreatedOptional(t *testing.T) {
+	dir := t.TempDir()
+	phenoPath := filepath.Join(dir, "phenotype.csv")
+	outPath := filepath.Join(dir, "loaded-phenotype.csv")
+	writeCSVFixture(t, phenoPath, [][]string{
+		recordHeader,
+		{"DBS0000001", "axeA2", "DDPHENO:0001068", "", "", "", "38378453", testCurator},
+	})
+
+	rows, err := force(ReadRows(baseState(phenoPath, "", outPath)))
+	check(t, err)
+	if len(rows) != 1 || rows[0].StrainID != "DBS0000001" {
+		t.Fatalf("unexpected rows: %+v", rows)
+	}
+
+	missingPath := filepath.Join(dir, "missing.csv")
+	_, err = force(ReadRows(baseState(phenoPath, missingPath, outPath)))
+	if err == nil || !strings.Contains(err.Error(), "missing.csv") {
+		t.Fatalf("missing created input: got %v, want error containing missing.csv", err)
+	}
+}
+
+func TestReadRowsRejects(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "loaded-phenotype.csv")
+	hdr := strings.Join(recordHeader, ",")
+
+	cases := []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{"bad header", "a,b,c\n1,2,3\n", "unexpected CSV header"},
+		{
+			"bad strain_id",
+			hdr + "\nBAD,axeA2,DDPHENO:0001068,,,,38378453," + testCurator + "\n",
+			"row 2: invalid strain_id",
+		},
+		{
+			"bad pheno_id",
+			hdr + "\nDBS0000001,axeA2,BAD,,,,38378453," + testCurator + "\n",
+			"row 2: invalid pheno_id",
+		},
+		{
+			"bad assay_id",
+			hdr + "\nDBS0000001,axeA2,DDPHENO:0001068,BAD,,,38378453," + testCurator + "\n",
+			"row 2: invalid assay_id",
+		},
+		{
+			"bad env_id",
+			hdr + "\nDBS0000001,axeA2,DDPHENO:0001068,,BAD,,38378453," + testCurator + "\n",
+			"row 2: invalid env_id",
+		},
+		{
+			"bad pmid",
+			hdr + "\nDBS0000001,axeA2,DDPHENO:0001068,,,,0," + testCurator + "\n",
+			"row 2: invalid pmid",
+		},
+		{
+			"bad assigned_by",
+			hdr + "\nDBS0000001,axeA2,DDPHENO:0001068,,,,38378453,not-email\n",
+			"row 2: invalid assigned_by",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := filepath.Join(dir, strings.ReplaceAll(tc.name, " ", "_")+".csv")
+			check(t, os.WriteFile(p, []byte(tc.content), 0o600))
+			_, err := force(ReadRows(baseState(p, "", outPath)))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want substring %q", err, tc.want)
+			}
+		})
+	}
+
+	emptyA := filepath.Join(dir, "emptyA.csv")
+	emptyB := filepath.Join(dir, "emptyB.csv")
+	writeCSVFixture(t, emptyA, [][]string{recordHeader})
+	writeCSVFixture(t, emptyB, [][]string{recordHeader})
+	if _, err := force(
+		ReadRows(baseState(emptyA, emptyB, outPath)),
+	); !errors.Is(
+		err,
+		errEmptyInput,
+	) {
+		t.Fatalf("both header-only: got %v, want %v", err, errEmptyInput)
+	}
+}
+
+func TestReadRowsOneFileEmpty(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "loaded-phenotype.csv")
+	emptyPath := filepath.Join(dir, "empty.csv")
+	onePath := filepath.Join(dir, "one.csv")
+	writeCSVFixture(t, emptyPath, [][]string{recordHeader})
+	writeCSVFixture(t, onePath, [][]string{
+		recordHeader,
+		{"DBS0000001", "axeA2", "DDPHENO:0001068", "", "", "", "38378453", testCurator},
+	})
+
+	rows, err := force(ReadRows(baseState(emptyPath, onePath, outPath)))
+	check(t, err)
+	if len(rows) != 1 || rows[0].StrainID != "DBS0000001" {
+		t.Fatalf("empty pheno + 1 created: got %+v", rows)
+	}
+
+	rows, err = force(ReadRows(baseState(onePath, emptyPath, outPath)))
+	check(t, err)
+	if len(rows) != 1 || rows[0].StrainID != "DBS0000001" {
+		t.Fatalf("1 pheno + empty created: got %+v", rows)
+	}
+}
+
+func TestReadRowsFolderAliases(t *testing.T) {
+	dir := t.TempDir()
+	phenoPath := filepath.Join(dir, "phenotype.csv")
+	createdPath := filepath.Join(dir, "created-strain.csv")
+	writeCSVFixture(t, phenoPath, [][]string{
+		recordHeader,
+		{"DBS0000001", "axeA2", "DDPHENO:0001068", "", "", "", "38378453", testCurator},
+	})
+	writeCSVFixture(t, createdPath, [][]string{
+		recordHeader,
+		{"DBS0000002", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCurator},
+	})
+
+	phenoLink := filepath.Join(dir, "pheno-link.csv")
+	check(t, os.Symlink(phenoPath, phenoLink))
+	if _, err := force(ReadRows(baseState(phenoPath, createdPath, phenoLink))); !errors.Is(
+		err,
+		errSamePath,
+	) {
+		t.Fatalf("symlink to phenotype: got %v want %v", err, errSamePath)
+	}
+
+	createdLink := filepath.Join(dir, "created-link.csv")
+	check(t, os.Symlink(createdPath, createdLink))
+	if _, err := force(ReadRows(baseState(phenoPath, createdPath, createdLink))); !errors.Is(
+		err,
+		errSamePath,
+	) {
+		t.Fatalf("symlink to created: got %v want %v", err, errSamePath)
+	}
+
+	outDir := filepath.Join(dir, "outdir")
+	check(t, os.Mkdir(outDir, 0o755))
+	if _, err := force(ReadRows(baseState(phenoPath, createdPath, outDir))); !errors.Is(
+		err,
+		errOutIsDir,
+	) {
+		t.Fatalf("directory out: got %v want %v", err, errOutIsDir)
+	}
+}
+
+func TestReadRowsBucket(t *testing.T) {
+	hdr := strings.Join(recordHeader, ",")
+	store := &stubObjectStore{
+		objects: map[string][]byte{
+			"dictybase/import/data/phenoannotation/b1/phenotype.csv": []byte(
+				hdr + "\n" +
+					"DBS0000001,axeA2,DDPHENO:0001068,,,,38378453," + testCurator + "\n" +
+					"DBS0000002,wasA-,DDPHENO:0000151,,,,37010470," + testCurator + "\n",
+			),
+			"dictybase/export/data/phenoannotation/b1/created-strain.csv": []byte(
+				hdr + "\n" +
+					"DBS0000099,cpnC-,DDPHENO:0000149,,,,37070811," + testCurator + "\n",
+			),
+		},
+	}
+	st := bucketState("phenotype.csv", "created-strain.csv", "loaded-phenotype.csv")
+	st.Options.Batch = "b1"
+	st.Store = store
+
+	rows, err := force(ReadRows(st))
+	check(t, err)
+	if len(rows) != 3 ||
+		rows[0].StrainID != "DBS0000001" ||
+		rows[1].StrainID != "DBS0000002" ||
+		rows[2].StrainID != "DBS0000099" {
+		t.Fatalf("unexpected bucket rows: %+v", rows)
+	}
+
+	ensured, err := force(EnsureStore(bucketState("phenotype.csv", "", "loaded-phenotype.csv")))
+	check(t, err)
+	if ensured.Store == nil {
+		t.Fatal("EnsureStore did not attach store")
+	}
+	folder, err := force(EnsureStore(baseState("phenotype.csv", "", "loaded-phenotype.csv")))
+	check(t, err)
+	if folder.Store != nil {
+		t.Fatalf("folder mode attached store %T", folder.Store)
 	}
 }
