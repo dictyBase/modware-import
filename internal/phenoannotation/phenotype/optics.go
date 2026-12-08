@@ -7,6 +7,7 @@ import (
 
 // Generated lenses for each record, and composed lenses from State.
 var (
+	recordL  = MakeRecordLenses()
 	optionsL = MakeOptionsLenses()
 	stateL   = MakeStateLenses()
 

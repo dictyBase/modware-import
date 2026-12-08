@@ -35,7 +35,12 @@ var (
 		"--phenotype-input, --created-input, and --out must be bare file names in bucket mode; " +
 			"set the key prefixes with --s3-bucket-path and --s3-out-path",
 	)
-	errSamePath = errors.New("--out must differ from --phenotype-input and --created-input")
+	errSamePath   = errors.New("--out must differ from --phenotype-input and --created-input")
+	errOutIsDir   = errors.New("--out must name a file, not an existing directory")
+	errNoHeader   = errors.New("missing CSV header")
+	errBadHeader  = errors.New("unexpected CSV header")
+	errEmptyInput = errors.New("input CSVs have no data rows")
+	errNoStore    = errors.New("bucket mode has no S3/MinIO object store")
 )
 
 // Record is one row of phenotype.csv or created-strain.csv.
