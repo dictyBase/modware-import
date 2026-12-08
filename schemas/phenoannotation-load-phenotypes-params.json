@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "TAG",
+    "BATCH"
+  ],
+  "properties": {
+    "TAG": {
+      "type": "string",
+      "description": "The phenoannotation image tag to run (ghcr.io/dictybase/phenoannotation)",
+      "minLength": 1
+    },
+    "BATCH": {
+      "type": "string",
+      "description": "Batch folder name under the input and output prefixes, for example 2026-12-rdodson",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "ENV": {
+      "type": "string",
+      "description": "Target environment (dev, staging, production)",
+      "default": "dev",
+      "enum": [
+        "dev",
+        "staging",
+        "production"
+      ]
+    },
+    "NAMESPACE": {
+      "type": "string",
+      "description": "Kubernetes namespace",
+      "default": "dev"
+    },
+    "S3_BUCKET": {
+      "type": "string",
+      "description": "S3 bucket name",
+      "default": "dictybase"
+    },
+    "S3_BUCKET_PATH": {
+      "type": "string",
+      "description": "Input key prefix inside the S3 bucket for phenotype.csv",
+      "default": "import/data/phenoannotation"
+    },
+    "S3_OUT_PATH": {
+      "type": "string",
+      "description": "Output key prefix inside the S3 bucket for created-strain.csv and report output",
+      "default": "export/data/phenoannotation"
+    },
+    "PHENOTYPE_INPUT": {
+      "type": "string",
+      "description": "Phenotype CSV file name (bare name: no slash, not . or ..) under S3_BUCKET_PATH/BATCH",
+      "default": "phenotype.csv",
+      "pattern": "^[^/]+$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "CREATED_INPUT": {
+      "type": "string",
+      "description": "Created-strain CSV file name (bare name or empty string to skip) under S3_OUT_PATH/BATCH",
+      "default": "created-strain.csv",
+      "pattern": "^[^/]*$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "OUT": {
+      "type": "string",
+      "description": "Report CSV file name (bare name: no slash, not . or ..) under S3_OUT_PATH/BATCH",
+      "default": "loaded-phenotype.csv",
+      "pattern": "^[^/]+$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "DRY_RUN": {
+      "type": "string",
+      "description": "Run all checks and write the report with no annotation writes",
+      "default": "false",
+      "enum": [
+        "true",
+        "false"
+      ]
+    },
+    "KUBE_CFG": {
+      "type": "string",
+      "description": "Path to kubeconfig file (required for non-dev)",
+      "default": ""
+    }
+  }
+}

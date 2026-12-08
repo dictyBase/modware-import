@@ -15,6 +15,7 @@ CLI application suite for importing and managing dictyBase data, including featu
   - [Import CLI](#import-cli)
   - [Kubernetes Deployment CLI](#kubernetes-deployment-cli)
   - [Phenotype Annotation CLI](#phenotype-annotation-cli)
+    - [load-phenotypes](#load-phenotypes)
   - [Mock gRPC Server](#mock-grpc-server)
     - [Features](#features)
     - [Quick Start](#quick-start)
@@ -95,6 +96,46 @@ Exit codes:
 - `1`: the command failed and wrote no output directory.
 
 The `create-strains` and `load-phenotypes` subcommands will read these files later. Examine `rejects.csv` before the next step.
+
+#### load-phenotypes
+
+The `load-phenotypes` subcommand appends phenotype annotations from `phenotype.csv` and `created-strain.csv` to the annotation service. It checks all CSV rows, all strain IDs, and all ontology terms before it writes an annotation. It then writes a `loaded-phenotype.csv` report.
+
+The command uses the append-and-skip rule. It never deletes a stored annotation on a strain. It skips a row when the strain already has an annotation group with the same phenotype, assay, environment, and PMID. You can run the command again after a failure, and it will load only the remaining rows. Each run overwrites the report file.
+
+Use the `--dry-run` flag to do a check with no writes. In dry-run mode, the command checks all inputs, strains, and terms. It reads the stored phenotypes and writes the report with status `would-create` or `skipped`.
+
+Pass `--created-input ""` when a batch has no new strains.
+
+In bucket mode, the command reads and writes three S3 paths:
+
+- `dictybase/import/data/phenoannotation/<batch>/phenotype.csv` (input)
+- `dictybase/export/data/phenoannotation/<batch>/created-strain.csv` (input)
+- `dictybase/export/data/phenoannotation/<batch>/loaded-phenotype.csv` (report)
+
+Run the command in folder mode:
+
+```sh
+phenoannotation load-phenotypes \
+  --phenotype-input ./pheno_normalize/phenotype.csv \
+  --created-input ./pheno_normalize/created-strain.csv \
+  --out ./pheno_normalize/loaded-phenotype.csv \
+  --stock-grpc-host 127.0.0.1 \
+  --stock-grpc-port 9560 \
+  --annotation-grpc-host 127.0.0.1 \
+  --annotation-grpc-port 9570 \
+  --dry-run
+```
+
+Run the job in bucket mode:
+
+```sh
+just phenoannotation::load-phenotypes \
+  --tag <tag> \
+  --k8s-config <path> \
+  --batch 2026-12-rdodson \
+  --dry-run
+```
 
 ### Mock gRPC Server
 
