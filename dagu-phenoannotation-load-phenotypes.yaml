@@ -1,0 +1,66 @@
+type: graph
+description: "Appends phenotypes from phenotype.csv and created-strain.csv to the annotation service and writes a report"
+params:
+  schema: "./schemas/phenoannotation-load-phenotypes-params.json"
+  values:
+    ENV: dev
+    NAMESPACE: dev
+    S3_BUCKET: dictybase
+    S3_BUCKET_PATH: import/data/phenoannotation
+    S3_OUT_PATH: export/data/phenoannotation
+    PHENOTYPE_INPUT: phenotype.csv
+    CREATED_INPUT: created-strain.csv
+    OUT: loaded-phenotype.csv
+    DRY_RUN: "false"
+    KUBE_CFG: ""
+
+steps:
+  - id: k8s_generate
+    name: k8s-generate
+    description: "setup kubernetes config file"
+    output: KPATH
+    command: |
+      set -euo pipefail
+      if [ -n "${KUBE_CFG:-}" ]; then
+        echo "${KUBE_CFG}"
+      elif [ "${ENV}" = 'dev' ]; then
+        KTEMP=`mktemp`
+        k3d kubeconfig get k3d-dev-cluster > ${KTEMP}
+        echo ${KTEMP}
+      else
+        echo "ERROR: KUBE_CFG must be provided for ${ENV} environment"
+        exit 1
+      fi
+
+  # load-phenotypes skips phenotypes that already exist, so a rerun is safe.
+  - name: submit
+    depends: [k8s-generate]
+    description: "Launch the load-phenotypes Kubernetes job"
+    command: |
+      set -euo pipefail
+      EXTRA_ARGS=()
+      if [ "${DRY_RUN}" = "true" ]; then
+        EXTRA_ARGS+=(--dry-run)
+      fi
+      JOB_OUTPUT=$(just phenoannotation::load-phenotypes --tag "${TAG}" --k8s-config "${KPATH}" --batch "${BATCH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --s3-out-path "${S3_OUT_PATH}" --phenotype-input "${PHENOTYPE_INPUT}" --created-input "${CREATED_INPUT}" --out "${OUT}" --k8s-namespace "${NAMESPACE}" "${EXTRA_ARGS[@]}")
+      echo "$JOB_OUTPUT"
+    output: JOB_NAME
+
+  - name: wait
+    description: "Wait for Kubernetes to finish execution"
+    depends: [submit]
+    command: just wait-job "${JOB_NAME}" "${KPATH}" "${NAMESPACE}"
+
+  - name: get-logs
+    description: "Fetch and print job output (includes one loaded strain_id line per new group)"
+    depends: [wait]
+    command: just job-logs "${JOB_NAME}" "${KPATH}" "${NAMESPACE}"
+
+handler_on:
+  failure:
+    command: |
+      if [ -n "${JOB_NAME:-}" ]; then
+        just job-debug "${JOB_NAME}" "${KPATH}" "${NAMESPACE:-dev}"
+      else
+        echo "Job submission failed before a name could be captured."
+      fi
