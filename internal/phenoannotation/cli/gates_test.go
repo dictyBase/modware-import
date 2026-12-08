@@ -11,7 +11,7 @@ import (
 // roots lists the fp-go packages of the phenoannotation command. The
 // cmd/phenoannotation main package is a plain urfave/cli definition and
 // is not checked.
-var roots = []string{".", "../normalize", "../strain"}
+var roots = []string{".", "../normalize", "../objstore", "../strain"}
 
 func isEntrypoint(name string) bool {
 	return strings.HasPrefix(name, "run") || strings.HasPrefix(name, "Run")
