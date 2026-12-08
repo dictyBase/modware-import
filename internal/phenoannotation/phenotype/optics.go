@@ -12,6 +12,7 @@ var (
 	plannedL    = MakePlannedLenses()
 	planAccL    = MakeplanAccLenses()
 	rowAttemptL = MakerowAttemptLenses()
+	summaryL    = MakeSummaryLenses()
 	optionsL    = MakeOptionsLenses()
 	stateL      = MakeStateLenses()
 

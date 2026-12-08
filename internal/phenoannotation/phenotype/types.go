@@ -125,6 +125,17 @@ type rowAttempt struct {
 	Err     O.Option[error]
 }
 
+// Summary holds the counts and metadata printed at the end of a run.
+// fp-go:Lens
+type Summary struct {
+	Rows        int
+	Created     int
+	WouldCreate int
+	Skipped     int
+	DryRun      bool
+	Out         string
+}
+
 // State carries the options, dependencies, and results of one run.
 // fp-go:Lens
 type State struct {
