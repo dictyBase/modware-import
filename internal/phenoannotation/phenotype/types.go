@@ -19,6 +19,12 @@ const (
 	ontoPhenotype = "Dicty Phenotypes"
 	ontoAssay     = "Dictyostelium Assay"
 	ontoEnv       = "Dicty Environment"
+	ontoDictyAnno = "dicty_annotation"
+	tagPubmedID   = "pubmed id"
+	tagPublicNote = "public note"
+	statusCreated = "created"
+	statusSkipped = "skipped"
+	listPageLimit = int64(100)
 	keySep        = "\x1f"
 )
 
@@ -98,6 +104,13 @@ type Planned struct {
 	Rank    int64
 	Status  string
 	GroupID string
+}
+
+// planAcc carries the per-strain rank/key state and planned rows during BuildPlan.
+// fp-go:Lens
+type planAcc struct {
+	Seen map[string]Existing
+	Out  []Planned
 }
 
 // State carries the options, dependencies, and results of one run.
