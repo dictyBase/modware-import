@@ -478,3 +478,240 @@ func TestResolveTerms(t *testing.T) {
 		t.Fatalf("error %q missing bad term label", err.Error())
 	}
 }
+
+func makeTestGroup(
+	rank int64,
+	pheno, assay, env, pmid, note string,
+) *annopb.TaggedAnnotationGroup {
+	const entryID = "DBS0000001"
+	items := []*annopb.TaggedAnnotationGroup_Data{
+		{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId: entryID, Ontology: ontoPhenotype, Tag: pheno, Value: "novalue", Rank: rank,
+			},
+		},
+		{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId:  entryID,
+				Ontology: ontoDictyAnno,
+				Tag:      tagPubmedID,
+				Value:    pmid,
+				Rank:     rank,
+			},
+		},
+	}
+	if assay != "" {
+		items = append(items, &annopb.TaggedAnnotationGroup_Data{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId: entryID, Ontology: ontoAssay, Tag: assay, Value: "novalue", Rank: rank,
+			},
+		})
+	}
+	if env != "" {
+		items = append(items, &annopb.TaggedAnnotationGroup_Data{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId: entryID, Ontology: ontoEnv, Tag: env, Value: "novalue", Rank: rank,
+			},
+		})
+	}
+	if note != "" {
+		items = append(items, &annopb.TaggedAnnotationGroup_Data{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId:  entryID,
+				Ontology: ontoDictyAnno,
+				Tag:      tagPublicNote,
+				Value:    note,
+				Rank:     rank,
+			},
+		})
+	}
+	return &annopb.TaggedAnnotationGroup{GroupId: "grp-test", Data: items}
+}
+
+func TestNextRankCountsDictyAnnotation(t *testing.T) {
+	if got := nextRank(nil, nil); got != 0 {
+		t.Fatalf("empty nextRank = %d, want 0", got)
+	}
+
+	onlyRankZeroNote := []*annopb.TaggedAnnotationCollection_Data{
+		{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId:  "DBS0000001",
+				Ontology: ontoDictyAnno,
+				Tag:      tagPublicNote,
+				Value:    "strain note",
+				Rank:     0,
+			},
+		},
+	}
+	if got := nextRank(nil, onlyRankZeroNote); got != 1 {
+		t.Fatalf("rank 0 public note nextRank = %d, want 1", got)
+	}
+
+	groups := []*annopb.TaggedAnnotationGroup{
+		makeTestGroup(2, "decreased motility", "", "", "33118157", ""),
+	}
+	annos := []*annopb.TaggedAnnotationCollection_Data{
+		{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId: "DBS0000001", Ontology: ontoDictyAnno, Tag: tagPublicNote, Rank: 5,
+			},
+		},
+		{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId: "DBS0000001", Ontology: ontoDictyAnno, Tag: "synonym", Rank: 9,
+			},
+		},
+		{
+			Attributes: &annopb.TaggedAnnotationAttributes{
+				EntryId:    "DBS0000001",
+				Ontology:   ontoDictyAnno,
+				Tag:        "synonym",
+				Rank:       20,
+				IsObsolete: true,
+			},
+		},
+	}
+	if got := nextRank(groups, annos); got != 10 {
+		t.Fatalf("nextRank = %d, want 10", got)
+	}
+}
+
+func TestExistingKeyNormalizesPMID(t *testing.T) {
+	labels := map[string]string{
+		termKey(ontoPhenotype, "DDPHENO:0001068"): "decreased cell motility",
+		termKey(ontoAssay, "DDASSAY:0000007"):     "chemotaxis assay",
+		termKey(ontoEnv, "DDENVIR:0000002"):       "on agar",
+	}
+	grp := makeTestGroup(
+		0,
+		"decreased cell motility",
+		"chemotaxis assay",
+		"on agar",
+		" PMID:33118157 ",
+		"old note ignored",
+	)
+	rec := Record{
+		StrainID: "DBS0000001",
+		PhenoID:  "DDPHENO:0001068",
+		AssayID:  "DDASSAY:0000007",
+		EnvID:    "DDENVIR:0000002",
+		Note:     "different note",
+		PMID:     "33118157",
+	}
+	if existingKey(grp) != rowKey(labels, rec) {
+		t.Fatalf("existingKey=%q != rowKey=%q", existingKey(grp), rowKey(labels, rec))
+	}
+}
+
+func TestBuildPlanSkipsExisting(t *testing.T) {
+	labels := map[string]string{
+		termKey(ontoPhenotype, "DDPHENO:0000001"): "pheno A",
+		termKey(ontoPhenotype, "DDPHENO:0000002"): "pheno B",
+		termKey(ontoPhenotype, "DDPHENO:0000003"): "pheno C",
+	}
+	rowA := Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000001", PMID: "111"}
+	rowB := Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000002", PMID: "222"}
+	rowC := Record{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000003", PMID: "333"}
+	existing := map[string]Existing{
+		"DBS0000001": {NextRank: 3, Keys: []string{rowKey(labels, rowA)}},
+	}
+
+	plan := BuildPlan([]Record{rowA, rowB, rowB, rowC}, labels, existing)
+	if len(plan) != 4 {
+		t.Fatalf("len(plan) = %d, want 4", len(plan))
+	}
+	wantStatuses := []string{statusSkipped, statusCreated, statusSkipped, statusCreated}
+	wantRanks := []int64{0, 3, 0, 0}
+	for i := range plan {
+		if plan[i].Status != wantStatuses[i] || plan[i].Rank != wantRanks[i] {
+			t.Fatalf(
+				"row %d: got (%s, %d), want (%s, %d)",
+				i, plan[i].Status, plan[i].Rank, wantStatuses[i], wantRanks[i],
+			)
+		}
+	}
+}
+
+func TestBuildPlanRanksPerStrain(t *testing.T) {
+	labels := map[string]string{
+		termKey(ontoPhenotype, "DDPHENO:0000001"): "p1",
+		termKey(ontoPhenotype, "DDPHENO:0000002"): "p2",
+		termKey(ontoPhenotype, "DDPHENO:0000003"): "p3",
+		termKey(ontoPhenotype, "DDPHENO:0000004"): "p4",
+	}
+	rows := []Record{
+		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000001", PMID: "1"},
+		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000002", PMID: "2"},
+		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000003", PMID: "3"},
+		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000004", PMID: "4"},
+	}
+	existing := map[string]Existing{
+		"DBS0000001": {NextRank: 5},
+		"DBS0000002": {NextRank: 1},
+	}
+	plan := BuildPlan(rows, labels, existing)
+	wantRanks := []int64{5, 1, 6, 2}
+	for i, w := range wantRanks {
+		if plan[i].Rank != w || plan[i].Status != statusCreated {
+			t.Fatalf("row %d: got (%s, %d), want (created, %d)", i, plan[i].Status, plan[i].Rank, w)
+		}
+	}
+}
+
+func TestReadExistingFollowsCursor(t *testing.T) {
+	grp1 := makeTestGroup(1, "pheno A", "", "", "111", "")
+	grp2 := makeTestGroup(4, "pheno B", "", "", "222", "")
+
+	annoSrv := &fakeAnnoServer{
+		listGroupFn: func(req *annopb.ListGroupParameters) (*annopb.TaggedAnnotationGroupCollection, error) {
+			entryID := parseFilterEntryID(req.GetFilter())
+			if entryID == "DBS0000002" {
+				return nil, status.Error(codes.NotFound, "none")
+			}
+			if req.GetCursor() == 0 {
+				return &annopb.TaggedAnnotationGroupCollection{
+					Data: []*annopb.TaggedAnnotationGroupCollection_Data{{Group: grp1}},
+					Meta: &annopb.Meta{Limit: 100, NextCursor: 7},
+				}, nil
+			}
+			if req.GetCursor() == 7 {
+				return &annopb.TaggedAnnotationGroupCollection{
+					Data: []*annopb.TaggedAnnotationGroupCollection_Data{{Group: grp2}},
+					Meta: &annopb.Meta{Limit: 100, NextCursor: 0},
+				}, nil
+			}
+			return nil, status.Errorf(
+				codes.InvalidArgument,
+				"unexpected cursor %d",
+				req.GetCursor(),
+			)
+		},
+	}
+	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Stock = stockClient
+	st.Anno = annoClient
+	st.Rows = []Record{
+		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000001", PMID: "111"},
+		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000002", PMID: "222"},
+	}
+
+	got, err := force(ReadExisting(st))
+	check(t, err)
+
+	e1 := got["DBS0000001"]
+	if e1.NextRank != 5 {
+		t.Fatalf("DBS0000001 NextRank = %d, want 5", e1.NextRank)
+	}
+	wantKeys := []string{groupKey("pheno A", "", "", "111"), groupKey("pheno B", "", "", "222")}
+	if !slices.Equal(e1.Keys, wantKeys) {
+		t.Fatalf("DBS0000001 Keys = %v, want %v", e1.Keys, wantKeys)
+	}
+
+	e2 := got["DBS0000002"]
+	if e2.NextRank != 0 || len(e2.Keys) != 0 {
+		t.Fatalf("DBS0000002 Existing = %+v, want zero", e2)
+	}
+}

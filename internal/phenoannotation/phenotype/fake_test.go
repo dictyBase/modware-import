@@ -64,6 +64,8 @@ type fakeAnnoServer struct {
 	failDeleteErr    error
 	nextAnnoID       int
 	nextGroupID      int
+	listGroupFn      func(*annopb.ListGroupParameters) (*annopb.TaggedAnnotationGroupCollection, error)
+	listAnnoFn       func(*annopb.ListParameters) (*annopb.TaggedAnnotationCollection, error)
 }
 
 func (s *fakeAnnoServer) GetAnnotationTag(
@@ -92,6 +94,24 @@ func parseFilterEntryID(filter string) string {
 	return ""
 }
 
+func pageSlice(total, cursor, reqLimit, override int) (int, int, int64) {
+	if cursor >= total {
+		return total, total, 0
+	}
+	limit := override
+	if limit <= 0 {
+		limit = reqLimit
+	}
+	if limit <= 0 {
+		limit = 100
+	}
+	end := min(cursor+limit, total)
+	if end < total {
+		return cursor, end, int64(end)
+	}
+	return cursor, end, 0
+}
+
 func (s *fakeAnnoServer) ListAnnotationGroups(
 	_ context.Context,
 	req *annopb.ListGroupParameters,
@@ -99,6 +119,9 @@ func (s *fakeAnnoServer) ListAnnotationGroups(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.listGroupCalls++
+	if s.listGroupFn != nil {
+		return s.listGroupFn(req)
+	}
 	entryID := parseFilterEntryID(req.GetFilter())
 	var matching []*annopb.TaggedAnnotationGroup
 	for _, g := range s.groups {
@@ -109,22 +132,12 @@ func (s *fakeAnnoServer) ListAnnotationGroups(
 	if len(matching) == 0 {
 		return nil, status.Error(codes.NotFound, "no groups")
 	}
-	start := int(req.GetCursor())
-	if start >= len(matching) {
-		return &annopb.TaggedAnnotationGroupCollection{Meta: &annopb.Meta{}}, nil
-	}
-	limit := s.pageSize
-	if limit <= 0 {
-		limit = int(req.GetLimit())
-	}
-	if limit <= 0 {
-		limit = 100
-	}
-	end := min(start+limit, len(matching))
-	var nextCursor int64
-	if end < len(matching) {
-		nextCursor = int64(end)
-	}
+	start, end, nextCursor := pageSlice(
+		len(matching),
+		int(req.GetCursor()),
+		int(req.GetLimit()),
+		s.pageSize,
+	)
 	data := make([]*annopb.TaggedAnnotationGroupCollection_Data, 0, end-start)
 	for _, g := range matching[start:end] {
 		data = append(data, &annopb.TaggedAnnotationGroupCollection_Data{
@@ -134,7 +147,7 @@ func (s *fakeAnnoServer) ListAnnotationGroups(
 	}
 	return &annopb.TaggedAnnotationGroupCollection{
 		Data: data,
-		Meta: &annopb.Meta{Limit: int64(limit), NextCursor: nextCursor},
+		Meta: &annopb.Meta{Limit: req.GetLimit(), NextCursor: nextCursor},
 	}, nil
 }
 
@@ -145,6 +158,9 @@ func (s *fakeAnnoServer) ListAnnotations(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.listAnnoCalls++
+	if s.listAnnoFn != nil {
+		return s.listAnnoFn(req)
+	}
 	entryID := parseFilterEntryID(req.GetFilter())
 	var matching []*annopb.TaggedAnnotation_Data
 	for _, a := range s.annos {
@@ -155,22 +171,12 @@ func (s *fakeAnnoServer) ListAnnotations(
 	if len(matching) == 0 {
 		return nil, status.Error(codes.NotFound, "no annotations")
 	}
-	start := int(req.GetCursor())
-	if start >= len(matching) {
-		return &annopb.TaggedAnnotationCollection{Meta: &annopb.Meta{}}, nil
-	}
-	limit := s.pageSize
-	if limit <= 0 {
-		limit = int(req.GetLimit())
-	}
-	if limit <= 0 {
-		limit = 100
-	}
-	end := min(start+limit, len(matching))
-	var nextCursor int64
-	if end < len(matching) {
-		nextCursor = int64(end)
-	}
+	start, end, nextCursor := pageSlice(
+		len(matching),
+		int(req.GetCursor()),
+		int(req.GetLimit()),
+		s.pageSize,
+	)
 	data := make([]*annopb.TaggedAnnotationCollection_Data, 0, end-start)
 	for _, a := range matching[start:end] {
 		data = append(data, &annopb.TaggedAnnotationCollection_Data{
@@ -181,7 +187,7 @@ func (s *fakeAnnoServer) ListAnnotations(
 	}
 	return &annopb.TaggedAnnotationCollection{
 		Data: data,
-		Meta: &annopb.Meta{Limit: int64(limit), NextCursor: nextCursor},
+		Meta: &annopb.Meta{Limit: req.GetLimit(), NextCursor: nextCursor},
 	}, nil
 }
 

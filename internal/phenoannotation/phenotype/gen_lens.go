@@ -1519,6 +1519,138 @@ func MakePlannedRefPrisms() PlannedRefPrisms {
 	}
 }
 
+// planAccLenses provides [lenses] for accessing fields of [planAcc]
+//
+// [lenses]: __lens.Lens
+type planAccLenses struct {
+	// mandatory fields
+	Seen __lens.Lens[planAcc, map[string]Existing]
+	Out  __lens.Lens[planAcc, []Planned]
+	// optional fields
+}
+
+// planAccRefLenses provides [lenses] for accessing fields of [planAcc] via a reference to [planAcc]
+//
+// [lenses]: __lens.Lens
+type planAccRefLenses struct {
+	// mandatory fields
+	Seen __lens.Lens[*planAcc, map[string]Existing]
+	Out  __lens.Lens[*planAcc, []Planned]
+	// optional fields
+}
+
+// planAccPrisms provides [prisms] for accessing fields of [planAcc]
+//
+// [prisms]: __prism.Prism
+type planAccPrisms struct {
+	Seen __prism.Prism[planAcc, map[string]Existing]
+	Out  __prism.Prism[planAcc, []Planned]
+}
+
+// planAccRefPrisms provides [prisms] for accessing fields of [planAcc] via a reference to [planAcc]
+//
+// [prisms]: __prism.Prism
+type planAccRefPrisms struct {
+	Seen __prism.Prism[*planAcc, map[string]Existing]
+	Out  __prism.Prism[*planAcc, []Planned]
+}
+
+// MakeplanAccLenses creates a new [planAccLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeplanAccLenses() planAccLenses {
+	// mandatory lenses
+	lensSeen := __lens.MakeLensWithName(
+		func(s planAcc) map[string]Existing { return s.Seen },
+		func(s planAcc, v map[string]Existing) planAcc { s.Seen = v; return s },
+		"planAcc.Seen",
+	)
+	lensOut := __lens.MakeLensWithName(
+		func(s planAcc) []Planned { return s.Out },
+		func(s planAcc, v []Planned) planAcc { s.Out = v; return s },
+		"planAcc.Out",
+	)
+	// optional lenses
+	return planAccLenses{
+		// mandatory lenses
+		Seen: lensSeen,
+		Out:  lensOut,
+		// optional lenses
+	}
+}
+
+// MakeplanAccRefLenses creates a new [planAccRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeplanAccRefLenses() planAccRefLenses {
+	// mandatory lenses
+	lensSeen := __lens.MakeLensRefWithName(
+		func(s *planAcc) map[string]Existing { return s.Seen },
+		func(s *planAcc, v map[string]Existing) *planAcc { s.Seen = v; return s },
+		"(*planAcc).Seen",
+	)
+	lensOut := __lens.MakeLensRefWithName(
+		func(s *planAcc) []Planned { return s.Out },
+		func(s *planAcc, v []Planned) *planAcc { s.Out = v; return s },
+		"(*planAcc).Out",
+	)
+	// optional lenses
+	return planAccRefLenses{
+		// mandatory lenses
+		Seen: lensSeen,
+		Out:  lensOut,
+		// optional lenses
+	}
+}
+
+// MakeplanAccPrisms creates a new [planAccPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeplanAccPrisms() planAccPrisms {
+	_prismSeen := __prism.MakePrismWithName(
+		func(s planAcc) __option.Option[map[string]Existing] { return __option.Some(s.Seen) },
+		func(v map[string]Existing) planAcc {
+			return planAcc{Seen: v}
+		},
+		"planAcc.Seen",
+	)
+	_prismOut := __prism.MakePrismWithName(
+		func(s planAcc) __option.Option[[]Planned] { return __option.Some(s.Out) },
+		func(v []Planned) planAcc {
+			return planAcc{Out: v}
+		},
+		"planAcc.Out",
+	)
+	return planAccPrisms{
+		Seen: _prismSeen,
+		Out:  _prismOut,
+	}
+}
+
+// MakeplanAccRefPrisms creates a new [planAccRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeplanAccRefPrisms() planAccRefPrisms {
+	_prismSeen := __prism.MakePrismWithName(
+		func(s *planAcc) __option.Option[map[string]Existing] { return __option.Some(s.Seen) },
+		func(v map[string]Existing) *planAcc {
+			return &planAcc{Seen: v}
+		},
+		"planAcc.Seen",
+	)
+	_prismOut := __prism.MakePrismWithName(
+		func(s *planAcc) __option.Option[[]Planned] { return __option.Some(s.Out) },
+		func(v []Planned) *planAcc {
+			return &planAcc{Out: v}
+		},
+		"planAcc.Out",
+	)
+	return planAccRefPrisms{
+		Seen: _prismSeen,
+		Out:  _prismOut,
+	}
+}
+
 // StateLenses provides [lenses] for accessing fields of [State]
 //
 // [lenses]: __lens.Lens

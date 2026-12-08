@@ -7,9 +7,12 @@ import (
 
 // Generated lenses for each record, and composed lenses from State.
 var (
-	recordL  = MakeRecordLenses()
-	optionsL = MakeOptionsLenses()
-	stateL   = MakeStateLenses()
+	recordL   = MakeRecordLenses()
+	existingL = MakeExistingLenses()
+	plannedL  = MakePlannedLenses()
+	planAccL  = MakeplanAccLenses()
+	optionsL  = MakeOptionsLenses()
+	stateL    = MakeStateLenses()
 
 	statePhenotypeInput = F.Pipe1(stateL.Options, L.Compose[State](optionsL.PhenotypeInput))
 	stateCreatedInput   = F.Pipe1(stateL.Options, L.Compose[State](optionsL.CreatedInput))
