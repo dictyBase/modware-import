@@ -1,62 +1,17 @@
 package strain
 
 import (
-	"bytes"
-	"context"
 	"fmt"
-	"net"
 	"path"
 	"regexp"
 
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
-	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	P "github.com/IBM/fp-go/v2/predicate"
-	ioeutils "github.com/dictyBase/fp-go-loom/ioeitherutils"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
-	"github.com/minio/minio-go/v6"
+	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
 )
-
-const csvContentType = "text/csv"
-
-type minioStore struct {
-	client *minio.Client
-}
-
-func errorResponseCode(r minio.ErrorResponse) string { return r.Code }
-
-func (m minioStore) ObjectExists(ctx context.Context, bucket, key string) (bool, error) {
-	_, err := m.client.StatObjectWithContext(ctx, bucket, key, minio.StatObjectOptions{})
-	return E.UnwrapError(F.Pipe1(
-		E.TryCatchError(true, err),
-		E.OrElse(recoverMissingObject),
-	))
-}
-
-func (m minioStore) GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
-	return E.UnwrapError(F.Pipe2(
-		IOE.TryCatchError(func() (*minio.Object, error) {
-			return m.client.GetObjectWithContext(ctx, bucket, key, minio.GetObjectOptions{})
-		}),
-		IOEF.ReadAll[*minio.Object],
-		ioeutils.ToEither[error, []byte],
-	))
-}
-
-func (m minioStore) PutObject(ctx context.Context, bucket, key string, data []byte) error {
-	var opts minio.PutObjectOptions
-	opts.ContentType = csvContentType
-	_, err := m.client.PutObjectWithContext(
-		ctx,
-		bucket,
-		key,
-		bytes.NewReader(data),
-		int64(len(data)),
-		opts,
-	)
-	return err
-}
 
 var (
 	isFolderSource = F.Flow2(stateInputSource.Get, predord.StrEq(sourceFolder))
@@ -64,16 +19,6 @@ var (
 	validSource    = F.Pipe1(isFolderSource, P.Or(isBucketSource))
 	hasStore       = F.Flow2(stateL.Store.Get, P.IsNonZero[ObjectStore]())
 	needsMinio     = F.Pipe1(isBucketSource, P.And(P.Not(hasStore)))
-
-	isNoSuchKey = F.Flow3(
-		minio.ToErrorResponse,
-		errorResponseCode,
-		predord.StrEq("NoSuchKey"),
-	)
-	recoverMissingObject = F.Pipe1(
-		isNoSuchKey,
-		P.Fold(E.Left[bool, error], F.Constant1[error](E.Right[error](false))),
-	)
 
 	requiredS3Options = F.Pipe5(
 		F.Flow2(stateS3Bucket.Get, nonblank),
@@ -116,37 +61,19 @@ func outputKey(s State) string {
 	return path.Join(stateS3OutPath.Get(s), stateBatch.Get(s), stateOut.Get(s))
 }
 
-func wrapMinioClient(c *minio.Client) ObjectStore {
-	var store minioStore
-	store.client = c
-	return store
-}
-
-func newMinioStoreError(endpoint string, err error) error {
-	return fmt.Errorf("connect S3/MinIO %s: %w", endpoint, err)
-}
-
-func dialMinioStore(s State) IOE.IOEither[error, ObjectStore] {
-	endpoint := net.JoinHostPort(stateS3Server.Get(s), stateS3Port.Get(s))
-	return F.Pipe2(
-		IOE.TryCatchError(func() (*minio.Client, error) {
-			return minio.New(
-				endpoint,
-				stateAccessKey.Get(s),
-				stateSecretKey.Get(s),
-				false,
-			)
-		}),
-		IOE.Map[error](wrapMinioClient),
-		IOE.MapLeft[ObjectStore](F.Bind1st(newMinioStoreError, endpoint)),
-	)
-}
-
 func attachMinioStore(s State) IOE.IOEither[error, State] {
 	return F.Pipe2(
 		s,
 		IOE.Of[error, State],
-		IOE.Bind(stateL.Store.Set, dialMinioStore),
+		IOE.ApS(
+			stateL.Store.Set,
+			objstore.Dial(
+				stateS3Server.Get(s),
+				stateS3Port.Get(s),
+				stateAccessKey.Get(s),
+				stateSecretKey.Get(s),
+			),
+		),
 	)
 }
 

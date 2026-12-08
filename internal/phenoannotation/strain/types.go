@@ -7,6 +7,7 @@ import (
 	"errors"
 
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
+	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
 )
 
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.3 lens --dir . --filename gen_lens.go
@@ -47,11 +48,7 @@ var (
 )
 
 // ObjectStore reads and writes raw CSV objects in S3/MinIO.
-type ObjectStore interface {
-	ObjectExists(ctx context.Context, bucket, key string) (bool, error)
-	GetObject(ctx context.Context, bucket, key string) ([]byte, error)
-	PutObject(ctx context.Context, bucket, key string, data []byte) error
-}
+type ObjectStore = objstore.Store
 
 // Record is one row of new-strain.csv or the resolved output CSV.
 // fp-go:Lens
