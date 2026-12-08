@@ -9,6 +9,7 @@ import (
 	__lens "github.com/IBM/fp-go/v2/optics/lens"
 	__lens_option "github.com/IBM/fp-go/v2/optics/lens/option"
 	__prism "github.com/IBM/fp-go/v2/optics/prism"
+	O "github.com/IBM/fp-go/v2/option"
 	__option "github.com/IBM/fp-go/v2/option"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
@@ -1648,6 +1649,178 @@ func MakeplanAccRefPrisms() planAccRefPrisms {
 	return planAccRefPrisms{
 		Seen: _prismSeen,
 		Out:  _prismOut,
+	}
+}
+
+// rowAttemptLenses provides [lenses] for accessing fields of [rowAttempt]
+//
+// [lenses]: __lens.Lens
+type rowAttemptLenses struct {
+	// mandatory fields
+	IDs     __lens.Lens[rowAttempt, []string]
+	GroupID __lens.Lens[rowAttempt, string]
+	Err     __lens.Lens[rowAttempt, O.Option[error]]
+	// optional fields
+	GroupIDO __lens_option.LensO[rowAttempt, string]
+}
+
+// rowAttemptRefLenses provides [lenses] for accessing fields of [rowAttempt] via a reference to [rowAttempt]
+//
+// [lenses]: __lens.Lens
+type rowAttemptRefLenses struct {
+	// mandatory fields
+	IDs     __lens.Lens[*rowAttempt, []string]
+	GroupID __lens.Lens[*rowAttempt, string]
+	Err     __lens.Lens[*rowAttempt, O.Option[error]]
+	// optional fields
+	GroupIDO __lens_option.LensO[*rowAttempt, string]
+}
+
+// rowAttemptPrisms provides [prisms] for accessing fields of [rowAttempt]
+//
+// [prisms]: __prism.Prism
+type rowAttemptPrisms struct {
+	IDs     __prism.Prism[rowAttempt, []string]
+	GroupID __prism.Prism[rowAttempt, string]
+	Err     __prism.Prism[rowAttempt, O.Option[error]]
+}
+
+// rowAttemptRefPrisms provides [prisms] for accessing fields of [rowAttempt] via a reference to [rowAttempt]
+//
+// [prisms]: __prism.Prism
+type rowAttemptRefPrisms struct {
+	IDs     __prism.Prism[*rowAttempt, []string]
+	GroupID __prism.Prism[*rowAttempt, string]
+	Err     __prism.Prism[*rowAttempt, O.Option[error]]
+}
+
+// MakerowAttemptLenses creates a new [rowAttemptLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakerowAttemptLenses() rowAttemptLenses {
+	// mandatory lenses
+	lensIDs := __lens.MakeLensWithName(
+		func(s rowAttempt) []string { return s.IDs },
+		func(s rowAttempt, v []string) rowAttempt { s.IDs = v; return s },
+		"rowAttempt.IDs",
+	)
+	lensGroupID := __lens.MakeLensWithName(
+		func(s rowAttempt) string { return s.GroupID },
+		func(s rowAttempt, v string) rowAttempt { s.GroupID = v; return s },
+		"rowAttempt.GroupID",
+	)
+	lensErr := __lens.MakeLensWithName(
+		func(s rowAttempt) O.Option[error] { return s.Err },
+		func(s rowAttempt, v O.Option[error]) rowAttempt { s.Err = v; return s },
+		"rowAttempt.Err",
+	)
+	// optional lenses
+	lensGroupIDO := __lens_option.FromIso[rowAttempt](__iso_option.FromZero[string]())(lensGroupID)
+	return rowAttemptLenses{
+		// mandatory lenses
+		IDs:     lensIDs,
+		GroupID: lensGroupID,
+		Err:     lensErr,
+		// optional lenses
+		GroupIDO: lensGroupIDO,
+	}
+}
+
+// MakerowAttemptRefLenses creates a new [rowAttemptRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakerowAttemptRefLenses() rowAttemptRefLenses {
+	// mandatory lenses
+	lensIDs := __lens.MakeLensRefWithName(
+		func(s *rowAttempt) []string { return s.IDs },
+		func(s *rowAttempt, v []string) *rowAttempt { s.IDs = v; return s },
+		"(*rowAttempt).IDs",
+	)
+	lensGroupID := __lens.MakeLensStrictWithName(
+		func(s *rowAttempt) string { return s.GroupID },
+		func(s *rowAttempt, v string) *rowAttempt { s.GroupID = v; return s },
+		"(*rowAttempt).GroupID",
+	)
+	lensErr := __lens.MakeLensRefWithName(
+		func(s *rowAttempt) O.Option[error] { return s.Err },
+		func(s *rowAttempt, v O.Option[error]) *rowAttempt { s.Err = v; return s },
+		"(*rowAttempt).Err",
+	)
+	// optional lenses
+	lensGroupIDO := __lens_option.FromIso[*rowAttempt](__iso_option.FromZero[string]())(lensGroupID)
+	return rowAttemptRefLenses{
+		// mandatory lenses
+		IDs:     lensIDs,
+		GroupID: lensGroupID,
+		Err:     lensErr,
+		// optional lenses
+		GroupIDO: lensGroupIDO,
+	}
+}
+
+// MakerowAttemptPrisms creates a new [rowAttemptPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakerowAttemptPrisms() rowAttemptPrisms {
+	_prismIDs := __prism.MakePrismWithName(
+		func(s rowAttempt) __option.Option[[]string] { return __option.Some(s.IDs) },
+		func(v []string) rowAttempt {
+			return rowAttempt{IDs: v}
+		},
+		"rowAttempt.IDs",
+	)
+	_fromNonZeroGroupID := __option.FromNonZero[string]()
+	_prismGroupID := __prism.MakePrismWithName(
+		func(s rowAttempt) __option.Option[string] { return _fromNonZeroGroupID(s.GroupID) },
+		func(v string) rowAttempt {
+			return rowAttempt{GroupID: v}
+		},
+		"rowAttempt.GroupID",
+	)
+	_prismErr := __prism.MakePrismWithName(
+		func(s rowAttempt) __option.Option[O.Option[error]] { return __option.Some(s.Err) },
+		func(v O.Option[error]) rowAttempt {
+			return rowAttempt{Err: v}
+		},
+		"rowAttempt.Err",
+	)
+	return rowAttemptPrisms{
+		IDs:     _prismIDs,
+		GroupID: _prismGroupID,
+		Err:     _prismErr,
+	}
+}
+
+// MakerowAttemptRefPrisms creates a new [rowAttemptRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakerowAttemptRefPrisms() rowAttemptRefPrisms {
+	_prismIDs := __prism.MakePrismWithName(
+		func(s *rowAttempt) __option.Option[[]string] { return __option.Some(s.IDs) },
+		func(v []string) *rowAttempt {
+			return &rowAttempt{IDs: v}
+		},
+		"rowAttempt.IDs",
+	)
+	_fromNonZeroGroupID := __option.FromNonZero[string]()
+	_prismGroupID := __prism.MakePrismWithName(
+		func(s *rowAttempt) __option.Option[string] { return _fromNonZeroGroupID(s.GroupID) },
+		func(v string) *rowAttempt {
+			return &rowAttempt{GroupID: v}
+		},
+		"rowAttempt.GroupID",
+	)
+	_prismErr := __prism.MakePrismWithName(
+		func(s *rowAttempt) __option.Option[O.Option[error]] { return __option.Some(s.Err) },
+		func(v O.Option[error]) *rowAttempt {
+			return &rowAttempt{Err: v}
+		},
+		"rowAttempt.Err",
+	)
+	return rowAttemptRefPrisms{
+		IDs:     _prismIDs,
+		GroupID: _prismGroupID,
+		Err:     _prismErr,
 	}
 }
 

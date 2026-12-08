@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 
+	O "github.com/IBM/fp-go/v2/option"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
@@ -14,18 +15,21 @@ import (
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.3 lens --dir . --filename gen_lens.go
 
 const (
-	sourceFolder  = "folder"
-	sourceBucket  = "bucket"
-	ontoPhenotype = "Dicty Phenotypes"
-	ontoAssay     = "Dictyostelium Assay"
-	ontoEnv       = "Dicty Environment"
-	ontoDictyAnno = "dicty_annotation"
-	tagPubmedID   = "pubmed id"
-	tagPublicNote = "public note"
-	statusCreated = "created"
-	statusSkipped = "skipped"
-	listPageLimit = int64(100)
-	keySep        = "\x1f"
+	sourceFolder      = "folder"
+	sourceBucket      = "bucket"
+	ontoPhenotype     = "Dicty Phenotypes"
+	ontoAssay         = "Dictyostelium Assay"
+	ontoEnv           = "Dicty Environment"
+	ontoDictyAnno     = "dicty_annotation"
+	tagPubmedID       = "pubmed id"
+	tagPublicNote     = "public note"
+	termNoValue       = "novalue"
+	annoResourceType  = "annotation"
+	statusCreated     = "created"
+	statusSkipped     = "skipped"
+	statusWouldCreate = "would-create"
+	listPageLimit     = int64(100)
+	keySep            = "\x1f"
 )
 
 var (
@@ -111,6 +115,14 @@ type Planned struct {
 type planAcc struct {
 	Seen map[string]Existing
 	Out  []Planned
+}
+
+// rowAttempt carries created annotation IDs, group ID, and any error during one row write.
+// fp-go:Lens
+type rowAttempt struct {
+	IDs     []string
+	GroupID string
+	Err     O.Option[error]
 }
 
 // State carries the options, dependencies, and results of one run.
