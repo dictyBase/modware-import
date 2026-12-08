@@ -99,13 +99,15 @@ The `create-strains` and `load-phenotypes` subcommands will read these files lat
 
 #### load-phenotypes
 
-The `load-phenotypes` subcommand appends phenotype annotations from `phenotype.csv` and `created-strain.csv` to the annotation service. It checks all CSV rows, all strain IDs, and all ontology terms before it writes an annotation. It then writes a `loaded-phenotype.csv` report.
+The `load-phenotypes` subcommand adds phenotype annotations from `phenotype.csv` and `created-strain.csv` to the annotation service. It examines all CSV rows, all strain IDs, and all ontology terms before it writes an annotation. It then writes a `loaded-phenotype.csv` report.
 
-The command uses the append-and-skip rule. It never deletes a stored annotation on a strain. It skips a row when the strain already has an annotation group with the same phenotype, assay, environment, and PMID. You can run the command again after a failure, and it will load only the remaining rows. Each run overwrites the report file.
+The command uses the append-and-skip rule. It never removes a stored annotation from a strain. It does not write a row when the strain already has an annotation group with the same phenotype, assay, environment, and PMID. You can start the command again after a failure, and it will write only the remaining rows. Each run replaces the report file.
 
-Use the `--dry-run` flag to do a check with no writes. In dry-run mode, the command checks all inputs, strains, and terms. It reads the stored phenotypes and writes the report with status `would-create` or `skipped`.
+In dry-run mode, the command examines all inputs, strains, and terms. It reads the stored phenotypes and writes the report with status `would-create` or `skipped`. It writes no annotations to the annotation service.
 
-Pass `--created-input ""` when a batch has no new strains.
+Use the `--dry-run` flag to do a check with no writes.
+
+Set `--created-input ""` when a batch has no new strains.
 
 In bucket mode, the command reads and writes three S3 paths:
 
@@ -113,7 +115,7 @@ In bucket mode, the command reads and writes three S3 paths:
 - `dictybase/export/data/phenoannotation/<batch>/created-strain.csv` (input)
 - `dictybase/export/data/phenoannotation/<batch>/loaded-phenotype.csv` (report)
 
-Run the command in folder mode:
+Start the command in folder mode:
 
 ```sh
 phenoannotation load-phenotypes \
@@ -127,7 +129,7 @@ phenoannotation load-phenotypes \
   --dry-run
 ```
 
-Run the job in bucket mode:
+Start the job in bucket mode:
 
 ```sh
 just phenoannotation::load-phenotypes \

@@ -38,11 +38,11 @@ steps:
     description: "Launch the load-phenotypes Kubernetes job"
     command: |
       set -euo pipefail
-      EXTRA_ARGS=()
+      DRY_RUN_FLAG=""
       if [ "${DRY_RUN}" = "true" ]; then
-        EXTRA_ARGS+=(--dry-run)
+        DRY_RUN_FLAG="--dry-run"
       fi
-      JOB_OUTPUT=$(just phenoannotation::load-phenotypes --tag "${TAG}" --k8s-config "${KPATH}" --batch "${BATCH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --s3-out-path "${S3_OUT_PATH}" --phenotype-input "${PHENOTYPE_INPUT}" --created-input "${CREATED_INPUT}" --out "${OUT}" --k8s-namespace "${NAMESPACE}" "${EXTRA_ARGS[@]}")
+      JOB_OUTPUT=$(just phenoannotation::load-phenotypes --tag "${TAG}" --k8s-config "${KPATH}" --batch "${BATCH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --s3-out-path "${S3_OUT_PATH}" --phenotype-input "${PHENOTYPE_INPUT}" --created-input "${CREATED_INPUT}" --out "${OUT}" --k8s-namespace "${NAMESPACE}" ${DRY_RUN_FLAG})
       echo "$JOB_OUTPUT"
     output: JOB_NAME
 
