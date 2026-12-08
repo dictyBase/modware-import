@@ -13,6 +13,9 @@ import (
 
 	E "github.com/IBM/fp-go/v2/either"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
+	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const testCurator = "robert-dodson@northwestern.edu"
@@ -372,5 +375,106 @@ func TestReadRowsBucket(t *testing.T) {
 	check(t, err)
 	if folder.Store != nil {
 		t.Fatalf("folder mode attached store %T", folder.Store)
+	}
+}
+
+func TestCheckStrainsListsAllMissing(t *testing.T) {
+	stockSrv := &fakeStockServer{known: map[string]bool{"DBS0000001": true}}
+	annoSrv := &fakeAnnoServer{}
+	stockClient, annoClient := dialFakeClients(t, stockSrv, annoSrv)
+
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Stock = stockClient
+	st.Anno = annoClient
+	st.Rows = []Record{
+		{StrainID: "DBS0000001"},
+		{StrainID: "DBS0000002"},
+		{StrainID: "DBS0000001"},
+		{StrainID: "DBS0000003"},
+		{StrainID: "DBS0000002"},
+	}
+
+	_, err := force(CheckStrains(st))
+	if !errors.Is(err, errMissingStrains) {
+		t.Fatalf("got %v, want %v", err, errMissingStrains)
+	}
+	want := "strains not found: DBS0000002, DBS0000003"
+	if err.Error() != want {
+		t.Fatalf("got %q, want %q", err.Error(), want)
+	}
+	if len(stockSrv.getCalls) != 3 {
+		t.Fatalf("GetStrain called %d times, want 3", len(stockSrv.getCalls))
+	}
+}
+
+func TestCheckStrainsStopsOnInternal(t *testing.T) {
+	stockSrv := &fakeStockServer{
+		forceErr: status.Error(codes.Internal, "db down"),
+	}
+	annoSrv := &fakeAnnoServer{}
+	stockClient, annoClient := dialFakeClients(t, stockSrv, annoSrv)
+
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Stock = stockClient
+	st.Anno = annoClient
+	st.Rows = []Record{
+		{StrainID: "DBS0000001"},
+		{StrainID: "DBS0000002"},
+	}
+
+	_, err := force(CheckStrains(st))
+	if err == nil || !strings.Contains(err.Error(), "get strain DBS0000001") {
+		t.Fatalf("got %v, want error containing 'get strain DBS0000001'", err)
+	}
+	if len(stockSrv.getCalls) != 1 {
+		t.Fatalf("expected stop on first error, got %d calls", len(stockSrv.getCalls))
+	}
+}
+
+func TestResolveTerms(t *testing.T) {
+	stockSrv := &fakeStockServer{}
+	annoSrv := &fakeAnnoServer{
+		tags: map[string]*annopb.AnnotationTag{
+			termKey(ontoPhenotype, "DDPHENO:0001068"): {
+				Id: "DDPHENO:0001068", Name: "decreased cell motility", Ontology: ontoPhenotype,
+			},
+			termKey(ontoAssay, "DDASSAY:0000007"): {
+				Id: "DDASSAY:0000007", Name: "chemotaxis assay", Ontology: ontoAssay,
+			},
+			termKey(ontoEnv, "DDENVIR:0000002"): {
+				Id: "DDENVIR:0000002", Name: "old env", Ontology: ontoEnv, IsObsolete: true,
+			},
+		},
+	}
+	stockClient, annoClient := dialFakeClients(t, stockSrv, annoSrv)
+
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Stock = stockClient
+	st.Anno = annoClient
+	st.Rows = []Record{
+		{PhenoID: "DDPHENO:0001068", AssayID: "DDASSAY:0000007", EnvID: ""},
+		{PhenoID: "DDPHENO:0001068", AssayID: "DDASSAY:0000007", EnvID: ""},
+	}
+
+	labels, err := force(ResolveTerms(st))
+	check(t, err)
+	if len(labels) != 2 ||
+		labels[termKey(ontoPhenotype, "DDPHENO:0001068")] != "decreased cell motility" ||
+		labels[termKey(ontoAssay, "DDASSAY:0000007")] != "chemotaxis assay" {
+		t.Fatalf("unexpected labels: %+v", labels)
+	}
+	if annoSrv.tagCalls != 2 {
+		t.Fatalf("GetAnnotationTag called %d times, want 2", annoSrv.tagCalls)
+	}
+
+	st.Rows = []Record{
+		{PhenoID: "DDPHENO:0001068", AssayID: "DDASSAY:0000007", EnvID: "DDENVIR:0000002"},
+	}
+	_, err = force(ResolveTerms(st))
+	if !errors.Is(err, errBadTerms) {
+		t.Fatalf("obsolete env term: got %v, want %v", err, errBadTerms)
+	}
+	if !strings.Contains(err.Error(), "Dicty Environment DDENVIR:0000002") {
+		t.Fatalf("error %q missing bad term label", err.Error())
 	}
 }
