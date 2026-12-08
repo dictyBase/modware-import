@@ -14,8 +14,12 @@ import (
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.3 lens --dir . --filename gen_lens.go
 
 const (
-	sourceFolder = "folder"
-	sourceBucket = "bucket"
+	sourceFolder  = "folder"
+	sourceBucket  = "bucket"
+	ontoPhenotype = "Dicty Phenotypes"
+	ontoAssay     = "Dictyostelium Assay"
+	ontoEnv       = "Dicty Environment"
+	keySep        = "\x1f"
 )
 
 var (
@@ -35,12 +39,14 @@ var (
 		"--phenotype-input, --created-input, and --out must be bare file names in bucket mode; " +
 			"set the key prefixes with --s3-bucket-path and --s3-out-path",
 	)
-	errSamePath   = errors.New("--out must differ from --phenotype-input and --created-input")
-	errOutIsDir   = errors.New("--out must name a file, not an existing directory")
-	errNoHeader   = errors.New("missing CSV header")
-	errBadHeader  = errors.New("unexpected CSV header")
-	errEmptyInput = errors.New("input CSVs have no data rows")
-	errNoStore    = errors.New("bucket mode has no S3/MinIO object store")
+	errSamePath       = errors.New("--out must differ from --phenotype-input and --created-input")
+	errOutIsDir       = errors.New("--out must name a file, not an existing directory")
+	errNoHeader       = errors.New("missing CSV header")
+	errBadHeader      = errors.New("unexpected CSV header")
+	errEmptyInput     = errors.New("input CSVs have no data rows")
+	errNoStore        = errors.New("bucket mode has no S3/MinIO object store")
+	errMissingStrains = errors.New("strains not found")
+	errBadTerms       = errors.New("unknown or obsolete terms")
 )
 
 // Record is one row of phenotype.csv or created-strain.csv.
