@@ -1,0 +1,105 @@
+// Package phenotype appends phenotype annotations from normalized CSV files
+// to the annotation service and writes a load report CSV.
+package phenotype
+
+import (
+	"context"
+	"errors"
+
+	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
+	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
+	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
+)
+
+//go:generate go run github.com/IBM/fp-go/v2@v2.13.3 lens --dir . --filename gen_lens.go
+
+const (
+	sourceFolder = "folder"
+	sourceBucket = "bucket"
+)
+
+var (
+	errSpec = errors.New(
+		"--phenotype-input, --out, --stock-grpc-host, --stock-grpc-port, " +
+			"--annotation-grpc-host, and --annotation-grpc-port must not be blank",
+	)
+	errBadSource = errors.New("--input-source must be folder or bucket")
+	errS3Spec    = errors.New(
+		"--s3-bucket, --s3-bucket-path, --s3-out-path, --s3-server, --s3-server-port, " +
+			"--access-key, and --secret-key must not be blank in bucket mode",
+	)
+	errBadBatch = errors.New(
+		"--batch must be one folder name of letters, digits, '.', '_', or '-' in bucket mode",
+	)
+	errBucketName = errors.New(
+		"--phenotype-input, --created-input, and --out must be bare file names in bucket mode; " +
+			"set the key prefixes with --s3-bucket-path and --s3-out-path",
+	)
+	errSamePath = errors.New("--out must differ from --phenotype-input and --created-input")
+)
+
+// Record is one row of phenotype.csv or created-strain.csv.
+// fp-go:Lens
+type Record struct {
+	StrainID   string
+	Descriptor string
+	PhenoID    string
+	AssayID    string
+	EnvID      string
+	Note       string
+	PMID       string
+	AssignedBy string
+}
+
+// Options holds the command options of one load-phenotypes run.
+// fp-go:Lens
+type Options struct {
+	PhenotypeInput string
+	CreatedInput   string
+	Out            string
+	InputSource    string
+	S3Bucket       string
+	S3BucketPath   string
+	Batch          string
+	S3OutPath      string
+	S3Server       string
+	S3ServerPort   string
+	AccessKey      string
+	SecretKey      string
+	StockHost      string
+	StockPort      string
+	AnnoHost       string
+	AnnoPort       string
+	DryRun         bool
+}
+
+// Existing holds the next available rank and existing duplicate keys for one strain.
+// fp-go:Lens
+type Existing struct {
+	NextRank int64
+	Keys     []string
+}
+
+// Planned is one input row paired with its planned rank, status, and created group ID.
+// fp-go:Lens
+type Planned struct {
+	Record  Record
+	Rank    int64
+	Status  string
+	GroupID string
+}
+
+// State carries the options, dependencies, and results of one run.
+// fp-go:Lens
+type State struct {
+	Context  context.Context
+	Options  Options
+	Store    objstore.Store
+	Stock    stockpb.StockServiceClient
+	Anno     annopb.TaggedAnnotationServiceClient
+	Rows     []Record
+	Labels   map[string]string
+	Existing map[string]Existing
+	Plan     []Planned
+	Report   []Planned
+}
