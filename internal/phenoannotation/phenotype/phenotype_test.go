@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -960,5 +961,200 @@ func TestLoadPlanStopsOnCancel(t *testing.T) {
 	}
 	if annoSrv.createAnnoCalls != 0 {
 		t.Fatalf("createAnnoCalls = %d, want 0", annoSrv.createAnnoCalls)
+	}
+}
+
+func buildBinary(t *testing.T, dir string) string {
+	t.Helper()
+	bin := filepath.Join(dir, "phenoannotation")
+	out, err := exec.Command("go", "build", "-buildvcs=false", "-o", bin, "../../../cmd/phenoannotation").
+		CombinedOutput()
+	if err != nil {
+		t.Fatalf("build: %v: %s", err, out)
+	}
+	return bin
+}
+
+func invokeEnv(t *testing.T, env []string, bin string, want int, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(bin, args...)
+	cmd.Env = append(os.Environ(), env...)
+	buf, err := cmd.CombinedOutput()
+	code := 0
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		code = exit.ExitCode()
+	} else {
+		check(t, err)
+	}
+	if code != want {
+		t.Fatalf("exit=%d want=%d: %s", code, want, buf)
+	}
+	return string(buf)
+}
+
+func readCSV(t *testing.T, path string) [][]string {
+	t.Helper()
+	f, err := os.Open(path)
+	check(t, err)
+	records, err := csv.NewReader(f).ReadAll()
+	check(t, err)
+	check(t, f.Close())
+	return records
+}
+
+func newIdempotencyFixture(t *testing.T) (*fakeAnnoServer, string, string) {
+	t.Helper()
+	stockSrv := &fakeStockServer{
+		known: map[string]bool{"DBS0000001": true, "DBS0000002": true},
+	}
+	existingGrp := makeTestGroup(
+		0,
+		"decreased cell motility",
+		"chemotaxis assay",
+		"",
+		"38378453",
+		"",
+	)
+	annoSrv := &fakeAnnoServer{
+		tags: map[string]*annopb.AnnotationTag{
+			termKey(ontoPhenotype, "DDPHENO:0001068"): {
+				Id: "DDPHENO:0001068", Name: "decreased cell motility", Ontology: ontoPhenotype,
+			},
+			termKey(ontoPhenotype, "DDPHENO:0000151"): {
+				Id: "DDPHENO:0000151", Name: "abolished aggregation", Ontology: ontoPhenotype,
+			},
+			termKey(ontoAssay, "DDASSAY:0000007"): {
+				Id: "DDASSAY:0000007", Name: "chemotaxis assay", Ontology: ontoAssay,
+			},
+		},
+		groups: []*annopb.TaggedAnnotationGroup{existingGrp},
+	}
+	host, port := startFakeServers(t, stockSrv, annoSrv)
+	return annoSrv, host, port
+}
+
+func assertReportStatuses(t *testing.T, rows [][]string, wantStatuses ...string) {
+	t.Helper()
+	if len(rows) != len(wantStatuses)+1 || !slices.Equal(rows[0], reportHeader) {
+		t.Fatalf("unexpected report header/len: %v", rows)
+	}
+	for i, w := range wantStatuses {
+		if rows[i+1][6] != w {
+			t.Fatalf("row %d status = %q, want %q (all=%v)", i+1, rows[i+1][6], w, rows)
+		}
+	}
+}
+
+func TestRunTwiceIsIdempotent(t *testing.T) {
+	dir := t.TempDir()
+	bin := buildBinary(t, dir)
+	annoSrv, host, port := newIdempotencyFixture(t)
+
+	phenoPath := filepath.Join(dir, "phenotype.csv")
+	createdPath := filepath.Join(dir, "created-strain.csv")
+	outPath := filepath.Join(dir, "out", "loaded-phenotype.csv")
+	writeCSVFixture(t, phenoPath, [][]string{
+		recordHeader,
+		{
+			"DBS0000001", "axeA2", "DDPHENO:0001068", "DDASSAY:0000007",
+			"", "note 1", "38378453", testCurator,
+		},
+		{
+			"DBS0000001", "axeA2", "DDPHENO:0000151", "", "", "note 2", "37010470", testCurator,
+		},
+	})
+	writeCSVFixture(t, createdPath, [][]string{
+		recordHeader,
+		{
+			"DBS0000002", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCurator,
+		},
+	})
+
+	env := []string{
+		"STOCK_API_SERVICE_HOST=" + host,
+		"STOCK_API_SERVICE_PORT=" + port,
+		"ANNOTATION_API_SERVICE_HOST=" + host,
+		"ANNOTATION_API_SERVICE_PORT=" + port,
+	}
+	args := []string{
+		"load-phenotypes",
+		"--phenotype-input", phenoPath,
+		"--created-input", createdPath,
+		"--out", outPath,
+	}
+
+	out1 := invokeEnv(t, env, bin, 0, args...)
+	if !strings.Contains(
+		out1,
+		"rows=3 created=2 would_create=0 skipped=1 dry_run=false out="+outPath,
+	) {
+		t.Fatalf("unexpected run 1 summary: %q", out1)
+	}
+	rows1 := readCSV(t, outPath)
+	assertReportStatuses(t, rows1, statusSkipped, statusCreated, statusCreated)
+	if rows1[2][5] != "1" || rows1[3][5] != "0" {
+		t.Fatalf("unexpected run 1 ranks: %v", rows1)
+	}
+	groupsAfterFirst := len(annoSrv.groups)
+	if groupsAfterFirst != 3 {
+		t.Fatalf("groups after run 1 = %d, want 3", groupsAfterFirst)
+	}
+
+	out2 := invokeEnv(t, env, bin, 0, args...)
+	if !strings.Contains(
+		out2,
+		"rows=3 created=0 would_create=0 skipped=3 dry_run=false out="+outPath,
+	) {
+		t.Fatalf("unexpected run 2 summary: %q", out2)
+	}
+	assertReportStatuses(t, readCSV(t, outPath), statusSkipped, statusSkipped, statusSkipped)
+	if len(annoSrv.groups) != groupsAfterFirst {
+		t.Fatalf("run 2 created groups: got %d, want %d", len(annoSrv.groups), groupsAfterFirst)
+	}
+}
+
+func TestDryRunWritesReport(t *testing.T) {
+	dir := t.TempDir()
+	bin := buildBinary(t, dir)
+	annoSrv, host, port := newIdempotencyFixture(t)
+
+	phenoPath := filepath.Join(dir, "phenotype.csv")
+	outPath := filepath.Join(dir, "loaded-phenotype.csv")
+	writeCSVFixture(t, phenoPath, [][]string{
+		recordHeader,
+		{"DBS0000001", "axeA2", "DDPHENO:0000151", "", "", "", "37010470", testCurator},
+		{"DBS0000002", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCurator},
+	})
+
+	env := []string{
+		"STOCK_API_SERVICE_HOST=" + host,
+		"STOCK_API_SERVICE_PORT=" + port,
+		"ANNOTATION_API_SERVICE_HOST=" + host,
+		"ANNOTATION_API_SERVICE_PORT=" + port,
+	}
+	msg := invokeEnv(
+		t,
+		env,
+		bin,
+		0,
+		"load-phenotypes",
+		"--phenotype-input", phenoPath,
+		"--created-input", "",
+		"--out", outPath,
+		"--dry-run",
+	)
+	if !strings.Contains(msg, "created=0 would_create=2") {
+		t.Fatalf("unexpected dry-run summary: %q", msg)
+	}
+	rows := readCSV(t, outPath)
+	if len(rows) != 3 || rows[1][6] != statusWouldCreate || rows[2][6] != statusWouldCreate {
+		t.Fatalf("unexpected dry-run report: %v", rows)
+	}
+	if annoSrv.createAnnoCalls != 0 || annoSrv.createGroupCalls != 0 {
+		t.Fatalf(
+			"dry run called write RPCs: annos=%d groups=%d",
+			annoSrv.createAnnoCalls,
+			annoSrv.createGroupCalls,
+		)
 	}
 }

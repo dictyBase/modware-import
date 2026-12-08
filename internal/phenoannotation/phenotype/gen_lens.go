@@ -1824,6 +1824,314 @@ func MakerowAttemptRefPrisms() rowAttemptRefPrisms {
 	}
 }
 
+// SummaryLenses provides [lenses] for accessing fields of [Summary]
+//
+// [lenses]: __lens.Lens
+type SummaryLenses struct {
+	// mandatory fields
+	Rows        __lens.Lens[Summary, int]
+	Created     __lens.Lens[Summary, int]
+	WouldCreate __lens.Lens[Summary, int]
+	Skipped     __lens.Lens[Summary, int]
+	DryRun      __lens.Lens[Summary, bool]
+	Out         __lens.Lens[Summary, string]
+	// optional fields
+	RowsO        __lens_option.LensO[Summary, int]
+	CreatedO     __lens_option.LensO[Summary, int]
+	WouldCreateO __lens_option.LensO[Summary, int]
+	SkippedO     __lens_option.LensO[Summary, int]
+	DryRunO      __lens_option.LensO[Summary, bool]
+	OutO         __lens_option.LensO[Summary, string]
+}
+
+// SummaryRefLenses provides [lenses] for accessing fields of [Summary] via a reference to [Summary]
+//
+// [lenses]: __lens.Lens
+type SummaryRefLenses struct {
+	// mandatory fields
+	Rows        __lens.Lens[*Summary, int]
+	Created     __lens.Lens[*Summary, int]
+	WouldCreate __lens.Lens[*Summary, int]
+	Skipped     __lens.Lens[*Summary, int]
+	DryRun      __lens.Lens[*Summary, bool]
+	Out         __lens.Lens[*Summary, string]
+	// optional fields
+	RowsO        __lens_option.LensO[*Summary, int]
+	CreatedO     __lens_option.LensO[*Summary, int]
+	WouldCreateO __lens_option.LensO[*Summary, int]
+	SkippedO     __lens_option.LensO[*Summary, int]
+	DryRunO      __lens_option.LensO[*Summary, bool]
+	OutO         __lens_option.LensO[*Summary, string]
+}
+
+// SummaryPrisms provides [prisms] for accessing fields of [Summary]
+//
+// [prisms]: __prism.Prism
+type SummaryPrisms struct {
+	Rows        __prism.Prism[Summary, int]
+	Created     __prism.Prism[Summary, int]
+	WouldCreate __prism.Prism[Summary, int]
+	Skipped     __prism.Prism[Summary, int]
+	DryRun      __prism.Prism[Summary, bool]
+	Out         __prism.Prism[Summary, string]
+}
+
+// SummaryRefPrisms provides [prisms] for accessing fields of [Summary] via a reference to [Summary]
+//
+// [prisms]: __prism.Prism
+type SummaryRefPrisms struct {
+	Rows        __prism.Prism[*Summary, int]
+	Created     __prism.Prism[*Summary, int]
+	WouldCreate __prism.Prism[*Summary, int]
+	Skipped     __prism.Prism[*Summary, int]
+	DryRun      __prism.Prism[*Summary, bool]
+	Out         __prism.Prism[*Summary, string]
+}
+
+// MakeSummaryLenses creates a new [SummaryLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeSummaryLenses() SummaryLenses {
+	// mandatory lenses
+	lensRows := __lens.MakeLensWithName(
+		func(s Summary) int { return s.Rows },
+		func(s Summary, v int) Summary { s.Rows = v; return s },
+		"Summary.Rows",
+	)
+	lensCreated := __lens.MakeLensWithName(
+		func(s Summary) int { return s.Created },
+		func(s Summary, v int) Summary { s.Created = v; return s },
+		"Summary.Created",
+	)
+	lensWouldCreate := __lens.MakeLensWithName(
+		func(s Summary) int { return s.WouldCreate },
+		func(s Summary, v int) Summary { s.WouldCreate = v; return s },
+		"Summary.WouldCreate",
+	)
+	lensSkipped := __lens.MakeLensWithName(
+		func(s Summary) int { return s.Skipped },
+		func(s Summary, v int) Summary { s.Skipped = v; return s },
+		"Summary.Skipped",
+	)
+	lensDryRun := __lens.MakeLensWithName(
+		func(s Summary) bool { return s.DryRun },
+		func(s Summary, v bool) Summary { s.DryRun = v; return s },
+		"Summary.DryRun",
+	)
+	lensOut := __lens.MakeLensWithName(
+		func(s Summary) string { return s.Out },
+		func(s Summary, v string) Summary { s.Out = v; return s },
+		"Summary.Out",
+	)
+	// optional lenses
+	lensRowsO := __lens_option.FromIso[Summary](__iso_option.FromZero[int]())(lensRows)
+	lensCreatedO := __lens_option.FromIso[Summary](__iso_option.FromZero[int]())(lensCreated)
+	lensWouldCreateO := __lens_option.FromIso[Summary](__iso_option.FromZero[int]())(lensWouldCreate)
+	lensSkippedO := __lens_option.FromIso[Summary](__iso_option.FromZero[int]())(lensSkipped)
+	lensDryRunO := __lens_option.FromIso[Summary](__iso_option.FromZero[bool]())(lensDryRun)
+	lensOutO := __lens_option.FromIso[Summary](__iso_option.FromZero[string]())(lensOut)
+	return SummaryLenses{
+		// mandatory lenses
+		Rows:        lensRows,
+		Created:     lensCreated,
+		WouldCreate: lensWouldCreate,
+		Skipped:     lensSkipped,
+		DryRun:      lensDryRun,
+		Out:         lensOut,
+		// optional lenses
+		RowsO:        lensRowsO,
+		CreatedO:     lensCreatedO,
+		WouldCreateO: lensWouldCreateO,
+		SkippedO:     lensSkippedO,
+		DryRunO:      lensDryRunO,
+		OutO:         lensOutO,
+	}
+}
+
+// MakeSummaryRefLenses creates a new [SummaryRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeSummaryRefLenses() SummaryRefLenses {
+	// mandatory lenses
+	lensRows := __lens.MakeLensStrictWithName(
+		func(s *Summary) int { return s.Rows },
+		func(s *Summary, v int) *Summary { s.Rows = v; return s },
+		"(*Summary).Rows",
+	)
+	lensCreated := __lens.MakeLensStrictWithName(
+		func(s *Summary) int { return s.Created },
+		func(s *Summary, v int) *Summary { s.Created = v; return s },
+		"(*Summary).Created",
+	)
+	lensWouldCreate := __lens.MakeLensStrictWithName(
+		func(s *Summary) int { return s.WouldCreate },
+		func(s *Summary, v int) *Summary { s.WouldCreate = v; return s },
+		"(*Summary).WouldCreate",
+	)
+	lensSkipped := __lens.MakeLensStrictWithName(
+		func(s *Summary) int { return s.Skipped },
+		func(s *Summary, v int) *Summary { s.Skipped = v; return s },
+		"(*Summary).Skipped",
+	)
+	lensDryRun := __lens.MakeLensStrictWithName(
+		func(s *Summary) bool { return s.DryRun },
+		func(s *Summary, v bool) *Summary { s.DryRun = v; return s },
+		"(*Summary).DryRun",
+	)
+	lensOut := __lens.MakeLensStrictWithName(
+		func(s *Summary) string { return s.Out },
+		func(s *Summary, v string) *Summary { s.Out = v; return s },
+		"(*Summary).Out",
+	)
+	// optional lenses
+	lensRowsO := __lens_option.FromIso[*Summary](__iso_option.FromZero[int]())(lensRows)
+	lensCreatedO := __lens_option.FromIso[*Summary](__iso_option.FromZero[int]())(lensCreated)
+	lensWouldCreateO := __lens_option.FromIso[*Summary](__iso_option.FromZero[int]())(lensWouldCreate)
+	lensSkippedO := __lens_option.FromIso[*Summary](__iso_option.FromZero[int]())(lensSkipped)
+	lensDryRunO := __lens_option.FromIso[*Summary](__iso_option.FromZero[bool]())(lensDryRun)
+	lensOutO := __lens_option.FromIso[*Summary](__iso_option.FromZero[string]())(lensOut)
+	return SummaryRefLenses{
+		// mandatory lenses
+		Rows:        lensRows,
+		Created:     lensCreated,
+		WouldCreate: lensWouldCreate,
+		Skipped:     lensSkipped,
+		DryRun:      lensDryRun,
+		Out:         lensOut,
+		// optional lenses
+		RowsO:        lensRowsO,
+		CreatedO:     lensCreatedO,
+		WouldCreateO: lensWouldCreateO,
+		SkippedO:     lensSkippedO,
+		DryRunO:      lensDryRunO,
+		OutO:         lensOutO,
+	}
+}
+
+// MakeSummaryPrisms creates a new [SummaryPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeSummaryPrisms() SummaryPrisms {
+	_fromNonZeroRows := __option.FromNonZero[int]()
+	_prismRows := __prism.MakePrismWithName(
+		func(s Summary) __option.Option[int] { return _fromNonZeroRows(s.Rows) },
+		func(v int) Summary {
+			return Summary{Rows: v}
+		},
+		"Summary.Rows",
+	)
+	_fromNonZeroCreated := __option.FromNonZero[int]()
+	_prismCreated := __prism.MakePrismWithName(
+		func(s Summary) __option.Option[int] { return _fromNonZeroCreated(s.Created) },
+		func(v int) Summary {
+			return Summary{Created: v}
+		},
+		"Summary.Created",
+	)
+	_fromNonZeroWouldCreate := __option.FromNonZero[int]()
+	_prismWouldCreate := __prism.MakePrismWithName(
+		func(s Summary) __option.Option[int] { return _fromNonZeroWouldCreate(s.WouldCreate) },
+		func(v int) Summary {
+			return Summary{WouldCreate: v}
+		},
+		"Summary.WouldCreate",
+	)
+	_fromNonZeroSkipped := __option.FromNonZero[int]()
+	_prismSkipped := __prism.MakePrismWithName(
+		func(s Summary) __option.Option[int] { return _fromNonZeroSkipped(s.Skipped) },
+		func(v int) Summary {
+			return Summary{Skipped: v}
+		},
+		"Summary.Skipped",
+	)
+	_fromNonZeroDryRun := __option.FromNonZero[bool]()
+	_prismDryRun := __prism.MakePrismWithName(
+		func(s Summary) __option.Option[bool] { return _fromNonZeroDryRun(s.DryRun) },
+		func(v bool) Summary {
+			return Summary{DryRun: v}
+		},
+		"Summary.DryRun",
+	)
+	_fromNonZeroOut := __option.FromNonZero[string]()
+	_prismOut := __prism.MakePrismWithName(
+		func(s Summary) __option.Option[string] { return _fromNonZeroOut(s.Out) },
+		func(v string) Summary {
+			return Summary{Out: v}
+		},
+		"Summary.Out",
+	)
+	return SummaryPrisms{
+		Rows:        _prismRows,
+		Created:     _prismCreated,
+		WouldCreate: _prismWouldCreate,
+		Skipped:     _prismSkipped,
+		DryRun:      _prismDryRun,
+		Out:         _prismOut,
+	}
+}
+
+// MakeSummaryRefPrisms creates a new [SummaryRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeSummaryRefPrisms() SummaryRefPrisms {
+	_fromNonZeroRows := __option.FromNonZero[int]()
+	_prismRows := __prism.MakePrismWithName(
+		func(s *Summary) __option.Option[int] { return _fromNonZeroRows(s.Rows) },
+		func(v int) *Summary {
+			return &Summary{Rows: v}
+		},
+		"Summary.Rows",
+	)
+	_fromNonZeroCreated := __option.FromNonZero[int]()
+	_prismCreated := __prism.MakePrismWithName(
+		func(s *Summary) __option.Option[int] { return _fromNonZeroCreated(s.Created) },
+		func(v int) *Summary {
+			return &Summary{Created: v}
+		},
+		"Summary.Created",
+	)
+	_fromNonZeroWouldCreate := __option.FromNonZero[int]()
+	_prismWouldCreate := __prism.MakePrismWithName(
+		func(s *Summary) __option.Option[int] { return _fromNonZeroWouldCreate(s.WouldCreate) },
+		func(v int) *Summary {
+			return &Summary{WouldCreate: v}
+		},
+		"Summary.WouldCreate",
+	)
+	_fromNonZeroSkipped := __option.FromNonZero[int]()
+	_prismSkipped := __prism.MakePrismWithName(
+		func(s *Summary) __option.Option[int] { return _fromNonZeroSkipped(s.Skipped) },
+		func(v int) *Summary {
+			return &Summary{Skipped: v}
+		},
+		"Summary.Skipped",
+	)
+	_fromNonZeroDryRun := __option.FromNonZero[bool]()
+	_prismDryRun := __prism.MakePrismWithName(
+		func(s *Summary) __option.Option[bool] { return _fromNonZeroDryRun(s.DryRun) },
+		func(v bool) *Summary {
+			return &Summary{DryRun: v}
+		},
+		"Summary.DryRun",
+	)
+	_fromNonZeroOut := __option.FromNonZero[string]()
+	_prismOut := __prism.MakePrismWithName(
+		func(s *Summary) __option.Option[string] { return _fromNonZeroOut(s.Out) },
+		func(v string) *Summary {
+			return &Summary{Out: v}
+		},
+		"Summary.Out",
+	)
+	return SummaryRefPrisms{
+		Rows:        _prismRows,
+		Created:     _prismCreated,
+		WouldCreate: _prismWouldCreate,
+		Skipped:     _prismSkipped,
+		DryRun:      _prismDryRun,
+		Out:         _prismOut,
+	}
+}
+
 // StateLenses provides [lenses] for accessing fields of [State]
 //
 // [lenses]: __lens.Lens
