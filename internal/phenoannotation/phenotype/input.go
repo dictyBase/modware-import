@@ -40,8 +40,7 @@ const (
 const csvFirstDataRow = 2
 
 type (
-	statPair = T.Tuple2[O.Option[os.FileInfo], O.Option[os.FileInfo]]
-	rowRef   = T.Tuple2[string, int]
+	rowRef = T.Tuple2[string, int]
 )
 
 var (
@@ -79,14 +78,7 @@ var (
 	validRecordPMID   = F.Flow2(recordL.PMID.Get, positivePMID.MatchString)
 	validRecordAuthor = F.Flow2(recordL.AssignedBy.Get, validEmail)
 
-	distinctFiles = P.Not(F.Flow2(
-		O.SequenceTuple2[os.FileInfo, os.FileInfo],
-		O.Exists(sameFilePair),
-	))
-	outNotDir = P.Not(F.Flow2(
-		T.Second[O.Option[os.FileInfo], O.Option[os.FileInfo]],
-		O.Exists(predfs.IsDirInfo),
-	))
+	outNotDir = P.Not(O.Exists(predfs.IsDirInfo))
 )
 
 func contextError(s State) error { return stateL.Context.Get(s).Err() }
@@ -134,37 +126,15 @@ func statTarget(name string) IO.IO[O.Option[os.FileInfo]] {
 	)
 }
 
-func sameFilePair(t T.Tuple2[os.FileInfo, os.FileInfo]) bool {
-	return os.SameFile(t.F1, t.F2)
-}
-
-func rejectAliasedPair(inPath, outPath string) IOE.IOEither[error, statPair] {
-	return F.Pipe3(
-		IO.SequenceT2(statTarget(inPath), statTarget(outPath)),
-		IOE.FromIO[error, statPair],
-		IOE.ChainEitherK(E.FromPredicate(distinctFiles, F.Constant1[statPair](errSamePath))),
-		IOE.ChainEitherK(E.FromPredicate(outNotDir, F.Constant1[statPair](errOutIsDir))),
-	)
-}
-
-func rejectCreatedAlias(s State) IOE.IOEither[error, State] {
-	return F.Pipe2(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainFirst(F.Constant1[State](
-			rejectAliasedPair(stateCreatedInput.Get(s), stateOut.Get(s)),
-		)),
-	)
-}
-
-func rejectFolderAliases(s State) IOE.IOEither[error, State] {
-	return F.Pipe3(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainFirst(F.Constant1[State](
-			rejectAliasedPair(statePhenotypeInput.Get(s), stateOut.Get(s)),
-		)),
-		IOE.Chain(F.Pipe1(hasCreatedInput, P.Fold(IOE.Of[error, State], rejectCreatedAlias))),
+func rejectOutDir(s State) IOE.IOEither[error, State] {
+	return F.Pipe4(
+		stateOut.Get(s),
+		statTarget,
+		IOE.FromIO[error, O.Option[os.FileInfo]],
+		IOE.ChainEitherK(
+			E.FromPredicate(outNotDir, F.Constant1[O.Option[os.FileInfo]](errOutIsDir)),
+		),
+		IOE.Map[error](F.Constant1[O.Option[os.FileInfo]](s)),
 	)
 }
 
@@ -332,7 +302,7 @@ func ReadRows(s State) IOE.IOEither[error, []Record] {
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Pipe1(isBucketSource, P.Fold(rejectFolderAliases, IOE.Of[error, State]))),
+		IOE.Chain(F.Pipe1(isBucketSource, P.Fold(rejectOutDir, IOE.Of[error, State]))),
 		IOE.Chain(F.Bind1st(readCSVSource, phenotypeSource)),
 		IOE.Chain(F.Bind1st(appendCreatedRows, s)),
 	)

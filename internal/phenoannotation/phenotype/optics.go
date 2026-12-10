@@ -8,6 +8,7 @@ import (
 // Generated lenses for each record, and composed lenses from State.
 var (
 	recordL     = MakeRecordLenses()
+	phenoKeyL   = MakePhenoKeyLenses()
 	existingL   = MakeExistingLenses()
 	plannedL    = MakePlannedLenses()
 	planAccL    = MakeplanAccLenses()

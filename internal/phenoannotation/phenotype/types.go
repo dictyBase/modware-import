@@ -10,6 +10,7 @@ import (
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
+	"golang.org/x/exp/collection/set"
 )
 
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.3 lens --dir . --filename gen_lens.go
@@ -94,11 +95,20 @@ type Options struct {
 	DryRun         bool
 }
 
-// Existing holds the next available rank and existing duplicate keys for one strain.
+// PhenoKey identifies one phenotype annotation on a strain by strain ID and
+// phenotype ontology term name.
+// fp-go:Lens
+type PhenoKey struct {
+	StrainID  string
+	PhenoTerm string
+}
+
+// Existing holds the active (strain_id, phenotype_term) set and per-strain
+// next available ranks read from the annotation service.
 // fp-go:Lens
 type Existing struct {
-	NextRank int64
-	Keys     []string
+	Phenos    set.Set[PhenoKey]
+	NextRanks map[string]int64
 }
 
 // Planned is one input row paired with its planned rank, status, and created group ID.
@@ -110,11 +120,11 @@ type Planned struct {
 	GroupID string
 }
 
-// planAcc carries the per-strain rank/key state and planned rows during BuildPlan.
+// planAcc carries the per-strain next ranks and planned rows during BuildPlan.
 // fp-go:Lens
 type planAcc struct {
-	Seen map[string]Existing
-	Out  []Planned
+	Ranks map[string]int64
+	Out   []Planned
 }
 
 // rowAttempt carries created annotation IDs, group ID, and any error during one row write.
@@ -139,14 +149,15 @@ type Summary struct {
 // State carries the options, dependencies, and results of one run.
 // fp-go:Lens
 type State struct {
-	Context  context.Context
-	Options  Options
-	Store    objstore.Store
-	Stock    stockpb.StockServiceClient
-	Anno     annopb.TaggedAnnotationServiceClient
-	Rows     []Record
-	Labels   map[string]string
-	Existing map[string]Existing
-	Plan     []Planned
-	Report   []Planned
+	Context   context.Context
+	Options   Options
+	Store     objstore.Store
+	Stock     stockpb.StockServiceClient
+	Anno      annopb.TaggedAnnotationServiceClient
+	Rows      []Record
+	StrainIDs []string
+	Labels    map[string]string
+	Existing  Existing
+	Plan      []Planned
+	Report    []Planned
 }
