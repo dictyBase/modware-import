@@ -299,10 +299,11 @@ func dialGRPC(service, host, port string) IOE.IOEither[error, *grpc.ClientConn] 
 }
 
 func (s State) prepareWithAnnoConn(conn *grpc.ClientConn) IOE.IOEither[error, State] {
-	return F.Pipe5(
+	return F.Pipe6(
 		s,
 		stateL.Anno.Set(annopb.NewTaggedAnnotationServiceClient(conn)),
 		IOE.Of[error, State],
+		IOE.Let[error](stateL.StrainIDs.Set, uniqueStrainIDs),
 		IOE.Chain(CheckStrains),
 		IOE.Bind(stateL.Labels.Set, ResolveTerms),
 		IOE.Bind(stateL.Existing.Set, ReadExisting),

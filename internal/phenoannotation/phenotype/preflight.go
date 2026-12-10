@@ -37,7 +37,18 @@ var (
 		E.Swap[string, termEntry],
 		E.ToOption[termEntry, string],
 	)
+	hasStrainIDs = F.Flow2(stateL.StrainIDs.Get, predarrays.IsNonEmpty[string]())
+	strainIDsOf  = F.Pipe1(hasStrainIDs, P.Fold(uniqueStrainIDs, stateL.StrainIDs.Get))
 )
+
+func uniqueStrainIDs(s State) []string {
+	return F.Pipe3(
+		s,
+		stateL.Rows.Get,
+		A.Map(recordL.StrainID.Get),
+		A.Uniq(F.Identity[string]),
+	)
+}
 
 func termKey(ontology, id string) string {
 	return strutils.JoinStrings(ontology, keySep, id)
@@ -123,11 +134,9 @@ func (s State) checkOneStrain(id string) IOE.IOEither[error, O.Option[string]] {
 // CheckStrains verifies that every unique strain_id in State.Rows exists in the
 // stock service. Missing strains are reported together; other RPC errors stop at once.
 func CheckStrains(s State) IOE.IOEither[error, State] {
-	return F.Pipe6(
+	return F.Pipe4(
 		s,
-		stateL.Rows.Get,
-		A.Map(recordL.StrainID.Get),
-		A.Uniq(F.Identity[string]),
+		strainIDsOf,
 		traverseSeq(s.checkOneStrain),
 		IOE.ChainEitherK(F.Flow2(
 			arrutils.Compact[string],
