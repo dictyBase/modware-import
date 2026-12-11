@@ -2,7 +2,8 @@ package phenotype
 
 import (
 	"bytes"
-	"encoding/csv"
+	"context"
+	"database/sql"
 	"fmt"
 	"net/mail"
 	"os"
@@ -11,7 +12,6 @@ import (
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
-	EQ "github.com/IBM/fp-go/v2/eq"
 	F "github.com/IBM/fp-go/v2/function"
 	IO "github.com/IBM/fp-go/v2/io"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
@@ -23,25 +23,17 @@ import (
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 	predfs "github.com/dictyBase/fp-go-loom/predicate/fs"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
+	"github.com/nao1215/filesql"
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/sqlitedialect"
 )
 
-// Column positions in phenotype.csv and created-strain.csv.
 const (
-	colStrainID = iota
-	colDescriptor
-	colPhenoID
-	colAssayID
-	colEnvID
-	colNote
-	colPMID
-	colAssignedBy
+	csvFirstDataRow = 2
+	csvTableName    = "records"
 )
 
-const csvFirstDataRow = 2
-
-type (
-	rowRef = T.Tuple2[string, int]
-)
+type rowRef = T.Tuple2[string, int]
 
 var (
 	liveState    = E.FromError(contextError)
@@ -59,12 +51,6 @@ var (
 		E.IsRight[error, *mail.Address],
 	)
 
-	recordHeader = []string{
-		"strain_id", "descriptor", "pheno_id", "assay_id", "env_id",
-		"note", "pmid", "assigned_by",
-	}
-	headerEq          = A.StrictEquals[string]()
-	isRecordHeader    = F.Pipe1(recordHeader, EQ.Equals(headerEq))
 	validRecordStrain = F.Flow2(recordL.StrainID.Get, dbsIDPattern.MatchString)
 	validRecordPheno  = F.Flow2(recordL.PhenoID.Get, phenoIDPattern.MatchString)
 	validRecordAssay  = F.Flow2(
@@ -154,36 +140,26 @@ func readS3Bytes(key string, s State) IOE.IOEither[error, []byte] {
 	)
 }
 
-func cellAt(cells []string, i int) string {
-	return F.Pipe2(cells, A.Lookup[string](i), O.GetOrElse(F.Constant("")))
+func openCSVDB(ctx context.Context, data []byte) IOE.IOEither[error, *sql.DB] {
+	return IOE.TryCatchError(func() (*sql.DB, error) {
+		return filesql.NewBuilder().
+			AddReader(bytes.NewReader(data), csvTableName, filesql.FileTypeCSV).
+			Open(ctx)
+	})
 }
 
-func decodeCSV(data []byte) E.Either[error, [][]string] {
-	rows, err := csv.NewReader(bytes.NewReader(data)).ReadAll()
-	return E.TryCatchError(rows, err)
+func queryCSVRecords(ctx context.Context, sqlDB *sql.DB) IOE.IOEither[error, []Record] {
+	db := bun.NewDB(sqlDB, sqlitedialect.New())
+	return IOE.TryCatchError(func() ([]Record, error) {
+		var rows []Record
+		return rows, db.NewSelect().Model(&rows).OrderExpr("rowid").Scan(ctx)
+	})
 }
 
-func checkHeader(rows [][]string) E.Either[error, [][]string] {
-	return F.Pipe4(
-		rows,
-		A.Head[[]string],
-		E.FromOption[[]string](F.Constant(errNoHeader)),
-		E.Chain(E.FromPredicate(isRecordHeader, F.Constant1[[]string](errBadHeader))),
-		E.Map[error](F.Constant1[[]string](rows)),
-	)
-}
-
-func toRecord(cols []string) Record {
-	return F.Pipe8(
-		Record{},
-		recordL.StrainID.Set(cellAt(cols, colStrainID)),
-		recordL.Descriptor.Set(cellAt(cols, colDescriptor)),
-		recordL.PhenoID.Set(cellAt(cols, colPhenoID)),
-		recordL.AssayID.Set(cellAt(cols, colAssayID)),
-		recordL.EnvID.Set(cellAt(cols, colEnvID)),
-		recordL.Note.Set(cellAt(cols, colNote)),
-		recordL.PMID.Set(cellAt(cols, colPMID)),
-		recordL.AssignedBy.Set(cellAt(cols, colAssignedBy)),
+func loadRecordsViaSQL(ctx context.Context, data []byte) IOE.IOEither[error, []Record] {
+	return F.Pipe1(
+		F.Bind1st(queryCSVRecords, ctx),
+		IOE.WithResource[[]Record](openCSVDB(ctx, data), IOEF.Close[*sql.DB]),
 	)
 }
 
@@ -218,25 +194,16 @@ func badAuthorErr(ref rowRef, r Record) error {
 
 type csvFile string
 
-func (file csvFile) validateRow(idx int, cols []string) E.Either[error, Record] {
+func (file csvFile) validateRecord(idx int, r Record) E.Either[error, Record] {
 	ref := T.MakeTuple2(string(file), idx+csvFirstDataRow)
-	return F.Pipe7(
-		cols,
-		toRecord,
+	return F.Pipe6(
+		r,
 		E.FromPredicate(validRecordStrain, F.Bind1st(badStrainErr, ref)),
 		E.Chain(E.FromPredicate(validRecordPheno, F.Bind1st(badPhenoErr, ref))),
 		E.Chain(E.FromPredicate(validRecordAssay, F.Bind1st(badAssayErr, ref))),
 		E.Chain(E.FromPredicate(validRecordEnv, F.Bind1st(badEnvErr, ref))),
 		E.Chain(E.FromPredicate(validRecordPMID, F.Bind1st(badPMIDErr, ref))),
 		E.Chain(E.FromPredicate(validRecordAuthor, F.Bind1st(badAuthorErr, ref))),
-	)
-}
-
-func parseDataRows(file string, rows [][]string) E.Either[error, []Record] {
-	return F.Pipe2(
-		rows,
-		A.SliceRight[[]string](1),
-		E.TraverseArrayWithIndex(csvFile(file).validateRow),
 	)
 }
 
@@ -257,7 +224,7 @@ func readCSVSource(
 	s State,
 ) IOE.IOEither[error, []Record] {
 	target := src(s)
-	return F.Pipe5(
+	return F.Pipe4(
 		s,
 		F.Pipe1(
 			isBucketSource,
@@ -266,10 +233,9 @@ func readCSVSource(
 				F.Bind1st(readS3Bytes, target.F2),
 			),
 		),
-		IOE.ChainEitherK(decodeCSV),
-		IOE.ChainEitherK(checkHeader),
-		IOE.MapLeft[[][]string](F.Bind1st(fileReadError, target.F1)),
-		IOE.ChainEitherK(F.Bind1st(parseDataRows, target.F1)),
+		IOE.Chain(F.Bind1st(loadRecordsViaSQL, stateL.Context.Get(s))),
+		IOE.MapLeft[[]Record](F.Bind1st(fileReadError, target.F1)),
+		IOE.ChainEitherK(E.TraverseArrayWithIndex(csvFile(target.F1).validateRecord)),
 	)
 }
 
@@ -296,7 +262,8 @@ func appendCreatedRows(s State, phenoRows []Record) IOE.IOEither[error, []Record
 }
 
 // ReadRows reads and validates phenotype.csv and (when non-blank)
-// created-strain.csv from folder or S3/MinIO, returning phenotype rows first.
+// created-strain.csv from folder or S3/MinIO using filesql and bun,
+// returning phenotype rows first.
 func ReadRows(s State) IOE.IOEither[error, []Record] {
 	return F.Pipe5(
 		s,

@@ -10,6 +10,7 @@ import (
 )
 
 type MockStockClient struct {
+	stock.StockServiceClient
 	mock.Mock
 }
 

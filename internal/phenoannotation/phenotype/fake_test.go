@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"strings"
 	"sync"
 	"testing"
 
@@ -14,7 +13,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 type fakeStockServer struct {
@@ -48,232 +46,62 @@ func (s *fakeStockServer) GetStrain(
 
 type fakeAnnoServer struct {
 	annopb.UnimplementedTaggedAnnotationServiceServer
-	mu               sync.Mutex
-	tags             map[string]*annopb.AnnotationTag
-	annos            []*annopb.TaggedAnnotation_Data
-	groups           []*annopb.TaggedAnnotationGroup
-	pageSize         int
-	tagCalls         int
-	createAnnoCalls  int
-	createGroupCalls int
-	listGroupCalls   int
-	listAnnoCalls    int
-	deletedReqs      []*annopb.DeleteAnnotationRequest
-	failCreateAnnoAt int
-	failCreateGroup  bool
-	failDeleteErr    error
-	nextAnnoID       int
-	nextGroupID      int
-	listGroupFn      func(*annopb.ListGroupParameters) (*annopb.TaggedAnnotationGroupCollection, error)
-	listAnnoFn       func(*annopb.ListParameters) (*annopb.TaggedAnnotationCollection, error)
+	mu          sync.Mutex
+	existing    map[string]bool
+	nextRank    map[string]int64
+	createReqs  []*annopb.NewPhenotype
+	groups      []*annopb.TaggedAnnotationGroup
+	failAt      int
+	failErr     error
+	nextGroupID int
 }
 
-func (s *fakeAnnoServer) GetAnnotationTag(
+func fakePhenoKey(entryID, pheno, pmid string) string {
+	return entryID + "|" + pheno + "|" + pmid
+}
+
+func (s *fakeAnnoServer) CreatePhenotype(
 	_ context.Context,
-	req *annopb.TagRequest,
-) (*annopb.AnnotationTag, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.tagCalls++
-	tag, ok := s.tags[termKey(req.GetOntology(), req.GetName())]
-	if !ok {
-		return nil, status.Error(codes.NotFound, "tag not found")
-	}
-	return tag, nil
-}
-
-func parseFilterEntryID(filter string) string {
-	for part := range strings.SplitSeq(filter, ";") {
-		if id, ok := strings.CutPrefix(part, "entry_id==="); ok {
-			return id
-		}
-		if id, ok := strings.CutPrefix(part, "entry_id=="); ok {
-			return id
-		}
-	}
-	return ""
-}
-
-func pageSlice(total, cursor, reqLimit, override int) (int, int, int64) {
-	if cursor >= total {
-		return total, total, 0
-	}
-	limit := override
-	if limit <= 0 {
-		limit = reqLimit
-	}
-	if limit <= 0 {
-		limit = 100
-	}
-	end := min(cursor+limit, total)
-	if end < total {
-		return cursor, end, int64(end)
-	}
-	return cursor, end, 0
-}
-
-func (s *fakeAnnoServer) ListAnnotationGroups(
-	_ context.Context,
-	req *annopb.ListGroupParameters,
-) (*annopb.TaggedAnnotationGroupCollection, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.listGroupCalls++
-	if s.listGroupFn != nil {
-		return s.listGroupFn(req)
-	}
-	entryID := parseFilterEntryID(req.GetFilter())
-	var matching []*annopb.TaggedAnnotationGroup
-	for _, g := range s.groups {
-		if len(g.GetData()) > 0 && g.GetData()[0].GetAttributes().GetEntryId() == entryID {
-			matching = append(matching, g)
-		}
-	}
-	if len(matching) == 0 {
-		return nil, status.Error(codes.NotFound, "no groups")
-	}
-	start, end, nextCursor := pageSlice(
-		len(matching),
-		int(req.GetCursor()),
-		int(req.GetLimit()),
-		s.pageSize,
-	)
-	data := make([]*annopb.TaggedAnnotationGroupCollection_Data, 0, end-start)
-	for _, g := range matching[start:end] {
-		data = append(data, &annopb.TaggedAnnotationGroupCollection_Data{
-			Type:  "annotation_group",
-			Group: g,
-		})
-	}
-	return &annopb.TaggedAnnotationGroupCollection{
-		Data: data,
-		Meta: &annopb.Meta{Limit: req.GetLimit(), NextCursor: nextCursor},
-	}, nil
-}
-
-func (s *fakeAnnoServer) ListAnnotations(
-	_ context.Context,
-	req *annopb.ListParameters,
-) (*annopb.TaggedAnnotationCollection, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.listAnnoCalls++
-	if s.listAnnoFn != nil {
-		return s.listAnnoFn(req)
-	}
-	entryID := parseFilterEntryID(req.GetFilter())
-	var matching []*annopb.TaggedAnnotation_Data
-	for _, a := range s.annos {
-		if a.GetAttributes().GetEntryId() == entryID {
-			matching = append(matching, a)
-		}
-	}
-	if len(matching) == 0 {
-		return nil, status.Error(codes.NotFound, "no annotations")
-	}
-	start, end, nextCursor := pageSlice(
-		len(matching),
-		int(req.GetCursor()),
-		int(req.GetLimit()),
-		s.pageSize,
-	)
-	data := make([]*annopb.TaggedAnnotationCollection_Data, 0, end-start)
-	for _, a := range matching[start:end] {
-		data = append(data, &annopb.TaggedAnnotationCollection_Data{
-			Type:       a.GetType(),
-			Id:         a.GetId(),
-			Attributes: a.GetAttributes(),
-		})
-	}
-	return &annopb.TaggedAnnotationCollection{
-		Data: data,
-		Meta: &annopb.Meta{Limit: req.GetLimit(), NextCursor: nextCursor},
-	}, nil
-}
-
-func (s *fakeAnnoServer) CreateAnnotation(
-	_ context.Context,
-	req *annopb.NewTaggedAnnotation,
-) (*annopb.TaggedAnnotation, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.createAnnoCalls++
-	if s.failCreateAnnoAt > 0 && s.createAnnoCalls == s.failCreateAnnoAt {
-		return nil, status.Error(codes.Internal, "injected create annotation failure")
-	}
-	s.nextAnnoID++
-	id := fmt.Sprintf("anno-%d", s.nextAnnoID)
-	attrs := req.GetData().GetAttributes()
-	tagName := attrs.GetTag()
-	if tag, ok := s.tags[termKey(attrs.GetOntology(), tagName)]; ok {
-		tagName = tag.GetName()
-	}
-	stored := &annopb.TaggedAnnotation_Data{
-		Type: req.GetData().GetType(),
-		Id:   id,
-		Attributes: &annopb.TaggedAnnotationAttributes{
-			Value:     attrs.GetValue(),
-			CreatedBy: attrs.GetCreatedBy(),
-			Tag:       tagName,
-			EntryId:   attrs.GetEntryId(),
-			Ontology:  attrs.GetOntology(),
-			Rank:      attrs.GetRank(),
-		},
-	}
-	s.annos = append(s.annos, stored)
-	return &annopb.TaggedAnnotation{Data: stored}, nil
-}
-
-func (s *fakeAnnoServer) DeleteAnnotation(
-	_ context.Context,
-	req *annopb.DeleteAnnotationRequest,
-) (*emptypb.Empty, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.deletedReqs = append(s.deletedReqs, req)
-	if s.failDeleteErr != nil {
-		return nil, s.failDeleteErr
-	}
-	kept := s.annos[:0]
-	for _, a := range s.annos {
-		if a.GetId() != req.GetId() {
-			kept = append(kept, a)
-		}
-	}
-	s.annos = kept
-	return &emptypb.Empty{}, nil
-}
-
-func (s *fakeAnnoServer) CreateAnnotationGroup(
-	_ context.Context,
-	req *annopb.AnnotationIdList,
+	req *annopb.NewPhenotype,
 ) (*annopb.TaggedAnnotationGroup, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.createGroupCalls++
-	if s.failCreateGroup {
-		return nil, status.Error(codes.Internal, "injected create group failure")
-	}
-	byID := make(map[string]*annopb.TaggedAnnotation_Data, len(s.annos))
-	for _, a := range s.annos {
-		byID[a.GetId()] = a
-	}
-	items := make([]*annopb.TaggedAnnotationGroup_Data, 0, len(req.GetIds()))
-	for _, id := range req.GetIds() {
-		a, ok := byID[id]
-		if !ok {
-			return nil, status.Errorf(codes.NotFound, "annotation %s not found", id)
+	s.createReqs = append(s.createReqs, req)
+	if s.failAt > 0 && len(s.createReqs) == s.failAt {
+		if s.failErr != nil {
+			return nil, s.failErr
 		}
-		items = append(items, &annopb.TaggedAnnotationGroup_Data{
-			Type:       a.GetType(),
-			Id:         a.GetId(),
-			Attributes: a.GetAttributes(),
-		})
+		return nil, status.Error(codes.Internal, "injected create phenotype failure")
 	}
+	attrs := req.GetData().GetAttributes()
+	key := fakePhenoKey(attrs.GetEntryId(), attrs.GetPhenotype(), attrs.GetPubmedId())
+	if s.existing == nil {
+		s.existing = make(map[string]bool)
+	}
+	if s.existing[key] {
+		return nil, status.Error(codes.AlreadyExists, "phenotype already exists")
+	}
+	s.existing[key] = true
+	if s.nextRank == nil {
+		s.nextRank = make(map[string]int64)
+	}
+	rank := s.nextRank[attrs.GetEntryId()]
+	s.nextRank[attrs.GetEntryId()] = rank + 1
 	s.nextGroupID++
 	grp := &annopb.TaggedAnnotationGroup{
 		GroupId: fmt.Sprintf("grp-%d", s.nextGroupID),
-		Data:    items,
+		Data: []*annopb.TaggedAnnotationGroup_Data{
+			{
+				Type: "annotation",
+				Id:   fmt.Sprintf("anno-%d", s.nextGroupID),
+				Attributes: &annopb.TaggedAnnotationAttributes{
+					EntryId:   attrs.GetEntryId(),
+					Tag:       attrs.GetPhenotype(),
+					CreatedBy: attrs.GetCreatedBy(),
+					Rank:      rank,
+				},
+			},
+		},
 	}
 	s.groups = append(s.groups, grp)
 	return grp, nil

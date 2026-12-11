@@ -9,12 +9,10 @@ import (
 	__lens "github.com/IBM/fp-go/v2/optics/lens"
 	__lens_option "github.com/IBM/fp-go/v2/optics/lens/option"
 	__prism "github.com/IBM/fp-go/v2/optics/prism"
-	O "github.com/IBM/fp-go/v2/option"
 	__option "github.com/IBM/fp-go/v2/option"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	objstore "github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
-	set "golang.org/x/exp/collection/set"
 )
 
 // RecordLenses provides [lenses] for accessing fields of [Record]
@@ -1153,286 +1151,6 @@ func MakeOptionsRefPrisms() OptionsRefPrisms {
 	}
 }
 
-// PhenoKeyLenses provides [lenses] for accessing fields of [PhenoKey]
-//
-// [lenses]: __lens.Lens
-type PhenoKeyLenses struct {
-	// mandatory fields
-	StrainID  __lens.Lens[PhenoKey, string]
-	PhenoTerm __lens.Lens[PhenoKey, string]
-	// optional fields
-	StrainIDO  __lens_option.LensO[PhenoKey, string]
-	PhenoTermO __lens_option.LensO[PhenoKey, string]
-}
-
-// PhenoKeyRefLenses provides [lenses] for accessing fields of [PhenoKey] via a reference to [PhenoKey]
-//
-// [lenses]: __lens.Lens
-type PhenoKeyRefLenses struct {
-	// mandatory fields
-	StrainID  __lens.Lens[*PhenoKey, string]
-	PhenoTerm __lens.Lens[*PhenoKey, string]
-	// optional fields
-	StrainIDO  __lens_option.LensO[*PhenoKey, string]
-	PhenoTermO __lens_option.LensO[*PhenoKey, string]
-}
-
-// PhenoKeyPrisms provides [prisms] for accessing fields of [PhenoKey]
-//
-// [prisms]: __prism.Prism
-type PhenoKeyPrisms struct {
-	StrainID  __prism.Prism[PhenoKey, string]
-	PhenoTerm __prism.Prism[PhenoKey, string]
-}
-
-// PhenoKeyRefPrisms provides [prisms] for accessing fields of [PhenoKey] via a reference to [PhenoKey]
-//
-// [prisms]: __prism.Prism
-type PhenoKeyRefPrisms struct {
-	StrainID  __prism.Prism[*PhenoKey, string]
-	PhenoTerm __prism.Prism[*PhenoKey, string]
-}
-
-// MakePhenoKeyLenses creates a new [PhenoKeyLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakePhenoKeyLenses() PhenoKeyLenses {
-	// mandatory lenses
-	lensStrainID := __lens.MakeLensWithName(
-		func(s PhenoKey) string { return s.StrainID },
-		func(s PhenoKey, v string) PhenoKey { s.StrainID = v; return s },
-		"PhenoKey.StrainID",
-	)
-	lensPhenoTerm := __lens.MakeLensWithName(
-		func(s PhenoKey) string { return s.PhenoTerm },
-		func(s PhenoKey, v string) PhenoKey { s.PhenoTerm = v; return s },
-		"PhenoKey.PhenoTerm",
-	)
-	// optional lenses
-	lensStrainIDO := __lens_option.FromIso[PhenoKey](__iso_option.FromZero[string]())(lensStrainID)
-	lensPhenoTermO := __lens_option.FromIso[PhenoKey](__iso_option.FromZero[string]())(lensPhenoTerm)
-	return PhenoKeyLenses{
-		// mandatory lenses
-		StrainID:  lensStrainID,
-		PhenoTerm: lensPhenoTerm,
-		// optional lenses
-		StrainIDO:  lensStrainIDO,
-		PhenoTermO: lensPhenoTermO,
-	}
-}
-
-// MakePhenoKeyRefLenses creates a new [PhenoKeyRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakePhenoKeyRefLenses() PhenoKeyRefLenses {
-	// mandatory lenses
-	lensStrainID := __lens.MakeLensStrictWithName(
-		func(s *PhenoKey) string { return s.StrainID },
-		func(s *PhenoKey, v string) *PhenoKey { s.StrainID = v; return s },
-		"(*PhenoKey).StrainID",
-	)
-	lensPhenoTerm := __lens.MakeLensStrictWithName(
-		func(s *PhenoKey) string { return s.PhenoTerm },
-		func(s *PhenoKey, v string) *PhenoKey { s.PhenoTerm = v; return s },
-		"(*PhenoKey).PhenoTerm",
-	)
-	// optional lenses
-	lensStrainIDO := __lens_option.FromIso[*PhenoKey](__iso_option.FromZero[string]())(lensStrainID)
-	lensPhenoTermO := __lens_option.FromIso[*PhenoKey](__iso_option.FromZero[string]())(lensPhenoTerm)
-	return PhenoKeyRefLenses{
-		// mandatory lenses
-		StrainID:  lensStrainID,
-		PhenoTerm: lensPhenoTerm,
-		// optional lenses
-		StrainIDO:  lensStrainIDO,
-		PhenoTermO: lensPhenoTermO,
-	}
-}
-
-// MakePhenoKeyPrisms creates a new [PhenoKeyPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakePhenoKeyPrisms() PhenoKeyPrisms {
-	_fromNonZeroStrainID := __option.FromNonZero[string]()
-	_prismStrainID := __prism.MakePrismWithName(
-		func(s PhenoKey) __option.Option[string] { return _fromNonZeroStrainID(s.StrainID) },
-		func(v string) PhenoKey {
-			return PhenoKey{StrainID: v}
-		},
-		"PhenoKey.StrainID",
-	)
-	_fromNonZeroPhenoTerm := __option.FromNonZero[string]()
-	_prismPhenoTerm := __prism.MakePrismWithName(
-		func(s PhenoKey) __option.Option[string] { return _fromNonZeroPhenoTerm(s.PhenoTerm) },
-		func(v string) PhenoKey {
-			return PhenoKey{PhenoTerm: v}
-		},
-		"PhenoKey.PhenoTerm",
-	)
-	return PhenoKeyPrisms{
-		StrainID:  _prismStrainID,
-		PhenoTerm: _prismPhenoTerm,
-	}
-}
-
-// MakePhenoKeyRefPrisms creates a new [PhenoKeyRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakePhenoKeyRefPrisms() PhenoKeyRefPrisms {
-	_fromNonZeroStrainID := __option.FromNonZero[string]()
-	_prismStrainID := __prism.MakePrismWithName(
-		func(s *PhenoKey) __option.Option[string] { return _fromNonZeroStrainID(s.StrainID) },
-		func(v string) *PhenoKey {
-			return &PhenoKey{StrainID: v}
-		},
-		"PhenoKey.StrainID",
-	)
-	_fromNonZeroPhenoTerm := __option.FromNonZero[string]()
-	_prismPhenoTerm := __prism.MakePrismWithName(
-		func(s *PhenoKey) __option.Option[string] { return _fromNonZeroPhenoTerm(s.PhenoTerm) },
-		func(v string) *PhenoKey {
-			return &PhenoKey{PhenoTerm: v}
-		},
-		"PhenoKey.PhenoTerm",
-	)
-	return PhenoKeyRefPrisms{
-		StrainID:  _prismStrainID,
-		PhenoTerm: _prismPhenoTerm,
-	}
-}
-
-// ExistingLenses provides [lenses] for accessing fields of [Existing]
-//
-// [lenses]: __lens.Lens
-type ExistingLenses struct {
-	// mandatory fields
-	Phenos    __lens.Lens[Existing, set.Set[PhenoKey]]
-	NextRanks __lens.Lens[Existing, map[string]int64]
-	// optional fields
-}
-
-// ExistingRefLenses provides [lenses] for accessing fields of [Existing] via a reference to [Existing]
-//
-// [lenses]: __lens.Lens
-type ExistingRefLenses struct {
-	// mandatory fields
-	Phenos    __lens.Lens[*Existing, set.Set[PhenoKey]]
-	NextRanks __lens.Lens[*Existing, map[string]int64]
-	// optional fields
-}
-
-// ExistingPrisms provides [prisms] for accessing fields of [Existing]
-//
-// [prisms]: __prism.Prism
-type ExistingPrisms struct {
-	Phenos    __prism.Prism[Existing, set.Set[PhenoKey]]
-	NextRanks __prism.Prism[Existing, map[string]int64]
-}
-
-// ExistingRefPrisms provides [prisms] for accessing fields of [Existing] via a reference to [Existing]
-//
-// [prisms]: __prism.Prism
-type ExistingRefPrisms struct {
-	Phenos    __prism.Prism[*Existing, set.Set[PhenoKey]]
-	NextRanks __prism.Prism[*Existing, map[string]int64]
-}
-
-// MakeExistingLenses creates a new [ExistingLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeExistingLenses() ExistingLenses {
-	// mandatory lenses
-	lensPhenos := __lens.MakeLensWithName(
-		func(s Existing) set.Set[PhenoKey] { return s.Phenos },
-		func(s Existing, v set.Set[PhenoKey]) Existing { s.Phenos = v; return s },
-		"Existing.Phenos",
-	)
-	lensNextRanks := __lens.MakeLensWithName(
-		func(s Existing) map[string]int64 { return s.NextRanks },
-		func(s Existing, v map[string]int64) Existing { s.NextRanks = v; return s },
-		"Existing.NextRanks",
-	)
-	// optional lenses
-	return ExistingLenses{
-		// mandatory lenses
-		Phenos:    lensPhenos,
-		NextRanks: lensNextRanks,
-		// optional lenses
-	}
-}
-
-// MakeExistingRefLenses creates a new [ExistingRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeExistingRefLenses() ExistingRefLenses {
-	// mandatory lenses
-	lensPhenos := __lens.MakeLensRefWithName(
-		func(s *Existing) set.Set[PhenoKey] { return s.Phenos },
-		func(s *Existing, v set.Set[PhenoKey]) *Existing { s.Phenos = v; return s },
-		"(*Existing).Phenos",
-	)
-	lensNextRanks := __lens.MakeLensRefWithName(
-		func(s *Existing) map[string]int64 { return s.NextRanks },
-		func(s *Existing, v map[string]int64) *Existing { s.NextRanks = v; return s },
-		"(*Existing).NextRanks",
-	)
-	// optional lenses
-	return ExistingRefLenses{
-		// mandatory lenses
-		Phenos:    lensPhenos,
-		NextRanks: lensNextRanks,
-		// optional lenses
-	}
-}
-
-// MakeExistingPrisms creates a new [ExistingPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeExistingPrisms() ExistingPrisms {
-	_prismPhenos := __prism.MakePrismWithName(
-		func(s Existing) __option.Option[set.Set[PhenoKey]] { return __option.Some(s.Phenos) },
-		func(v set.Set[PhenoKey]) Existing {
-			return Existing{Phenos: v}
-		},
-		"Existing.Phenos",
-	)
-	_prismNextRanks := __prism.MakePrismWithName(
-		func(s Existing) __option.Option[map[string]int64] { return __option.Some(s.NextRanks) },
-		func(v map[string]int64) Existing {
-			return Existing{NextRanks: v}
-		},
-		"Existing.NextRanks",
-	)
-	return ExistingPrisms{
-		Phenos:    _prismPhenos,
-		NextRanks: _prismNextRanks,
-	}
-}
-
-// MakeExistingRefPrisms creates a new [ExistingRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeExistingRefPrisms() ExistingRefPrisms {
-	_prismPhenos := __prism.MakePrismWithName(
-		func(s *Existing) __option.Option[set.Set[PhenoKey]] { return __option.Some(s.Phenos) },
-		func(v set.Set[PhenoKey]) *Existing {
-			return &Existing{Phenos: v}
-		},
-		"Existing.Phenos",
-	)
-	_prismNextRanks := __prism.MakePrismWithName(
-		func(s *Existing) __option.Option[map[string]int64] { return __option.Some(s.NextRanks) },
-		func(v map[string]int64) *Existing {
-			return &Existing{NextRanks: v}
-		},
-		"Existing.NextRanks",
-	)
-	return ExistingRefPrisms{
-		Phenos:    _prismPhenos,
-		NextRanks: _prismNextRanks,
-	}
-}
-
 // PlannedLenses provides [lenses] for accessing fields of [Planned]
 //
 // [lenses]: __lens.Lens
@@ -1658,310 +1376,6 @@ func MakePlannedRefPrisms() PlannedRefPrisms {
 		Rank:    _prismRank,
 		Status:  _prismStatus,
 		GroupID: _prismGroupID,
-	}
-}
-
-// planAccLenses provides [lenses] for accessing fields of [planAcc]
-//
-// [lenses]: __lens.Lens
-type planAccLenses struct {
-	// mandatory fields
-	Ranks __lens.Lens[planAcc, map[string]int64]
-	Out   __lens.Lens[planAcc, []Planned]
-	// optional fields
-}
-
-// planAccRefLenses provides [lenses] for accessing fields of [planAcc] via a reference to [planAcc]
-//
-// [lenses]: __lens.Lens
-type planAccRefLenses struct {
-	// mandatory fields
-	Ranks __lens.Lens[*planAcc, map[string]int64]
-	Out   __lens.Lens[*planAcc, []Planned]
-	// optional fields
-}
-
-// planAccPrisms provides [prisms] for accessing fields of [planAcc]
-//
-// [prisms]: __prism.Prism
-type planAccPrisms struct {
-	Ranks __prism.Prism[planAcc, map[string]int64]
-	Out   __prism.Prism[planAcc, []Planned]
-}
-
-// planAccRefPrisms provides [prisms] for accessing fields of [planAcc] via a reference to [planAcc]
-//
-// [prisms]: __prism.Prism
-type planAccRefPrisms struct {
-	Ranks __prism.Prism[*planAcc, map[string]int64]
-	Out   __prism.Prism[*planAcc, []Planned]
-}
-
-// MakeplanAccLenses creates a new [planAccLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeplanAccLenses() planAccLenses {
-	// mandatory lenses
-	lensRanks := __lens.MakeLensWithName(
-		func(s planAcc) map[string]int64 { return s.Ranks },
-		func(s planAcc, v map[string]int64) planAcc { s.Ranks = v; return s },
-		"planAcc.Ranks",
-	)
-	lensOut := __lens.MakeLensWithName(
-		func(s planAcc) []Planned { return s.Out },
-		func(s planAcc, v []Planned) planAcc { s.Out = v; return s },
-		"planAcc.Out",
-	)
-	// optional lenses
-	return planAccLenses{
-		// mandatory lenses
-		Ranks: lensRanks,
-		Out:   lensOut,
-		// optional lenses
-	}
-}
-
-// MakeplanAccRefLenses creates a new [planAccRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeplanAccRefLenses() planAccRefLenses {
-	// mandatory lenses
-	lensRanks := __lens.MakeLensRefWithName(
-		func(s *planAcc) map[string]int64 { return s.Ranks },
-		func(s *planAcc, v map[string]int64) *planAcc { s.Ranks = v; return s },
-		"(*planAcc).Ranks",
-	)
-	lensOut := __lens.MakeLensRefWithName(
-		func(s *planAcc) []Planned { return s.Out },
-		func(s *planAcc, v []Planned) *planAcc { s.Out = v; return s },
-		"(*planAcc).Out",
-	)
-	// optional lenses
-	return planAccRefLenses{
-		// mandatory lenses
-		Ranks: lensRanks,
-		Out:   lensOut,
-		// optional lenses
-	}
-}
-
-// MakeplanAccPrisms creates a new [planAccPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeplanAccPrisms() planAccPrisms {
-	_prismRanks := __prism.MakePrismWithName(
-		func(s planAcc) __option.Option[map[string]int64] { return __option.Some(s.Ranks) },
-		func(v map[string]int64) planAcc {
-			return planAcc{Ranks: v}
-		},
-		"planAcc.Ranks",
-	)
-	_prismOut := __prism.MakePrismWithName(
-		func(s planAcc) __option.Option[[]Planned] { return __option.Some(s.Out) },
-		func(v []Planned) planAcc {
-			return planAcc{Out: v}
-		},
-		"planAcc.Out",
-	)
-	return planAccPrisms{
-		Ranks: _prismRanks,
-		Out:   _prismOut,
-	}
-}
-
-// MakeplanAccRefPrisms creates a new [planAccRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeplanAccRefPrisms() planAccRefPrisms {
-	_prismRanks := __prism.MakePrismWithName(
-		func(s *planAcc) __option.Option[map[string]int64] { return __option.Some(s.Ranks) },
-		func(v map[string]int64) *planAcc {
-			return &planAcc{Ranks: v}
-		},
-		"planAcc.Ranks",
-	)
-	_prismOut := __prism.MakePrismWithName(
-		func(s *planAcc) __option.Option[[]Planned] { return __option.Some(s.Out) },
-		func(v []Planned) *planAcc {
-			return &planAcc{Out: v}
-		},
-		"planAcc.Out",
-	)
-	return planAccRefPrisms{
-		Ranks: _prismRanks,
-		Out:   _prismOut,
-	}
-}
-
-// rowAttemptLenses provides [lenses] for accessing fields of [rowAttempt]
-//
-// [lenses]: __lens.Lens
-type rowAttemptLenses struct {
-	// mandatory fields
-	IDs     __lens.Lens[rowAttempt, []string]
-	GroupID __lens.Lens[rowAttempt, string]
-	Err     __lens.Lens[rowAttempt, O.Option[error]]
-	// optional fields
-	GroupIDO __lens_option.LensO[rowAttempt, string]
-}
-
-// rowAttemptRefLenses provides [lenses] for accessing fields of [rowAttempt] via a reference to [rowAttempt]
-//
-// [lenses]: __lens.Lens
-type rowAttemptRefLenses struct {
-	// mandatory fields
-	IDs     __lens.Lens[*rowAttempt, []string]
-	GroupID __lens.Lens[*rowAttempt, string]
-	Err     __lens.Lens[*rowAttempt, O.Option[error]]
-	// optional fields
-	GroupIDO __lens_option.LensO[*rowAttempt, string]
-}
-
-// rowAttemptPrisms provides [prisms] for accessing fields of [rowAttempt]
-//
-// [prisms]: __prism.Prism
-type rowAttemptPrisms struct {
-	IDs     __prism.Prism[rowAttempt, []string]
-	GroupID __prism.Prism[rowAttempt, string]
-	Err     __prism.Prism[rowAttempt, O.Option[error]]
-}
-
-// rowAttemptRefPrisms provides [prisms] for accessing fields of [rowAttempt] via a reference to [rowAttempt]
-//
-// [prisms]: __prism.Prism
-type rowAttemptRefPrisms struct {
-	IDs     __prism.Prism[*rowAttempt, []string]
-	GroupID __prism.Prism[*rowAttempt, string]
-	Err     __prism.Prism[*rowAttempt, O.Option[error]]
-}
-
-// MakerowAttemptLenses creates a new [rowAttemptLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakerowAttemptLenses() rowAttemptLenses {
-	// mandatory lenses
-	lensIDs := __lens.MakeLensWithName(
-		func(s rowAttempt) []string { return s.IDs },
-		func(s rowAttempt, v []string) rowAttempt { s.IDs = v; return s },
-		"rowAttempt.IDs",
-	)
-	lensGroupID := __lens.MakeLensWithName(
-		func(s rowAttempt) string { return s.GroupID },
-		func(s rowAttempt, v string) rowAttempt { s.GroupID = v; return s },
-		"rowAttempt.GroupID",
-	)
-	lensErr := __lens.MakeLensWithName(
-		func(s rowAttempt) O.Option[error] { return s.Err },
-		func(s rowAttempt, v O.Option[error]) rowAttempt { s.Err = v; return s },
-		"rowAttempt.Err",
-	)
-	// optional lenses
-	lensGroupIDO := __lens_option.FromIso[rowAttempt](__iso_option.FromZero[string]())(lensGroupID)
-	return rowAttemptLenses{
-		// mandatory lenses
-		IDs:     lensIDs,
-		GroupID: lensGroupID,
-		Err:     lensErr,
-		// optional lenses
-		GroupIDO: lensGroupIDO,
-	}
-}
-
-// MakerowAttemptRefLenses creates a new [rowAttemptRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakerowAttemptRefLenses() rowAttemptRefLenses {
-	// mandatory lenses
-	lensIDs := __lens.MakeLensRefWithName(
-		func(s *rowAttempt) []string { return s.IDs },
-		func(s *rowAttempt, v []string) *rowAttempt { s.IDs = v; return s },
-		"(*rowAttempt).IDs",
-	)
-	lensGroupID := __lens.MakeLensStrictWithName(
-		func(s *rowAttempt) string { return s.GroupID },
-		func(s *rowAttempt, v string) *rowAttempt { s.GroupID = v; return s },
-		"(*rowAttempt).GroupID",
-	)
-	lensErr := __lens.MakeLensRefWithName(
-		func(s *rowAttempt) O.Option[error] { return s.Err },
-		func(s *rowAttempt, v O.Option[error]) *rowAttempt { s.Err = v; return s },
-		"(*rowAttempt).Err",
-	)
-	// optional lenses
-	lensGroupIDO := __lens_option.FromIso[*rowAttempt](__iso_option.FromZero[string]())(lensGroupID)
-	return rowAttemptRefLenses{
-		// mandatory lenses
-		IDs:     lensIDs,
-		GroupID: lensGroupID,
-		Err:     lensErr,
-		// optional lenses
-		GroupIDO: lensGroupIDO,
-	}
-}
-
-// MakerowAttemptPrisms creates a new [rowAttemptPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakerowAttemptPrisms() rowAttemptPrisms {
-	_prismIDs := __prism.MakePrismWithName(
-		func(s rowAttempt) __option.Option[[]string] { return __option.Some(s.IDs) },
-		func(v []string) rowAttempt {
-			return rowAttempt{IDs: v}
-		},
-		"rowAttempt.IDs",
-	)
-	_fromNonZeroGroupID := __option.FromNonZero[string]()
-	_prismGroupID := __prism.MakePrismWithName(
-		func(s rowAttempt) __option.Option[string] { return _fromNonZeroGroupID(s.GroupID) },
-		func(v string) rowAttempt {
-			return rowAttempt{GroupID: v}
-		},
-		"rowAttempt.GroupID",
-	)
-	_prismErr := __prism.MakePrismWithName(
-		func(s rowAttempt) __option.Option[O.Option[error]] { return __option.Some(s.Err) },
-		func(v O.Option[error]) rowAttempt {
-			return rowAttempt{Err: v}
-		},
-		"rowAttempt.Err",
-	)
-	return rowAttemptPrisms{
-		IDs:     _prismIDs,
-		GroupID: _prismGroupID,
-		Err:     _prismErr,
-	}
-}
-
-// MakerowAttemptRefPrisms creates a new [rowAttemptRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakerowAttemptRefPrisms() rowAttemptRefPrisms {
-	_prismIDs := __prism.MakePrismWithName(
-		func(s *rowAttempt) __option.Option[[]string] { return __option.Some(s.IDs) },
-		func(v []string) *rowAttempt {
-			return &rowAttempt{IDs: v}
-		},
-		"rowAttempt.IDs",
-	)
-	_fromNonZeroGroupID := __option.FromNonZero[string]()
-	_prismGroupID := __prism.MakePrismWithName(
-		func(s *rowAttempt) __option.Option[string] { return _fromNonZeroGroupID(s.GroupID) },
-		func(v string) *rowAttempt {
-			return &rowAttempt{GroupID: v}
-		},
-		"rowAttempt.GroupID",
-	)
-	_prismErr := __prism.MakePrismWithName(
-		func(s *rowAttempt) __option.Option[O.Option[error]] { return __option.Some(s.Err) },
-		func(v O.Option[error]) *rowAttempt {
-			return &rowAttempt{Err: v}
-		},
-		"rowAttempt.Err",
-	)
-	return rowAttemptRefPrisms{
-		IDs:     _prismIDs,
-		GroupID: _prismGroupID,
-		Err:     _prismErr,
 	}
 }
 
@@ -2278,17 +1692,13 @@ func MakeSummaryRefPrisms() SummaryRefPrisms {
 // [lenses]: __lens.Lens
 type StateLenses struct {
 	// mandatory fields
-	Context   __lens.Lens[State, context.Context]
-	Options   __lens.Lens[State, Options]
-	Store     __lens.Lens[State, objstore.Store]
-	Stock     __lens.Lens[State, stockpb.StockServiceClient]
-	Anno      __lens.Lens[State, annopb.TaggedAnnotationServiceClient]
-	Rows      __lens.Lens[State, []Record]
-	StrainIDs __lens.Lens[State, []string]
-	Labels    __lens.Lens[State, map[string]string]
-	Existing  __lens.Lens[State, Existing]
-	Plan      __lens.Lens[State, []Planned]
-	Report    __lens.Lens[State, []Planned]
+	Context __lens.Lens[State, context.Context]
+	Options __lens.Lens[State, Options]
+	Store   __lens.Lens[State, objstore.Store]
+	Stock   __lens.Lens[State, stockpb.StockServiceClient]
+	Anno    __lens.Lens[State, annopb.TaggedAnnotationServiceClient]
+	Rows    __lens.Lens[State, []Record]
+	Report  __lens.Lens[State, []Planned]
 	// optional fields
 	ContextO __lens_option.LensO[State, context.Context]
 	OptionsO __lens_option.LensO[State, Options]
@@ -2299,17 +1709,13 @@ type StateLenses struct {
 // [lenses]: __lens.Lens
 type StateRefLenses struct {
 	// mandatory fields
-	Context   __lens.Lens[*State, context.Context]
-	Options   __lens.Lens[*State, Options]
-	Store     __lens.Lens[*State, objstore.Store]
-	Stock     __lens.Lens[*State, stockpb.StockServiceClient]
-	Anno      __lens.Lens[*State, annopb.TaggedAnnotationServiceClient]
-	Rows      __lens.Lens[*State, []Record]
-	StrainIDs __lens.Lens[*State, []string]
-	Labels    __lens.Lens[*State, map[string]string]
-	Existing  __lens.Lens[*State, Existing]
-	Plan      __lens.Lens[*State, []Planned]
-	Report    __lens.Lens[*State, []Planned]
+	Context __lens.Lens[*State, context.Context]
+	Options __lens.Lens[*State, Options]
+	Store   __lens.Lens[*State, objstore.Store]
+	Stock   __lens.Lens[*State, stockpb.StockServiceClient]
+	Anno    __lens.Lens[*State, annopb.TaggedAnnotationServiceClient]
+	Rows    __lens.Lens[*State, []Record]
+	Report  __lens.Lens[*State, []Planned]
 	// optional fields
 	ContextO __lens_option.LensO[*State, context.Context]
 	OptionsO __lens_option.LensO[*State, Options]
@@ -2319,34 +1725,26 @@ type StateRefLenses struct {
 //
 // [prisms]: __prism.Prism
 type StatePrisms struct {
-	Context   __prism.Prism[State, context.Context]
-	Options   __prism.Prism[State, Options]
-	Store     __prism.Prism[State, objstore.Store]
-	Stock     __prism.Prism[State, stockpb.StockServiceClient]
-	Anno      __prism.Prism[State, annopb.TaggedAnnotationServiceClient]
-	Rows      __prism.Prism[State, []Record]
-	StrainIDs __prism.Prism[State, []string]
-	Labels    __prism.Prism[State, map[string]string]
-	Existing  __prism.Prism[State, Existing]
-	Plan      __prism.Prism[State, []Planned]
-	Report    __prism.Prism[State, []Planned]
+	Context __prism.Prism[State, context.Context]
+	Options __prism.Prism[State, Options]
+	Store   __prism.Prism[State, objstore.Store]
+	Stock   __prism.Prism[State, stockpb.StockServiceClient]
+	Anno    __prism.Prism[State, annopb.TaggedAnnotationServiceClient]
+	Rows    __prism.Prism[State, []Record]
+	Report  __prism.Prism[State, []Planned]
 }
 
 // StateRefPrisms provides [prisms] for accessing fields of [State] via a reference to [State]
 //
 // [prisms]: __prism.Prism
 type StateRefPrisms struct {
-	Context   __prism.Prism[*State, context.Context]
-	Options   __prism.Prism[*State, Options]
-	Store     __prism.Prism[*State, objstore.Store]
-	Stock     __prism.Prism[*State, stockpb.StockServiceClient]
-	Anno      __prism.Prism[*State, annopb.TaggedAnnotationServiceClient]
-	Rows      __prism.Prism[*State, []Record]
-	StrainIDs __prism.Prism[*State, []string]
-	Labels    __prism.Prism[*State, map[string]string]
-	Existing  __prism.Prism[*State, Existing]
-	Plan      __prism.Prism[*State, []Planned]
-	Report    __prism.Prism[*State, []Planned]
+	Context __prism.Prism[*State, context.Context]
+	Options __prism.Prism[*State, Options]
+	Store   __prism.Prism[*State, objstore.Store]
+	Stock   __prism.Prism[*State, stockpb.StockServiceClient]
+	Anno    __prism.Prism[*State, annopb.TaggedAnnotationServiceClient]
+	Rows    __prism.Prism[*State, []Record]
+	Report  __prism.Prism[*State, []Planned]
 }
 
 // MakeStateLenses creates a new [StateLenses] with [lenses] for all fields
@@ -2384,26 +1782,6 @@ func MakeStateLenses() StateLenses {
 		func(s State, v []Record) State { s.Rows = v; return s },
 		"State.Rows",
 	)
-	lensStrainIDs := __lens.MakeLensWithName(
-		func(s State) []string { return s.StrainIDs },
-		func(s State, v []string) State { s.StrainIDs = v; return s },
-		"State.StrainIDs",
-	)
-	lensLabels := __lens.MakeLensWithName(
-		func(s State) map[string]string { return s.Labels },
-		func(s State, v map[string]string) State { s.Labels = v; return s },
-		"State.Labels",
-	)
-	lensExisting := __lens.MakeLensWithName(
-		func(s State) Existing { return s.Existing },
-		func(s State, v Existing) State { s.Existing = v; return s },
-		"State.Existing",
-	)
-	lensPlan := __lens.MakeLensWithName(
-		func(s State) []Planned { return s.Plan },
-		func(s State, v []Planned) State { s.Plan = v; return s },
-		"State.Plan",
-	)
 	lensReport := __lens.MakeLensWithName(
 		func(s State) []Planned { return s.Report },
 		func(s State, v []Planned) State { s.Report = v; return s },
@@ -2414,17 +1792,13 @@ func MakeStateLenses() StateLenses {
 	lensOptionsO := __lens_option.FromIso[State](__iso_option.FromZero[Options]())(lensOptions)
 	return StateLenses{
 		// mandatory lenses
-		Context:   lensContext,
-		Options:   lensOptions,
-		Store:     lensStore,
-		Stock:     lensStock,
-		Anno:      lensAnno,
-		Rows:      lensRows,
-		StrainIDs: lensStrainIDs,
-		Labels:    lensLabels,
-		Existing:  lensExisting,
-		Plan:      lensPlan,
-		Report:    lensReport,
+		Context: lensContext,
+		Options: lensOptions,
+		Store:   lensStore,
+		Stock:   lensStock,
+		Anno:    lensAnno,
+		Rows:    lensRows,
+		Report:  lensReport,
 		// optional lenses
 		ContextO: lensContextO,
 		OptionsO: lensOptionsO,
@@ -2466,26 +1840,6 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State, v []Record) *State { s.Rows = v; return s },
 		"(*State).Rows",
 	)
-	lensStrainIDs := __lens.MakeLensRefWithName(
-		func(s *State) []string { return s.StrainIDs },
-		func(s *State, v []string) *State { s.StrainIDs = v; return s },
-		"(*State).StrainIDs",
-	)
-	lensLabels := __lens.MakeLensRefWithName(
-		func(s *State) map[string]string { return s.Labels },
-		func(s *State, v map[string]string) *State { s.Labels = v; return s },
-		"(*State).Labels",
-	)
-	lensExisting := __lens.MakeLensRefWithName(
-		func(s *State) Existing { return s.Existing },
-		func(s *State, v Existing) *State { s.Existing = v; return s },
-		"(*State).Existing",
-	)
-	lensPlan := __lens.MakeLensRefWithName(
-		func(s *State) []Planned { return s.Plan },
-		func(s *State, v []Planned) *State { s.Plan = v; return s },
-		"(*State).Plan",
-	)
 	lensReport := __lens.MakeLensRefWithName(
 		func(s *State) []Planned { return s.Report },
 		func(s *State, v []Planned) *State { s.Report = v; return s },
@@ -2496,17 +1850,13 @@ func MakeStateRefLenses() StateRefLenses {
 	lensOptionsO := __lens_option.FromIso[*State](__iso_option.FromZero[Options]())(lensOptions)
 	return StateRefLenses{
 		// mandatory lenses
-		Context:   lensContext,
-		Options:   lensOptions,
-		Store:     lensStore,
-		Stock:     lensStock,
-		Anno:      lensAnno,
-		Rows:      lensRows,
-		StrainIDs: lensStrainIDs,
-		Labels:    lensLabels,
-		Existing:  lensExisting,
-		Plan:      lensPlan,
-		Report:    lensReport,
+		Context: lensContext,
+		Options: lensOptions,
+		Store:   lensStore,
+		Stock:   lensStock,
+		Anno:    lensAnno,
+		Rows:    lensRows,
+		Report:  lensReport,
 		// optional lenses
 		ContextO: lensContextO,
 		OptionsO: lensOptionsO,
@@ -2561,34 +1911,6 @@ func MakeStatePrisms() StatePrisms {
 		},
 		"State.Rows",
 	)
-	_prismStrainIDs := __prism.MakePrismWithName(
-		func(s State) __option.Option[[]string] { return __option.Some(s.StrainIDs) },
-		func(v []string) State {
-			return State{StrainIDs: v}
-		},
-		"State.StrainIDs",
-	)
-	_prismLabels := __prism.MakePrismWithName(
-		func(s State) __option.Option[map[string]string] { return __option.Some(s.Labels) },
-		func(v map[string]string) State {
-			return State{Labels: v}
-		},
-		"State.Labels",
-	)
-	_prismExisting := __prism.MakePrismWithName(
-		func(s State) __option.Option[Existing] { return __option.Some(s.Existing) },
-		func(v Existing) State {
-			return State{Existing: v}
-		},
-		"State.Existing",
-	)
-	_prismPlan := __prism.MakePrismWithName(
-		func(s State) __option.Option[[]Planned] { return __option.Some(s.Plan) },
-		func(v []Planned) State {
-			return State{Plan: v}
-		},
-		"State.Plan",
-	)
 	_prismReport := __prism.MakePrismWithName(
 		func(s State) __option.Option[[]Planned] { return __option.Some(s.Report) },
 		func(v []Planned) State {
@@ -2597,17 +1919,13 @@ func MakeStatePrisms() StatePrisms {
 		"State.Report",
 	)
 	return StatePrisms{
-		Context:   _prismContext,
-		Options:   _prismOptions,
-		Store:     _prismStore,
-		Stock:     _prismStock,
-		Anno:      _prismAnno,
-		Rows:      _prismRows,
-		StrainIDs: _prismStrainIDs,
-		Labels:    _prismLabels,
-		Existing:  _prismExisting,
-		Plan:      _prismPlan,
-		Report:    _prismReport,
+		Context: _prismContext,
+		Options: _prismOptions,
+		Store:   _prismStore,
+		Stock:   _prismStock,
+		Anno:    _prismAnno,
+		Rows:    _prismRows,
+		Report:  _prismReport,
 	}
 }
 
@@ -2659,34 +1977,6 @@ func MakeStateRefPrisms() StateRefPrisms {
 		},
 		"State.Rows",
 	)
-	_prismStrainIDs := __prism.MakePrismWithName(
-		func(s *State) __option.Option[[]string] { return __option.Some(s.StrainIDs) },
-		func(v []string) *State {
-			return &State{StrainIDs: v}
-		},
-		"State.StrainIDs",
-	)
-	_prismLabels := __prism.MakePrismWithName(
-		func(s *State) __option.Option[map[string]string] { return __option.Some(s.Labels) },
-		func(v map[string]string) *State {
-			return &State{Labels: v}
-		},
-		"State.Labels",
-	)
-	_prismExisting := __prism.MakePrismWithName(
-		func(s *State) __option.Option[Existing] { return __option.Some(s.Existing) },
-		func(v Existing) *State {
-			return &State{Existing: v}
-		},
-		"State.Existing",
-	)
-	_prismPlan := __prism.MakePrismWithName(
-		func(s *State) __option.Option[[]Planned] { return __option.Some(s.Plan) },
-		func(v []Planned) *State {
-			return &State{Plan: v}
-		},
-		"State.Plan",
-	)
 	_prismReport := __prism.MakePrismWithName(
 		func(s *State) __option.Option[[]Planned] { return __option.Some(s.Report) },
 		func(v []Planned) *State {
@@ -2695,16 +1985,12 @@ func MakeStateRefPrisms() StateRefPrisms {
 		"State.Report",
 	)
 	return StateRefPrisms{
-		Context:   _prismContext,
-		Options:   _prismOptions,
-		Store:     _prismStore,
-		Stock:     _prismStock,
-		Anno:      _prismAnno,
-		Rows:      _prismRows,
-		StrainIDs: _prismStrainIDs,
-		Labels:    _prismLabels,
-		Existing:  _prismExisting,
-		Plan:      _prismPlan,
-		Report:    _prismReport,
+		Context: _prismContext,
+		Options: _prismOptions,
+		Store:   _prismStore,
+		Stock:   _prismStock,
+		Anno:    _prismAnno,
+		Rows:    _prismRows,
+		Report:  _prismReport,
 	}
 }
