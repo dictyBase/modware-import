@@ -675,7 +675,7 @@ func TestRunTwiceIsIdempotent(t *testing.T) {
 	out1 := invokeEnv(t, env, bin, 0, args...)
 	if !strings.Contains(
 		out1,
-		"rows=3 created=2 would_create=0 skipped=1 dry_run=false out="+outPath,
+		"rows=3 created=2 would_create=0 skipped=1 obsolete=0 dry_run=false out="+outPath,
 	) {
 		t.Fatalf("unexpected run 1 summary: %q", out1)
 	}
@@ -692,7 +692,7 @@ func TestRunTwiceIsIdempotent(t *testing.T) {
 	out2 := invokeEnv(t, env, bin, 0, args...)
 	if !strings.Contains(
 		out2,
-		"rows=3 created=0 would_create=0 skipped=3 dry_run=false out="+outPath,
+		"rows=3 created=0 would_create=0 skipped=3 obsolete=0 dry_run=false out="+outPath,
 	) {
 		t.Fatalf("unexpected run 2 summary: %q", out2)
 	}

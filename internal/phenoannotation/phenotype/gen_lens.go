@@ -1151,20 +1151,318 @@ func MakeOptionsRefPrisms() OptionsRefPrisms {
 	}
 }
 
+// TermRefLenses provides [lenses] for accessing fields of [TermRef]
+//
+// [lenses]: __lens.Lens
+type TermRefLenses struct {
+	// mandatory fields
+	Ontology __lens.Lens[TermRef, string]
+	ID       __lens.Lens[TermRef, string]
+	// optional fields
+	OntologyO __lens_option.LensO[TermRef, string]
+	IDO       __lens_option.LensO[TermRef, string]
+}
+
+// TermRefRefLenses provides [lenses] for accessing fields of [TermRef] via a reference to [TermRef]
+//
+// [lenses]: __lens.Lens
+type TermRefRefLenses struct {
+	// mandatory fields
+	Ontology __lens.Lens[*TermRef, string]
+	ID       __lens.Lens[*TermRef, string]
+	// optional fields
+	OntologyO __lens_option.LensO[*TermRef, string]
+	IDO       __lens_option.LensO[*TermRef, string]
+}
+
+// TermRefPrisms provides [prisms] for accessing fields of [TermRef]
+//
+// [prisms]: __prism.Prism
+type TermRefPrisms struct {
+	Ontology __prism.Prism[TermRef, string]
+	ID       __prism.Prism[TermRef, string]
+}
+
+// TermRefRefPrisms provides [prisms] for accessing fields of [TermRef] via a reference to [TermRef]
+//
+// [prisms]: __prism.Prism
+type TermRefRefPrisms struct {
+	Ontology __prism.Prism[*TermRef, string]
+	ID       __prism.Prism[*TermRef, string]
+}
+
+// MakeTermRefLenses creates a new [TermRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeTermRefLenses() TermRefLenses {
+	// mandatory lenses
+	lensOntology := __lens.MakeLensWithName(
+		func(s TermRef) string { return s.Ontology },
+		func(s TermRef, v string) TermRef { s.Ontology = v; return s },
+		"TermRef.Ontology",
+	)
+	lensID := __lens.MakeLensWithName(
+		func(s TermRef) string { return s.ID },
+		func(s TermRef, v string) TermRef { s.ID = v; return s },
+		"TermRef.ID",
+	)
+	// optional lenses
+	lensOntologyO := __lens_option.FromIso[TermRef](__iso_option.FromZero[string]())(lensOntology)
+	lensIDO := __lens_option.FromIso[TermRef](__iso_option.FromZero[string]())(lensID)
+	return TermRefLenses{
+		// mandatory lenses
+		Ontology: lensOntology,
+		ID:       lensID,
+		// optional lenses
+		OntologyO: lensOntologyO,
+		IDO:       lensIDO,
+	}
+}
+
+// MakeTermRefRefLenses creates a new [TermRefRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeTermRefRefLenses() TermRefRefLenses {
+	// mandatory lenses
+	lensOntology := __lens.MakeLensStrictWithName(
+		func(s *TermRef) string { return s.Ontology },
+		func(s *TermRef, v string) *TermRef { s.Ontology = v; return s },
+		"(*TermRef).Ontology",
+	)
+	lensID := __lens.MakeLensStrictWithName(
+		func(s *TermRef) string { return s.ID },
+		func(s *TermRef, v string) *TermRef { s.ID = v; return s },
+		"(*TermRef).ID",
+	)
+	// optional lenses
+	lensOntologyO := __lens_option.FromIso[*TermRef](__iso_option.FromZero[string]())(lensOntology)
+	lensIDO := __lens_option.FromIso[*TermRef](__iso_option.FromZero[string]())(lensID)
+	return TermRefRefLenses{
+		// mandatory lenses
+		Ontology: lensOntology,
+		ID:       lensID,
+		// optional lenses
+		OntologyO: lensOntologyO,
+		IDO:       lensIDO,
+	}
+}
+
+// MakeTermRefPrisms creates a new [TermRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeTermRefPrisms() TermRefPrisms {
+	_fromNonZeroOntology := __option.FromNonZero[string]()
+	_prismOntology := __prism.MakePrismWithName(
+		func(s TermRef) __option.Option[string] { return _fromNonZeroOntology(s.Ontology) },
+		func(v string) TermRef {
+			return TermRef{Ontology: v}
+		},
+		"TermRef.Ontology",
+	)
+	_fromNonZeroID := __option.FromNonZero[string]()
+	_prismID := __prism.MakePrismWithName(
+		func(s TermRef) __option.Option[string] { return _fromNonZeroID(s.ID) },
+		func(v string) TermRef {
+			return TermRef{ID: v}
+		},
+		"TermRef.ID",
+	)
+	return TermRefPrisms{
+		Ontology: _prismOntology,
+		ID:       _prismID,
+	}
+}
+
+// MakeTermRefRefPrisms creates a new [TermRefRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeTermRefRefPrisms() TermRefRefPrisms {
+	_fromNonZeroOntology := __option.FromNonZero[string]()
+	_prismOntology := __prism.MakePrismWithName(
+		func(s *TermRef) __option.Option[string] { return _fromNonZeroOntology(s.Ontology) },
+		func(v string) *TermRef {
+			return &TermRef{Ontology: v}
+		},
+		"TermRef.Ontology",
+	)
+	_fromNonZeroID := __option.FromNonZero[string]()
+	_prismID := __prism.MakePrismWithName(
+		func(s *TermRef) __option.Option[string] { return _fromNonZeroID(s.ID) },
+		func(v string) *TermRef {
+			return &TermRef{ID: v}
+		},
+		"TermRef.ID",
+	)
+	return TermRefRefPrisms{
+		Ontology: _prismOntology,
+		ID:       _prismID,
+	}
+}
+
+// TermCheckLenses provides [lenses] for accessing fields of [TermCheck]
+//
+// [lenses]: __lens.Lens
+type TermCheckLenses struct {
+	// mandatory fields
+	Ref    __lens.Lens[TermCheck, TermRef]
+	Status __lens.Lens[TermCheck, string]
+	// optional fields
+	RefO    __lens_option.LensO[TermCheck, TermRef]
+	StatusO __lens_option.LensO[TermCheck, string]
+}
+
+// TermCheckRefLenses provides [lenses] for accessing fields of [TermCheck] via a reference to [TermCheck]
+//
+// [lenses]: __lens.Lens
+type TermCheckRefLenses struct {
+	// mandatory fields
+	Ref    __lens.Lens[*TermCheck, TermRef]
+	Status __lens.Lens[*TermCheck, string]
+	// optional fields
+	RefO    __lens_option.LensO[*TermCheck, TermRef]
+	StatusO __lens_option.LensO[*TermCheck, string]
+}
+
+// TermCheckPrisms provides [prisms] for accessing fields of [TermCheck]
+//
+// [prisms]: __prism.Prism
+type TermCheckPrisms struct {
+	Ref    __prism.Prism[TermCheck, TermRef]
+	Status __prism.Prism[TermCheck, string]
+}
+
+// TermCheckRefPrisms provides [prisms] for accessing fields of [TermCheck] via a reference to [TermCheck]
+//
+// [prisms]: __prism.Prism
+type TermCheckRefPrisms struct {
+	Ref    __prism.Prism[*TermCheck, TermRef]
+	Status __prism.Prism[*TermCheck, string]
+}
+
+// MakeTermCheckLenses creates a new [TermCheckLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeTermCheckLenses() TermCheckLenses {
+	// mandatory lenses
+	lensRef := __lens.MakeLensWithName(
+		func(s TermCheck) TermRef { return s.Ref },
+		func(s TermCheck, v TermRef) TermCheck { s.Ref = v; return s },
+		"TermCheck.Ref",
+	)
+	lensStatus := __lens.MakeLensWithName(
+		func(s TermCheck) string { return s.Status },
+		func(s TermCheck, v string) TermCheck { s.Status = v; return s },
+		"TermCheck.Status",
+	)
+	// optional lenses
+	lensRefO := __lens_option.FromIso[TermCheck](__iso_option.FromZero[TermRef]())(lensRef)
+	lensStatusO := __lens_option.FromIso[TermCheck](__iso_option.FromZero[string]())(lensStatus)
+	return TermCheckLenses{
+		// mandatory lenses
+		Ref:    lensRef,
+		Status: lensStatus,
+		// optional lenses
+		RefO:    lensRefO,
+		StatusO: lensStatusO,
+	}
+}
+
+// MakeTermCheckRefLenses creates a new [TermCheckRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeTermCheckRefLenses() TermCheckRefLenses {
+	// mandatory lenses
+	lensRef := __lens.MakeLensStrictWithName(
+		func(s *TermCheck) TermRef { return s.Ref },
+		func(s *TermCheck, v TermRef) *TermCheck { s.Ref = v; return s },
+		"(*TermCheck).Ref",
+	)
+	lensStatus := __lens.MakeLensStrictWithName(
+		func(s *TermCheck) string { return s.Status },
+		func(s *TermCheck, v string) *TermCheck { s.Status = v; return s },
+		"(*TermCheck).Status",
+	)
+	// optional lenses
+	lensRefO := __lens_option.FromIso[*TermCheck](__iso_option.FromZero[TermRef]())(lensRef)
+	lensStatusO := __lens_option.FromIso[*TermCheck](__iso_option.FromZero[string]())(lensStatus)
+	return TermCheckRefLenses{
+		// mandatory lenses
+		Ref:    lensRef,
+		Status: lensStatus,
+		// optional lenses
+		RefO:    lensRefO,
+		StatusO: lensStatusO,
+	}
+}
+
+// MakeTermCheckPrisms creates a new [TermCheckPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeTermCheckPrisms() TermCheckPrisms {
+	_fromNonZeroRef := __option.FromNonZero[TermRef]()
+	_prismRef := __prism.MakePrismWithName(
+		func(s TermCheck) __option.Option[TermRef] { return _fromNonZeroRef(s.Ref) },
+		func(v TermRef) TermCheck {
+			return TermCheck{Ref: v}
+		},
+		"TermCheck.Ref",
+	)
+	_fromNonZeroStatus := __option.FromNonZero[string]()
+	_prismStatus := __prism.MakePrismWithName(
+		func(s TermCheck) __option.Option[string] { return _fromNonZeroStatus(s.Status) },
+		func(v string) TermCheck {
+			return TermCheck{Status: v}
+		},
+		"TermCheck.Status",
+	)
+	return TermCheckPrisms{
+		Ref:    _prismRef,
+		Status: _prismStatus,
+	}
+}
+
+// MakeTermCheckRefPrisms creates a new [TermCheckRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeTermCheckRefPrisms() TermCheckRefPrisms {
+	_fromNonZeroRef := __option.FromNonZero[TermRef]()
+	_prismRef := __prism.MakePrismWithName(
+		func(s *TermCheck) __option.Option[TermRef] { return _fromNonZeroRef(s.Ref) },
+		func(v TermRef) *TermCheck {
+			return &TermCheck{Ref: v}
+		},
+		"TermCheck.Ref",
+	)
+	_fromNonZeroStatus := __option.FromNonZero[string]()
+	_prismStatus := __prism.MakePrismWithName(
+		func(s *TermCheck) __option.Option[string] { return _fromNonZeroStatus(s.Status) },
+		func(v string) *TermCheck {
+			return &TermCheck{Status: v}
+		},
+		"TermCheck.Status",
+	)
+	return TermCheckRefPrisms{
+		Ref:    _prismRef,
+		Status: _prismStatus,
+	}
+}
+
 // PlannedLenses provides [lenses] for accessing fields of [Planned]
 //
 // [lenses]: __lens.Lens
 type PlannedLenses struct {
 	// mandatory fields
-	Record  __lens.Lens[Planned, Record]
-	Rank    __lens.Lens[Planned, int64]
-	Status  __lens.Lens[Planned, string]
-	GroupID __lens.Lens[Planned, string]
+	Record        __lens.Lens[Planned, Record]
+	Rank          __lens.Lens[Planned, int64]
+	Status        __lens.Lens[Planned, string]
+	GroupID       __lens.Lens[Planned, string]
+	ObsoleteTerms __lens.Lens[Planned, string]
 	// optional fields
-	RecordO  __lens_option.LensO[Planned, Record]
-	RankO    __lens_option.LensO[Planned, int64]
-	StatusO  __lens_option.LensO[Planned, string]
-	GroupIDO __lens_option.LensO[Planned, string]
+	RecordO        __lens_option.LensO[Planned, Record]
+	RankO          __lens_option.LensO[Planned, int64]
+	StatusO        __lens_option.LensO[Planned, string]
+	GroupIDO       __lens_option.LensO[Planned, string]
+	ObsoleteTermsO __lens_option.LensO[Planned, string]
 }
 
 // PlannedRefLenses provides [lenses] for accessing fields of [Planned] via a reference to [Planned]
@@ -1172,35 +1470,39 @@ type PlannedLenses struct {
 // [lenses]: __lens.Lens
 type PlannedRefLenses struct {
 	// mandatory fields
-	Record  __lens.Lens[*Planned, Record]
-	Rank    __lens.Lens[*Planned, int64]
-	Status  __lens.Lens[*Planned, string]
-	GroupID __lens.Lens[*Planned, string]
+	Record        __lens.Lens[*Planned, Record]
+	Rank          __lens.Lens[*Planned, int64]
+	Status        __lens.Lens[*Planned, string]
+	GroupID       __lens.Lens[*Planned, string]
+	ObsoleteTerms __lens.Lens[*Planned, string]
 	// optional fields
-	RecordO  __lens_option.LensO[*Planned, Record]
-	RankO    __lens_option.LensO[*Planned, int64]
-	StatusO  __lens_option.LensO[*Planned, string]
-	GroupIDO __lens_option.LensO[*Planned, string]
+	RecordO        __lens_option.LensO[*Planned, Record]
+	RankO          __lens_option.LensO[*Planned, int64]
+	StatusO        __lens_option.LensO[*Planned, string]
+	GroupIDO       __lens_option.LensO[*Planned, string]
+	ObsoleteTermsO __lens_option.LensO[*Planned, string]
 }
 
 // PlannedPrisms provides [prisms] for accessing fields of [Planned]
 //
 // [prisms]: __prism.Prism
 type PlannedPrisms struct {
-	Record  __prism.Prism[Planned, Record]
-	Rank    __prism.Prism[Planned, int64]
-	Status  __prism.Prism[Planned, string]
-	GroupID __prism.Prism[Planned, string]
+	Record        __prism.Prism[Planned, Record]
+	Rank          __prism.Prism[Planned, int64]
+	Status        __prism.Prism[Planned, string]
+	GroupID       __prism.Prism[Planned, string]
+	ObsoleteTerms __prism.Prism[Planned, string]
 }
 
 // PlannedRefPrisms provides [prisms] for accessing fields of [Planned] via a reference to [Planned]
 //
 // [prisms]: __prism.Prism
 type PlannedRefPrisms struct {
-	Record  __prism.Prism[*Planned, Record]
-	Rank    __prism.Prism[*Planned, int64]
-	Status  __prism.Prism[*Planned, string]
-	GroupID __prism.Prism[*Planned, string]
+	Record        __prism.Prism[*Planned, Record]
+	Rank          __prism.Prism[*Planned, int64]
+	Status        __prism.Prism[*Planned, string]
+	GroupID       __prism.Prism[*Planned, string]
+	ObsoleteTerms __prism.Prism[*Planned, string]
 }
 
 // MakePlannedLenses creates a new [PlannedLenses] with [lenses] for all fields
@@ -1228,22 +1530,30 @@ func MakePlannedLenses() PlannedLenses {
 		func(s Planned, v string) Planned { s.GroupID = v; return s },
 		"Planned.GroupID",
 	)
+	lensObsoleteTerms := __lens.MakeLensWithName(
+		func(s Planned) string { return s.ObsoleteTerms },
+		func(s Planned, v string) Planned { s.ObsoleteTerms = v; return s },
+		"Planned.ObsoleteTerms",
+	)
 	// optional lenses
 	lensRecordO := __lens_option.FromIso[Planned](__iso_option.FromZero[Record]())(lensRecord)
 	lensRankO := __lens_option.FromIso[Planned](__iso_option.FromZero[int64]())(lensRank)
 	lensStatusO := __lens_option.FromIso[Planned](__iso_option.FromZero[string]())(lensStatus)
 	lensGroupIDO := __lens_option.FromIso[Planned](__iso_option.FromZero[string]())(lensGroupID)
+	lensObsoleteTermsO := __lens_option.FromIso[Planned](__iso_option.FromZero[string]())(lensObsoleteTerms)
 	return PlannedLenses{
 		// mandatory lenses
-		Record:  lensRecord,
-		Rank:    lensRank,
-		Status:  lensStatus,
-		GroupID: lensGroupID,
+		Record:        lensRecord,
+		Rank:          lensRank,
+		Status:        lensStatus,
+		GroupID:       lensGroupID,
+		ObsoleteTerms: lensObsoleteTerms,
 		// optional lenses
-		RecordO:  lensRecordO,
-		RankO:    lensRankO,
-		StatusO:  lensStatusO,
-		GroupIDO: lensGroupIDO,
+		RecordO:        lensRecordO,
+		RankO:          lensRankO,
+		StatusO:        lensStatusO,
+		GroupIDO:       lensGroupIDO,
+		ObsoleteTermsO: lensObsoleteTermsO,
 	}
 }
 
@@ -1272,22 +1582,30 @@ func MakePlannedRefLenses() PlannedRefLenses {
 		func(s *Planned, v string) *Planned { s.GroupID = v; return s },
 		"(*Planned).GroupID",
 	)
+	lensObsoleteTerms := __lens.MakeLensStrictWithName(
+		func(s *Planned) string { return s.ObsoleteTerms },
+		func(s *Planned, v string) *Planned { s.ObsoleteTerms = v; return s },
+		"(*Planned).ObsoleteTerms",
+	)
 	// optional lenses
 	lensRecordO := __lens_option.FromIso[*Planned](__iso_option.FromZero[Record]())(lensRecord)
 	lensRankO := __lens_option.FromIso[*Planned](__iso_option.FromZero[int64]())(lensRank)
 	lensStatusO := __lens_option.FromIso[*Planned](__iso_option.FromZero[string]())(lensStatus)
 	lensGroupIDO := __lens_option.FromIso[*Planned](__iso_option.FromZero[string]())(lensGroupID)
+	lensObsoleteTermsO := __lens_option.FromIso[*Planned](__iso_option.FromZero[string]())(lensObsoleteTerms)
 	return PlannedRefLenses{
 		// mandatory lenses
-		Record:  lensRecord,
-		Rank:    lensRank,
-		Status:  lensStatus,
-		GroupID: lensGroupID,
+		Record:        lensRecord,
+		Rank:          lensRank,
+		Status:        lensStatus,
+		GroupID:       lensGroupID,
+		ObsoleteTerms: lensObsoleteTerms,
 		// optional lenses
-		RecordO:  lensRecordO,
-		RankO:    lensRankO,
-		StatusO:  lensStatusO,
-		GroupIDO: lensGroupIDO,
+		RecordO:        lensRecordO,
+		RankO:          lensRankO,
+		StatusO:        lensStatusO,
+		GroupIDO:       lensGroupIDO,
+		ObsoleteTermsO: lensObsoleteTermsO,
 	}
 }
 
@@ -1327,11 +1645,20 @@ func MakePlannedPrisms() PlannedPrisms {
 		},
 		"Planned.GroupID",
 	)
+	_fromNonZeroObsoleteTerms := __option.FromNonZero[string]()
+	_prismObsoleteTerms := __prism.MakePrismWithName(
+		func(s Planned) __option.Option[string] { return _fromNonZeroObsoleteTerms(s.ObsoleteTerms) },
+		func(v string) Planned {
+			return Planned{ObsoleteTerms: v}
+		},
+		"Planned.ObsoleteTerms",
+	)
 	return PlannedPrisms{
-		Record:  _prismRecord,
-		Rank:    _prismRank,
-		Status:  _prismStatus,
-		GroupID: _prismGroupID,
+		Record:        _prismRecord,
+		Rank:          _prismRank,
+		Status:        _prismStatus,
+		GroupID:       _prismGroupID,
+		ObsoleteTerms: _prismObsoleteTerms,
 	}
 }
 
@@ -1371,11 +1698,20 @@ func MakePlannedRefPrisms() PlannedRefPrisms {
 		},
 		"Planned.GroupID",
 	)
+	_fromNonZeroObsoleteTerms := __option.FromNonZero[string]()
+	_prismObsoleteTerms := __prism.MakePrismWithName(
+		func(s *Planned) __option.Option[string] { return _fromNonZeroObsoleteTerms(s.ObsoleteTerms) },
+		func(v string) *Planned {
+			return &Planned{ObsoleteTerms: v}
+		},
+		"Planned.ObsoleteTerms",
+	)
 	return PlannedRefPrisms{
-		Record:  _prismRecord,
-		Rank:    _prismRank,
-		Status:  _prismStatus,
-		GroupID: _prismGroupID,
+		Record:        _prismRecord,
+		Rank:          _prismRank,
+		Status:        _prismStatus,
+		GroupID:       _prismGroupID,
+		ObsoleteTerms: _prismObsoleteTerms,
 	}
 }
 
@@ -1388,6 +1724,7 @@ type SummaryLenses struct {
 	Created     __lens.Lens[Summary, int]
 	WouldCreate __lens.Lens[Summary, int]
 	Skipped     __lens.Lens[Summary, int]
+	Obsolete    __lens.Lens[Summary, int]
 	DryRun      __lens.Lens[Summary, bool]
 	Out         __lens.Lens[Summary, string]
 	// optional fields
@@ -1395,6 +1732,7 @@ type SummaryLenses struct {
 	CreatedO     __lens_option.LensO[Summary, int]
 	WouldCreateO __lens_option.LensO[Summary, int]
 	SkippedO     __lens_option.LensO[Summary, int]
+	ObsoleteO    __lens_option.LensO[Summary, int]
 	DryRunO      __lens_option.LensO[Summary, bool]
 	OutO         __lens_option.LensO[Summary, string]
 }
@@ -1408,6 +1746,7 @@ type SummaryRefLenses struct {
 	Created     __lens.Lens[*Summary, int]
 	WouldCreate __lens.Lens[*Summary, int]
 	Skipped     __lens.Lens[*Summary, int]
+	Obsolete    __lens.Lens[*Summary, int]
 	DryRun      __lens.Lens[*Summary, bool]
 	Out         __lens.Lens[*Summary, string]
 	// optional fields
@@ -1415,6 +1754,7 @@ type SummaryRefLenses struct {
 	CreatedO     __lens_option.LensO[*Summary, int]
 	WouldCreateO __lens_option.LensO[*Summary, int]
 	SkippedO     __lens_option.LensO[*Summary, int]
+	ObsoleteO    __lens_option.LensO[*Summary, int]
 	DryRunO      __lens_option.LensO[*Summary, bool]
 	OutO         __lens_option.LensO[*Summary, string]
 }
@@ -1427,6 +1767,7 @@ type SummaryPrisms struct {
 	Created     __prism.Prism[Summary, int]
 	WouldCreate __prism.Prism[Summary, int]
 	Skipped     __prism.Prism[Summary, int]
+	Obsolete    __prism.Prism[Summary, int]
 	DryRun      __prism.Prism[Summary, bool]
 	Out         __prism.Prism[Summary, string]
 }
@@ -1439,6 +1780,7 @@ type SummaryRefPrisms struct {
 	Created     __prism.Prism[*Summary, int]
 	WouldCreate __prism.Prism[*Summary, int]
 	Skipped     __prism.Prism[*Summary, int]
+	Obsolete    __prism.Prism[*Summary, int]
 	DryRun      __prism.Prism[*Summary, bool]
 	Out         __prism.Prism[*Summary, string]
 }
@@ -1468,6 +1810,11 @@ func MakeSummaryLenses() SummaryLenses {
 		func(s Summary, v int) Summary { s.Skipped = v; return s },
 		"Summary.Skipped",
 	)
+	lensObsolete := __lens.MakeLensWithName(
+		func(s Summary) int { return s.Obsolete },
+		func(s Summary, v int) Summary { s.Obsolete = v; return s },
+		"Summary.Obsolete",
+	)
 	lensDryRun := __lens.MakeLensWithName(
 		func(s Summary) bool { return s.DryRun },
 		func(s Summary, v bool) Summary { s.DryRun = v; return s },
@@ -1483,6 +1830,7 @@ func MakeSummaryLenses() SummaryLenses {
 	lensCreatedO := __lens_option.FromIso[Summary](__iso_option.FromZero[int]())(lensCreated)
 	lensWouldCreateO := __lens_option.FromIso[Summary](__iso_option.FromZero[int]())(lensWouldCreate)
 	lensSkippedO := __lens_option.FromIso[Summary](__iso_option.FromZero[int]())(lensSkipped)
+	lensObsoleteO := __lens_option.FromIso[Summary](__iso_option.FromZero[int]())(lensObsolete)
 	lensDryRunO := __lens_option.FromIso[Summary](__iso_option.FromZero[bool]())(lensDryRun)
 	lensOutO := __lens_option.FromIso[Summary](__iso_option.FromZero[string]())(lensOut)
 	return SummaryLenses{
@@ -1491,6 +1839,7 @@ func MakeSummaryLenses() SummaryLenses {
 		Created:     lensCreated,
 		WouldCreate: lensWouldCreate,
 		Skipped:     lensSkipped,
+		Obsolete:    lensObsolete,
 		DryRun:      lensDryRun,
 		Out:         lensOut,
 		// optional lenses
@@ -1498,6 +1847,7 @@ func MakeSummaryLenses() SummaryLenses {
 		CreatedO:     lensCreatedO,
 		WouldCreateO: lensWouldCreateO,
 		SkippedO:     lensSkippedO,
+		ObsoleteO:    lensObsoleteO,
 		DryRunO:      lensDryRunO,
 		OutO:         lensOutO,
 	}
@@ -1528,6 +1878,11 @@ func MakeSummaryRefLenses() SummaryRefLenses {
 		func(s *Summary, v int) *Summary { s.Skipped = v; return s },
 		"(*Summary).Skipped",
 	)
+	lensObsolete := __lens.MakeLensStrictWithName(
+		func(s *Summary) int { return s.Obsolete },
+		func(s *Summary, v int) *Summary { s.Obsolete = v; return s },
+		"(*Summary).Obsolete",
+	)
 	lensDryRun := __lens.MakeLensStrictWithName(
 		func(s *Summary) bool { return s.DryRun },
 		func(s *Summary, v bool) *Summary { s.DryRun = v; return s },
@@ -1543,6 +1898,7 @@ func MakeSummaryRefLenses() SummaryRefLenses {
 	lensCreatedO := __lens_option.FromIso[*Summary](__iso_option.FromZero[int]())(lensCreated)
 	lensWouldCreateO := __lens_option.FromIso[*Summary](__iso_option.FromZero[int]())(lensWouldCreate)
 	lensSkippedO := __lens_option.FromIso[*Summary](__iso_option.FromZero[int]())(lensSkipped)
+	lensObsoleteO := __lens_option.FromIso[*Summary](__iso_option.FromZero[int]())(lensObsolete)
 	lensDryRunO := __lens_option.FromIso[*Summary](__iso_option.FromZero[bool]())(lensDryRun)
 	lensOutO := __lens_option.FromIso[*Summary](__iso_option.FromZero[string]())(lensOut)
 	return SummaryRefLenses{
@@ -1551,6 +1907,7 @@ func MakeSummaryRefLenses() SummaryRefLenses {
 		Created:     lensCreated,
 		WouldCreate: lensWouldCreate,
 		Skipped:     lensSkipped,
+		Obsolete:    lensObsolete,
 		DryRun:      lensDryRun,
 		Out:         lensOut,
 		// optional lenses
@@ -1558,6 +1915,7 @@ func MakeSummaryRefLenses() SummaryRefLenses {
 		CreatedO:     lensCreatedO,
 		WouldCreateO: lensWouldCreateO,
 		SkippedO:     lensSkippedO,
+		ObsoleteO:    lensObsoleteO,
 		DryRunO:      lensDryRunO,
 		OutO:         lensOutO,
 	}
@@ -1599,6 +1957,14 @@ func MakeSummaryPrisms() SummaryPrisms {
 		},
 		"Summary.Skipped",
 	)
+	_fromNonZeroObsolete := __option.FromNonZero[int]()
+	_prismObsolete := __prism.MakePrismWithName(
+		func(s Summary) __option.Option[int] { return _fromNonZeroObsolete(s.Obsolete) },
+		func(v int) Summary {
+			return Summary{Obsolete: v}
+		},
+		"Summary.Obsolete",
+	)
 	_fromNonZeroDryRun := __option.FromNonZero[bool]()
 	_prismDryRun := __prism.MakePrismWithName(
 		func(s Summary) __option.Option[bool] { return _fromNonZeroDryRun(s.DryRun) },
@@ -1620,6 +1986,7 @@ func MakeSummaryPrisms() SummaryPrisms {
 		Created:     _prismCreated,
 		WouldCreate: _prismWouldCreate,
 		Skipped:     _prismSkipped,
+		Obsolete:    _prismObsolete,
 		DryRun:      _prismDryRun,
 		Out:         _prismOut,
 	}
@@ -1661,6 +2028,14 @@ func MakeSummaryRefPrisms() SummaryRefPrisms {
 		},
 		"Summary.Skipped",
 	)
+	_fromNonZeroObsolete := __option.FromNonZero[int]()
+	_prismObsolete := __prism.MakePrismWithName(
+		func(s *Summary) __option.Option[int] { return _fromNonZeroObsolete(s.Obsolete) },
+		func(v int) *Summary {
+			return &Summary{Obsolete: v}
+		},
+		"Summary.Obsolete",
+	)
 	_fromNonZeroDryRun := __option.FromNonZero[bool]()
 	_prismDryRun := __prism.MakePrismWithName(
 		func(s *Summary) __option.Option[bool] { return _fromNonZeroDryRun(s.DryRun) },
@@ -1682,6 +2057,7 @@ func MakeSummaryRefPrisms() SummaryRefPrisms {
 		Created:     _prismCreated,
 		WouldCreate: _prismWouldCreate,
 		Skipped:     _prismSkipped,
+		Obsolete:    _prismObsolete,
 		DryRun:      _prismDryRun,
 		Out:         _prismOut,
 	}
@@ -1692,13 +2068,14 @@ func MakeSummaryRefPrisms() SummaryRefPrisms {
 // [lenses]: __lens.Lens
 type StateLenses struct {
 	// mandatory fields
-	Context __lens.Lens[State, context.Context]
-	Options __lens.Lens[State, Options]
-	Store   __lens.Lens[State, objstore.Store]
-	Stock   __lens.Lens[State, stockpb.StockServiceClient]
-	Anno    __lens.Lens[State, annopb.TaggedAnnotationServiceClient]
-	Rows    __lens.Lens[State, []Record]
-	Report  __lens.Lens[State, []Planned]
+	Context  __lens.Lens[State, context.Context]
+	Options  __lens.Lens[State, Options]
+	Store    __lens.Lens[State, objstore.Store]
+	Stock    __lens.Lens[State, stockpb.StockServiceClient]
+	Anno     __lens.Lens[State, annopb.TaggedAnnotationServiceClient]
+	Rows     __lens.Lens[State, []Record]
+	Obsolete __lens.Lens[State, []string]
+	Report   __lens.Lens[State, []Planned]
 	// optional fields
 	ContextO __lens_option.LensO[State, context.Context]
 	OptionsO __lens_option.LensO[State, Options]
@@ -1709,13 +2086,14 @@ type StateLenses struct {
 // [lenses]: __lens.Lens
 type StateRefLenses struct {
 	// mandatory fields
-	Context __lens.Lens[*State, context.Context]
-	Options __lens.Lens[*State, Options]
-	Store   __lens.Lens[*State, objstore.Store]
-	Stock   __lens.Lens[*State, stockpb.StockServiceClient]
-	Anno    __lens.Lens[*State, annopb.TaggedAnnotationServiceClient]
-	Rows    __lens.Lens[*State, []Record]
-	Report  __lens.Lens[*State, []Planned]
+	Context  __lens.Lens[*State, context.Context]
+	Options  __lens.Lens[*State, Options]
+	Store    __lens.Lens[*State, objstore.Store]
+	Stock    __lens.Lens[*State, stockpb.StockServiceClient]
+	Anno     __lens.Lens[*State, annopb.TaggedAnnotationServiceClient]
+	Rows     __lens.Lens[*State, []Record]
+	Obsolete __lens.Lens[*State, []string]
+	Report   __lens.Lens[*State, []Planned]
 	// optional fields
 	ContextO __lens_option.LensO[*State, context.Context]
 	OptionsO __lens_option.LensO[*State, Options]
@@ -1725,26 +2103,28 @@ type StateRefLenses struct {
 //
 // [prisms]: __prism.Prism
 type StatePrisms struct {
-	Context __prism.Prism[State, context.Context]
-	Options __prism.Prism[State, Options]
-	Store   __prism.Prism[State, objstore.Store]
-	Stock   __prism.Prism[State, stockpb.StockServiceClient]
-	Anno    __prism.Prism[State, annopb.TaggedAnnotationServiceClient]
-	Rows    __prism.Prism[State, []Record]
-	Report  __prism.Prism[State, []Planned]
+	Context  __prism.Prism[State, context.Context]
+	Options  __prism.Prism[State, Options]
+	Store    __prism.Prism[State, objstore.Store]
+	Stock    __prism.Prism[State, stockpb.StockServiceClient]
+	Anno     __prism.Prism[State, annopb.TaggedAnnotationServiceClient]
+	Rows     __prism.Prism[State, []Record]
+	Obsolete __prism.Prism[State, []string]
+	Report   __prism.Prism[State, []Planned]
 }
 
 // StateRefPrisms provides [prisms] for accessing fields of [State] via a reference to [State]
 //
 // [prisms]: __prism.Prism
 type StateRefPrisms struct {
-	Context __prism.Prism[*State, context.Context]
-	Options __prism.Prism[*State, Options]
-	Store   __prism.Prism[*State, objstore.Store]
-	Stock   __prism.Prism[*State, stockpb.StockServiceClient]
-	Anno    __prism.Prism[*State, annopb.TaggedAnnotationServiceClient]
-	Rows    __prism.Prism[*State, []Record]
-	Report  __prism.Prism[*State, []Planned]
+	Context  __prism.Prism[*State, context.Context]
+	Options  __prism.Prism[*State, Options]
+	Store    __prism.Prism[*State, objstore.Store]
+	Stock    __prism.Prism[*State, stockpb.StockServiceClient]
+	Anno     __prism.Prism[*State, annopb.TaggedAnnotationServiceClient]
+	Rows     __prism.Prism[*State, []Record]
+	Obsolete __prism.Prism[*State, []string]
+	Report   __prism.Prism[*State, []Planned]
 }
 
 // MakeStateLenses creates a new [StateLenses] with [lenses] for all fields
@@ -1782,6 +2162,11 @@ func MakeStateLenses() StateLenses {
 		func(s State, v []Record) State { s.Rows = v; return s },
 		"State.Rows",
 	)
+	lensObsolete := __lens.MakeLensWithName(
+		func(s State) []string { return s.Obsolete },
+		func(s State, v []string) State { s.Obsolete = v; return s },
+		"State.Obsolete",
+	)
 	lensReport := __lens.MakeLensWithName(
 		func(s State) []Planned { return s.Report },
 		func(s State, v []Planned) State { s.Report = v; return s },
@@ -1792,13 +2177,14 @@ func MakeStateLenses() StateLenses {
 	lensOptionsO := __lens_option.FromIso[State](__iso_option.FromZero[Options]())(lensOptions)
 	return StateLenses{
 		// mandatory lenses
-		Context: lensContext,
-		Options: lensOptions,
-		Store:   lensStore,
-		Stock:   lensStock,
-		Anno:    lensAnno,
-		Rows:    lensRows,
-		Report:  lensReport,
+		Context:  lensContext,
+		Options:  lensOptions,
+		Store:    lensStore,
+		Stock:    lensStock,
+		Anno:     lensAnno,
+		Rows:     lensRows,
+		Obsolete: lensObsolete,
+		Report:   lensReport,
 		// optional lenses
 		ContextO: lensContextO,
 		OptionsO: lensOptionsO,
@@ -1840,6 +2226,11 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State, v []Record) *State { s.Rows = v; return s },
 		"(*State).Rows",
 	)
+	lensObsolete := __lens.MakeLensRefWithName(
+		func(s *State) []string { return s.Obsolete },
+		func(s *State, v []string) *State { s.Obsolete = v; return s },
+		"(*State).Obsolete",
+	)
 	lensReport := __lens.MakeLensRefWithName(
 		func(s *State) []Planned { return s.Report },
 		func(s *State, v []Planned) *State { s.Report = v; return s },
@@ -1850,13 +2241,14 @@ func MakeStateRefLenses() StateRefLenses {
 	lensOptionsO := __lens_option.FromIso[*State](__iso_option.FromZero[Options]())(lensOptions)
 	return StateRefLenses{
 		// mandatory lenses
-		Context: lensContext,
-		Options: lensOptions,
-		Store:   lensStore,
-		Stock:   lensStock,
-		Anno:    lensAnno,
-		Rows:    lensRows,
-		Report:  lensReport,
+		Context:  lensContext,
+		Options:  lensOptions,
+		Store:    lensStore,
+		Stock:    lensStock,
+		Anno:     lensAnno,
+		Rows:     lensRows,
+		Obsolete: lensObsolete,
+		Report:   lensReport,
 		// optional lenses
 		ContextO: lensContextO,
 		OptionsO: lensOptionsO,
@@ -1911,6 +2303,13 @@ func MakeStatePrisms() StatePrisms {
 		},
 		"State.Rows",
 	)
+	_prismObsolete := __prism.MakePrismWithName(
+		func(s State) __option.Option[[]string] { return __option.Some(s.Obsolete) },
+		func(v []string) State {
+			return State{Obsolete: v}
+		},
+		"State.Obsolete",
+	)
 	_prismReport := __prism.MakePrismWithName(
 		func(s State) __option.Option[[]Planned] { return __option.Some(s.Report) },
 		func(v []Planned) State {
@@ -1919,13 +2318,14 @@ func MakeStatePrisms() StatePrisms {
 		"State.Report",
 	)
 	return StatePrisms{
-		Context: _prismContext,
-		Options: _prismOptions,
-		Store:   _prismStore,
-		Stock:   _prismStock,
-		Anno:    _prismAnno,
-		Rows:    _prismRows,
-		Report:  _prismReport,
+		Context:  _prismContext,
+		Options:  _prismOptions,
+		Store:    _prismStore,
+		Stock:    _prismStock,
+		Anno:     _prismAnno,
+		Rows:     _prismRows,
+		Obsolete: _prismObsolete,
+		Report:   _prismReport,
 	}
 }
 
@@ -1977,6 +2377,13 @@ func MakeStateRefPrisms() StateRefPrisms {
 		},
 		"State.Rows",
 	)
+	_prismObsolete := __prism.MakePrismWithName(
+		func(s *State) __option.Option[[]string] { return __option.Some(s.Obsolete) },
+		func(v []string) *State {
+			return &State{Obsolete: v}
+		},
+		"State.Obsolete",
+	)
 	_prismReport := __prism.MakePrismWithName(
 		func(s *State) __option.Option[[]Planned] { return __option.Some(s.Report) },
 		func(v []Planned) *State {
@@ -1985,12 +2392,13 @@ func MakeStateRefPrisms() StateRefPrisms {
 		"State.Report",
 	)
 	return StateRefPrisms{
-		Context: _prismContext,
-		Options: _prismOptions,
-		Store:   _prismStore,
-		Stock:   _prismStock,
-		Anno:    _prismAnno,
-		Rows:    _prismRows,
-		Report:  _prismReport,
+		Context:  _prismContext,
+		Options:  _prismOptions,
+		Store:    _prismStore,
+		Stock:    _prismStock,
+		Anno:     _prismAnno,
+		Rows:     _prismRows,
+		Obsolete: _prismObsolete,
+		Report:   _prismReport,
 	}
 }

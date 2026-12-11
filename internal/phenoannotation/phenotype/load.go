@@ -13,14 +13,20 @@ import (
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
+	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
+	"github.com/dictyBase/fp-go-loom/strutils"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-const loadedTemplate = "loaded strain_id={{.Record.StrainID}} rank={{.Rank}} group_id={{.GroupID}}"
+const (
+	loadedTemplate   = "loaded strain_id={{.Record.StrainID}} rank={{.Rank}} group_id={{.GroupID}}"
+	obsoleteTemplate = "obsolete strain_id={{.Record.StrainID}} pheno_id={{.Record.PhenoID}} " +
+		`terms={{printf "%q" .ObsoleteTerms}}`
+)
 
 var (
 	isSkippedRow   = F.Flow2(plannedL.Status.Get, predord.StrEq(statusSkipped))
@@ -76,8 +82,14 @@ func makePlanned(r Record, rank int64, status, groupID string) Planned {
 	)
 }
 
-func markWouldCreate(r Record) Planned {
-	return makePlanned(r, 0, statusWouldCreate, "")
+// wouldCreate records r as a row that a live run creates.
+func wouldCreate(r Record) IOE.IOEither[error, Planned] {
+	return F.Pipe3(
+		Planned{},
+		plannedL.Record.Set(r),
+		plannedL.Status.Set(statusWouldCreate),
+		IOE.Of[error, Planned],
+	)
 }
 
 func loadRowErr(r Record, err error) error {
@@ -114,6 +126,36 @@ func recordCreated(r Record, grp *annopb.TaggedAnnotationGroup) IOE.IOEither[err
 	)
 }
 
+// markObsolete records r as skipped because it uses the obsolete terms and
+// prints one log line for it.
+func markObsolete(r Record, terms []string) IOE.IOEither[error, Planned] {
+	obsolete := strutils.JoinSpace(terms)
+	return F.Pipe5(
+		Planned{},
+		plannedL.Record.Set(r),
+		plannedL.Status.Set(statusObsolete),
+		plannedL.ObsoleteTerms.Set(obsolete),
+		IO.PrintGo[Planned](obsoleteTemplate),
+		IO.Map(E.Right[error, Planned]),
+	)
+}
+
+// routeRow sends r to markObsolete when it uses an obsolete term of
+// State.Obsolete, and to write otherwise.
+func (s State) routeRow(
+	write IOE.Kleisli[error, Record, Planned],
+	r Record,
+) IOE.IOEither[error, Planned] {
+	return F.Pipe2(
+		r,
+		F.Bind1st(rowObsoleteTerms, stateL.Obsolete.Get(s)),
+		F.Pipe1(
+			predarrays.IsNonEmpty[string](),
+			P.Fold(F.Flow2(F.Constant1[[]string](r), write), F.Bind1st(markObsolete, r)),
+		),
+	)
+}
+
 func (s State) createPhenotype(r Record) IOE.IOEither[error, Planned] {
 	return F.Pipe5(
 		s,
@@ -133,13 +175,14 @@ func (s State) createPhenotype(r Record) IOE.IOEither[error, Planned] {
 }
 
 // LoadRows executes CreatePhenotype for each row in State.Rows sequentially,
-// marking ALREADY_EXISTS responses as skipped and stopping on cancel or any
-// other RPC error.
+// marking rows with an obsolete term as obsolete without an RPC, marking
+// ALREADY_EXISTS responses as skipped, and stopping on cancel or any other
+// RPC error.
 func LoadRows(s State) IOE.IOEither[error, []Planned] {
 	return F.Pipe2(
 		s,
 		stateL.Rows.Get,
-		traverseSeq(s.createPhenotype),
+		traverseSeq(F.Bind1st(s.routeRow, s.createPhenotype)),
 	)
 }
 
@@ -171,10 +214,20 @@ func (s State) prepareWithStockConn(conn *grpc.ClientConn) IOE.IOEither[error, S
 	)
 }
 
-// Prepare opens the stock gRPC connection, checks that all referenced strains
-// exist, and closes the connection.
+func (s State) checkTermsWithAnnoConn(conn *grpc.ClientConn) IOE.IOEither[error, []string] {
+	return F.Pipe2(
+		s,
+		stateL.Anno.Set(annopb.NewTaggedAnnotationServiceClient(conn)),
+		CheckTerms,
+	)
+}
+
+// Prepare checks that all referenced strains exist in the stock service and
+// that all ontology terms exist in the annotation service. It records the
+// obsolete terms in State.Obsolete. Each check opens and closes its own
+// connection, also in dry-run mode.
 func Prepare(s State) IOE.IOEither[error, State] {
-	return F.Pipe3(
+	return F.Pipe4(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
@@ -185,18 +238,29 @@ func Prepare(s State) IOE.IOEither[error, State] {
 				IOEF.Close[*grpc.ClientConn],
 			),
 		))),
+		IOE.Bind(stateL.Obsolete.Set, F.Constant1[State](F.Pipe1(
+			s.checkTermsWithAnnoConn,
+			IOE.WithResource[[]string](
+				dialGRPC("annotation", stateAnnoHost.Get(s), stateAnnoPort.Get(s)),
+				IOEF.Close[*grpc.ClientConn],
+			),
+		))),
 	)
 }
 
-func dryRunRows(s State) []Planned {
-	return F.Pipe2(s, stateL.Rows.Get, A.Map(markWouldCreate))
+func dryRunRows(s State) IOE.IOEither[error, []Planned] {
+	return F.Pipe2(
+		s,
+		stateL.Rows.Get,
+		traverseSeq(F.Bind1st(s.routeRow, wouldCreate)),
+	)
 }
 
 func loadDryRun(s State) IOE.IOEither[error, State] {
 	return F.Pipe2(
 		s,
 		IOE.Of[error, State],
-		IOE.Let[error](stateL.Report.Set, dryRunRows),
+		IOE.Bind(stateL.Report.Set, dryRunRows),
 	)
 }
 

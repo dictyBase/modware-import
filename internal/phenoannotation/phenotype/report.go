@@ -23,15 +23,16 @@ const (
 	dirPerm         os.FileMode = 0o755
 	summaryTemplate             = "rows={{.Rows}} created={{.Created}} " +
 		"would_create={{.WouldCreate}} skipped={{.Skipped}} " +
-		"dry_run={{.DryRun}} out={{.Out}}"
+		"obsolete={{.Obsolete}} dry_run={{.DryRun}} out={{.Out}}"
 )
 
 var (
 	reportHeader = []string{
 		"strain_id", "pheno_id", "assay_id", "env_id", "pmid",
-		"rank", "status", "group_id",
+		"rank", "status", "group_id", "obsolete_terms",
 	}
 	isWouldCreateRow = F.Flow2(plannedL.Status.Get, predord.StrEq(statusWouldCreate))
+	isObsoleteRow    = F.Flow2(plannedL.Status.Get, predord.StrEq(statusObsolete))
 )
 
 func reportOutputKey(s State) string {
@@ -55,6 +56,7 @@ func reportFields(p Planned) []string {
 		strconv.FormatInt(plannedL.Rank.Get(p), 10),
 		plannedL.Status.Get(p),
 		plannedL.GroupID.Get(p),
+		plannedL.ObsoleteTerms.Get(p),
 	}
 }
 
@@ -126,12 +128,13 @@ func countMatching(report []Planned, pred P.Predicate[Planned]) int {
 
 func summarize(s State) Summary {
 	report := stateL.Report.Get(s)
-	return F.Pipe6(
+	return F.Pipe7(
 		Summary{},
 		summaryL.Rows.Set(A.Size(report)),
 		summaryL.Created.Set(countMatching(report, isCreatedRow)),
 		summaryL.WouldCreate.Set(countMatching(report, isWouldCreateRow)),
 		summaryL.Skipped.Set(countMatching(report, isSkippedRow)),
+		summaryL.Obsolete.Set(countMatching(report, isObsoleteRow)),
 		summaryL.DryRun.Set(stateDryRun.Get(s)),
 		summaryL.Out.Set(stateOut.Get(s)),
 	)

@@ -20,6 +20,11 @@ const (
 	statusCreated         = "created"
 	statusSkipped         = "skipped"
 	statusWouldCreate     = "would-create"
+	statusObsolete        = "obsolete-term"
+	// Ontology names of the term columns, as the annotation service stores them.
+	phenotypeOntology   = "Dicty Phenotypes"
+	assayOntology       = "Dictyostelium Assay"
+	environmentOntology = "Dicty Environment"
 )
 
 var (
@@ -44,6 +49,7 @@ var (
 	errEmptyInput     = errors.New("input CSVs have no data rows")
 	errNoStore        = errors.New("bucket mode has no S3/MinIO object store")
 	errMissingStrains = errors.New("strains not found")
+	errMissingTerms   = errors.New("ontology terms not found")
 )
 
 // Record is one row of phenotype.csv or created-strain.csv.
@@ -81,13 +87,29 @@ type Options struct {
 	DryRun         bool
 }
 
-// Planned is one input row paired with its assigned rank, status, and created group ID.
+// TermRef names one ontology term that a row uses.
+// fp-go:Lens
+type TermRef struct {
+	Ontology string
+	ID       string
+}
+
+// TermCheck is the result of the lookup of one term in the annotation service.
+// fp-go:Lens
+type TermCheck struct {
+	Ref    TermRef
+	Status string
+}
+
+// Planned is one input row paired with its assigned rank, status, and created
+// group ID. ObsoleteTerms lists the obsolete term IDs of a skipped row.
 // fp-go:Lens
 type Planned struct {
-	Record  Record
-	Rank    int64
-	Status  string
-	GroupID string
+	Record        Record
+	Rank          int64
+	Status        string
+	GroupID       string
+	ObsoleteTerms string
 }
 
 // Summary holds the counts and metadata printed at the end of a run.
@@ -97,6 +119,7 @@ type Summary struct {
 	Created     int
 	WouldCreate int
 	Skipped     int
+	Obsolete    int
 	DryRun      bool
 	Out         string
 }
@@ -110,5 +133,8 @@ type State struct {
 	Stock   stockpb.StockServiceClient
 	Anno    annopb.TaggedAnnotationServiceClient
 	Rows    []Record
-	Report  []Planned
+	// Obsolete holds the CSV IDs (DDPHENO:0000001) of the obsolete terms
+	// that the rows use.
+	Obsolete []string
+	Report   []Planned
 }
