@@ -16,6 +16,302 @@ import (
 	objstore "github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
 )
 
+// rowLocationLenses provides [lenses] for accessing fields of [rowLocation]
+//
+// [lenses]: __lens.Lens
+type rowLocationLenses struct {
+	// mandatory fields
+	file __lens.Lens[rowLocation, string]
+	line __lens.Lens[rowLocation, int]
+	// optional fields
+	fileO __lens_option.LensO[rowLocation, string]
+	lineO __lens_option.LensO[rowLocation, int]
+}
+
+// rowLocationRefLenses provides [lenses] for accessing fields of [rowLocation] via a reference to [rowLocation]
+//
+// [lenses]: __lens.Lens
+type rowLocationRefLenses struct {
+	// mandatory fields
+	file __lens.Lens[*rowLocation, string]
+	line __lens.Lens[*rowLocation, int]
+	// optional fields
+	fileO __lens_option.LensO[*rowLocation, string]
+	lineO __lens_option.LensO[*rowLocation, int]
+}
+
+// rowLocationPrisms provides [prisms] for accessing fields of [rowLocation]
+//
+// [prisms]: __prism.Prism
+type rowLocationPrisms struct {
+	file __prism.Prism[rowLocation, string]
+	line __prism.Prism[rowLocation, int]
+}
+
+// rowLocationRefPrisms provides [prisms] for accessing fields of [rowLocation] via a reference to [rowLocation]
+//
+// [prisms]: __prism.Prism
+type rowLocationRefPrisms struct {
+	file __prism.Prism[*rowLocation, string]
+	line __prism.Prism[*rowLocation, int]
+}
+
+// MakerowLocationLenses creates a new [rowLocationLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakerowLocationLenses() rowLocationLenses {
+	// mandatory lenses
+	lensfile := __lens.MakeLensWithName(
+		func(s rowLocation) string { return s.file },
+		func(s rowLocation, v string) rowLocation { s.file = v; return s },
+		"rowLocation.file",
+	)
+	lensline := __lens.MakeLensWithName(
+		func(s rowLocation) int { return s.line },
+		func(s rowLocation, v int) rowLocation { s.line = v; return s },
+		"rowLocation.line",
+	)
+	// optional lenses
+	lensfileO := __lens_option.FromIso[rowLocation](__iso_option.FromZero[string]())(lensfile)
+	lenslineO := __lens_option.FromIso[rowLocation](__iso_option.FromZero[int]())(lensline)
+	return rowLocationLenses{
+		// mandatory lenses
+		file: lensfile,
+		line: lensline,
+		// optional lenses
+		fileO: lensfileO,
+		lineO: lenslineO,
+	}
+}
+
+// MakerowLocationRefLenses creates a new [rowLocationRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakerowLocationRefLenses() rowLocationRefLenses {
+	// mandatory lenses
+	lensfile := __lens.MakeLensStrictWithName(
+		func(s *rowLocation) string { return s.file },
+		func(s *rowLocation, v string) *rowLocation { s.file = v; return s },
+		"(*rowLocation).file",
+	)
+	lensline := __lens.MakeLensStrictWithName(
+		func(s *rowLocation) int { return s.line },
+		func(s *rowLocation, v int) *rowLocation { s.line = v; return s },
+		"(*rowLocation).line",
+	)
+	// optional lenses
+	lensfileO := __lens_option.FromIso[*rowLocation](__iso_option.FromZero[string]())(lensfile)
+	lenslineO := __lens_option.FromIso[*rowLocation](__iso_option.FromZero[int]())(lensline)
+	return rowLocationRefLenses{
+		// mandatory lenses
+		file: lensfile,
+		line: lensline,
+		// optional lenses
+		fileO: lensfileO,
+		lineO: lenslineO,
+	}
+}
+
+// MakerowLocationPrisms creates a new [rowLocationPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakerowLocationPrisms() rowLocationPrisms {
+	_fromNonZerofile := __option.FromNonZero[string]()
+	_prismfile := __prism.MakePrismWithName(
+		func(s rowLocation) __option.Option[string] { return _fromNonZerofile(s.file) },
+		func(v string) rowLocation {
+			return rowLocation{file: v}
+		},
+		"rowLocation.file",
+	)
+	_fromNonZeroline := __option.FromNonZero[int]()
+	_prismline := __prism.MakePrismWithName(
+		func(s rowLocation) __option.Option[int] { return _fromNonZeroline(s.line) },
+		func(v int) rowLocation {
+			return rowLocation{line: v}
+		},
+		"rowLocation.line",
+	)
+	return rowLocationPrisms{
+		file: _prismfile,
+		line: _prismline,
+	}
+}
+
+// MakerowLocationRefPrisms creates a new [rowLocationRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakerowLocationRefPrisms() rowLocationRefPrisms {
+	_fromNonZerofile := __option.FromNonZero[string]()
+	_prismfile := __prism.MakePrismWithName(
+		func(s *rowLocation) __option.Option[string] { return _fromNonZerofile(s.file) },
+		func(v string) *rowLocation {
+			return &rowLocation{file: v}
+		},
+		"rowLocation.file",
+	)
+	_fromNonZeroline := __option.FromNonZero[int]()
+	_prismline := __prism.MakePrismWithName(
+		func(s *rowLocation) __option.Option[int] { return _fromNonZeroline(s.line) },
+		func(v int) *rowLocation {
+			return &rowLocation{line: v}
+		},
+		"rowLocation.line",
+	)
+	return rowLocationRefPrisms{
+		file: _prismfile,
+		line: _prismline,
+	}
+}
+
+// csvTargetLenses provides [lenses] for accessing fields of [csvTarget]
+//
+// [lenses]: __lens.Lens
+type csvTargetLenses struct {
+	// mandatory fields
+	localPath __lens.Lens[csvTarget, string]
+	s3Key     __lens.Lens[csvTarget, string]
+	// optional fields
+	localPathO __lens_option.LensO[csvTarget, string]
+	s3KeyO     __lens_option.LensO[csvTarget, string]
+}
+
+// csvTargetRefLenses provides [lenses] for accessing fields of [csvTarget] via a reference to [csvTarget]
+//
+// [lenses]: __lens.Lens
+type csvTargetRefLenses struct {
+	// mandatory fields
+	localPath __lens.Lens[*csvTarget, string]
+	s3Key     __lens.Lens[*csvTarget, string]
+	// optional fields
+	localPathO __lens_option.LensO[*csvTarget, string]
+	s3KeyO     __lens_option.LensO[*csvTarget, string]
+}
+
+// csvTargetPrisms provides [prisms] for accessing fields of [csvTarget]
+//
+// [prisms]: __prism.Prism
+type csvTargetPrisms struct {
+	localPath __prism.Prism[csvTarget, string]
+	s3Key     __prism.Prism[csvTarget, string]
+}
+
+// csvTargetRefPrisms provides [prisms] for accessing fields of [csvTarget] via a reference to [csvTarget]
+//
+// [prisms]: __prism.Prism
+type csvTargetRefPrisms struct {
+	localPath __prism.Prism[*csvTarget, string]
+	s3Key     __prism.Prism[*csvTarget, string]
+}
+
+// MakecsvTargetLenses creates a new [csvTargetLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakecsvTargetLenses() csvTargetLenses {
+	// mandatory lenses
+	lenslocalPath := __lens.MakeLensWithName(
+		func(s csvTarget) string { return s.localPath },
+		func(s csvTarget, v string) csvTarget { s.localPath = v; return s },
+		"csvTarget.localPath",
+	)
+	lenss3Key := __lens.MakeLensWithName(
+		func(s csvTarget) string { return s.s3Key },
+		func(s csvTarget, v string) csvTarget { s.s3Key = v; return s },
+		"csvTarget.s3Key",
+	)
+	// optional lenses
+	lenslocalPathO := __lens_option.FromIso[csvTarget](__iso_option.FromZero[string]())(lenslocalPath)
+	lenss3KeyO := __lens_option.FromIso[csvTarget](__iso_option.FromZero[string]())(lenss3Key)
+	return csvTargetLenses{
+		// mandatory lenses
+		localPath: lenslocalPath,
+		s3Key:     lenss3Key,
+		// optional lenses
+		localPathO: lenslocalPathO,
+		s3KeyO:     lenss3KeyO,
+	}
+}
+
+// MakecsvTargetRefLenses creates a new [csvTargetRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakecsvTargetRefLenses() csvTargetRefLenses {
+	// mandatory lenses
+	lenslocalPath := __lens.MakeLensStrictWithName(
+		func(s *csvTarget) string { return s.localPath },
+		func(s *csvTarget, v string) *csvTarget { s.localPath = v; return s },
+		"(*csvTarget).localPath",
+	)
+	lenss3Key := __lens.MakeLensStrictWithName(
+		func(s *csvTarget) string { return s.s3Key },
+		func(s *csvTarget, v string) *csvTarget { s.s3Key = v; return s },
+		"(*csvTarget).s3Key",
+	)
+	// optional lenses
+	lenslocalPathO := __lens_option.FromIso[*csvTarget](__iso_option.FromZero[string]())(lenslocalPath)
+	lenss3KeyO := __lens_option.FromIso[*csvTarget](__iso_option.FromZero[string]())(lenss3Key)
+	return csvTargetRefLenses{
+		// mandatory lenses
+		localPath: lenslocalPath,
+		s3Key:     lenss3Key,
+		// optional lenses
+		localPathO: lenslocalPathO,
+		s3KeyO:     lenss3KeyO,
+	}
+}
+
+// MakecsvTargetPrisms creates a new [csvTargetPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakecsvTargetPrisms() csvTargetPrisms {
+	_fromNonZerolocalPath := __option.FromNonZero[string]()
+	_prismlocalPath := __prism.MakePrismWithName(
+		func(s csvTarget) __option.Option[string] { return _fromNonZerolocalPath(s.localPath) },
+		func(v string) csvTarget {
+			return csvTarget{localPath: v}
+		},
+		"csvTarget.localPath",
+	)
+	_fromNonZeros3Key := __option.FromNonZero[string]()
+	_prisms3Key := __prism.MakePrismWithName(
+		func(s csvTarget) __option.Option[string] { return _fromNonZeros3Key(s.s3Key) },
+		func(v string) csvTarget {
+			return csvTarget{s3Key: v}
+		},
+		"csvTarget.s3Key",
+	)
+	return csvTargetPrisms{
+		localPath: _prismlocalPath,
+		s3Key:     _prisms3Key,
+	}
+}
+
+// MakecsvTargetRefPrisms creates a new [csvTargetRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakecsvTargetRefPrisms() csvTargetRefPrisms {
+	_fromNonZerolocalPath := __option.FromNonZero[string]()
+	_prismlocalPath := __prism.MakePrismWithName(
+		func(s *csvTarget) __option.Option[string] { return _fromNonZerolocalPath(s.localPath) },
+		func(v string) *csvTarget {
+			return &csvTarget{localPath: v}
+		},
+		"csvTarget.localPath",
+	)
+	_fromNonZeros3Key := __option.FromNonZero[string]()
+	_prisms3Key := __prism.MakePrismWithName(
+		func(s *csvTarget) __option.Option[string] { return _fromNonZeros3Key(s.s3Key) },
+		func(v string) *csvTarget {
+			return &csvTarget{s3Key: v}
+		},
+		"csvTarget.s3Key",
+	)
+	return csvTargetRefPrisms{
+		localPath: _prismlocalPath,
+		s3Key:     _prisms3Key,
+	}
+}
+
 // RecordLenses provides [lenses] for accessing fields of [Record]
 //
 // [lenses]: __lens.Lens
@@ -1149,6 +1445,154 @@ func MakeOptionsRefPrisms() OptionsRefPrisms {
 		AnnoHost:       _prismAnnoHost,
 		AnnoPort:       _prismAnnoPort,
 		DryRun:         _prismDryRun,
+	}
+}
+
+// StrainCheckLenses provides [lenses] for accessing fields of [StrainCheck]
+//
+// [lenses]: __lens.Lens
+type StrainCheckLenses struct {
+	// mandatory fields
+	ID    __lens.Lens[StrainCheck, string]
+	Found __lens.Lens[StrainCheck, bool]
+	// optional fields
+	IDO    __lens_option.LensO[StrainCheck, string]
+	FoundO __lens_option.LensO[StrainCheck, bool]
+}
+
+// StrainCheckRefLenses provides [lenses] for accessing fields of [StrainCheck] via a reference to [StrainCheck]
+//
+// [lenses]: __lens.Lens
+type StrainCheckRefLenses struct {
+	// mandatory fields
+	ID    __lens.Lens[*StrainCheck, string]
+	Found __lens.Lens[*StrainCheck, bool]
+	// optional fields
+	IDO    __lens_option.LensO[*StrainCheck, string]
+	FoundO __lens_option.LensO[*StrainCheck, bool]
+}
+
+// StrainCheckPrisms provides [prisms] for accessing fields of [StrainCheck]
+//
+// [prisms]: __prism.Prism
+type StrainCheckPrisms struct {
+	ID    __prism.Prism[StrainCheck, string]
+	Found __prism.Prism[StrainCheck, bool]
+}
+
+// StrainCheckRefPrisms provides [prisms] for accessing fields of [StrainCheck] via a reference to [StrainCheck]
+//
+// [prisms]: __prism.Prism
+type StrainCheckRefPrisms struct {
+	ID    __prism.Prism[*StrainCheck, string]
+	Found __prism.Prism[*StrainCheck, bool]
+}
+
+// MakeStrainCheckLenses creates a new [StrainCheckLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeStrainCheckLenses() StrainCheckLenses {
+	// mandatory lenses
+	lensID := __lens.MakeLensWithName(
+		func(s StrainCheck) string { return s.ID },
+		func(s StrainCheck, v string) StrainCheck { s.ID = v; return s },
+		"StrainCheck.ID",
+	)
+	lensFound := __lens.MakeLensWithName(
+		func(s StrainCheck) bool { return s.Found },
+		func(s StrainCheck, v bool) StrainCheck { s.Found = v; return s },
+		"StrainCheck.Found",
+	)
+	// optional lenses
+	lensIDO := __lens_option.FromIso[StrainCheck](__iso_option.FromZero[string]())(lensID)
+	lensFoundO := __lens_option.FromIso[StrainCheck](__iso_option.FromZero[bool]())(lensFound)
+	return StrainCheckLenses{
+		// mandatory lenses
+		ID:    lensID,
+		Found: lensFound,
+		// optional lenses
+		IDO:    lensIDO,
+		FoundO: lensFoundO,
+	}
+}
+
+// MakeStrainCheckRefLenses creates a new [StrainCheckRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeStrainCheckRefLenses() StrainCheckRefLenses {
+	// mandatory lenses
+	lensID := __lens.MakeLensStrictWithName(
+		func(s *StrainCheck) string { return s.ID },
+		func(s *StrainCheck, v string) *StrainCheck { s.ID = v; return s },
+		"(*StrainCheck).ID",
+	)
+	lensFound := __lens.MakeLensStrictWithName(
+		func(s *StrainCheck) bool { return s.Found },
+		func(s *StrainCheck, v bool) *StrainCheck { s.Found = v; return s },
+		"(*StrainCheck).Found",
+	)
+	// optional lenses
+	lensIDO := __lens_option.FromIso[*StrainCheck](__iso_option.FromZero[string]())(lensID)
+	lensFoundO := __lens_option.FromIso[*StrainCheck](__iso_option.FromZero[bool]())(lensFound)
+	return StrainCheckRefLenses{
+		// mandatory lenses
+		ID:    lensID,
+		Found: lensFound,
+		// optional lenses
+		IDO:    lensIDO,
+		FoundO: lensFoundO,
+	}
+}
+
+// MakeStrainCheckPrisms creates a new [StrainCheckPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeStrainCheckPrisms() StrainCheckPrisms {
+	_fromNonZeroID := __option.FromNonZero[string]()
+	_prismID := __prism.MakePrismWithName(
+		func(s StrainCheck) __option.Option[string] { return _fromNonZeroID(s.ID) },
+		func(v string) StrainCheck {
+			return StrainCheck{ID: v}
+		},
+		"StrainCheck.ID",
+	)
+	_fromNonZeroFound := __option.FromNonZero[bool]()
+	_prismFound := __prism.MakePrismWithName(
+		func(s StrainCheck) __option.Option[bool] { return _fromNonZeroFound(s.Found) },
+		func(v bool) StrainCheck {
+			return StrainCheck{Found: v}
+		},
+		"StrainCheck.Found",
+	)
+	return StrainCheckPrisms{
+		ID:    _prismID,
+		Found: _prismFound,
+	}
+}
+
+// MakeStrainCheckRefPrisms creates a new [StrainCheckRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeStrainCheckRefPrisms() StrainCheckRefPrisms {
+	_fromNonZeroID := __option.FromNonZero[string]()
+	_prismID := __prism.MakePrismWithName(
+		func(s *StrainCheck) __option.Option[string] { return _fromNonZeroID(s.ID) },
+		func(v string) *StrainCheck {
+			return &StrainCheck{ID: v}
+		},
+		"StrainCheck.ID",
+	)
+	_fromNonZeroFound := __option.FromNonZero[bool]()
+	_prismFound := __prism.MakePrismWithName(
+		func(s *StrainCheck) __option.Option[bool] { return _fromNonZeroFound(s.Found) },
+		func(v bool) *StrainCheck {
+			return &StrainCheck{Found: v}
+		},
+		"StrainCheck.Found",
+	)
+	return StrainCheckRefPrisms{
+		ID:    _prismID,
+		Found: _prismFound,
 	}
 }
 

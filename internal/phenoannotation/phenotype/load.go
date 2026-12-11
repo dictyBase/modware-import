@@ -102,18 +102,15 @@ func loadRowErr(r Record, err error) error {
 	)
 }
 
-// fp-go:allow-struct-literal small skipped Planned record
 func recoverExistingPheno(r Record, err error) IOE.IOEither[error, Planned] {
+	skipped := F.Pipe2(Planned{}, plannedL.Record.Set(r), plannedL.Status.Set(statusSkipped))
 	return F.Pipe1(
 		err,
 		F.Pipe1(
 			isAlreadyExists,
 			P.Fold(
 				F.Flow2(F.Bind1st(loadRowErr, r), IOE.Left[Planned, error]),
-				F.Constant1[error](IOE.Right[error](Planned{
-					Record: r,
-					Status: statusSkipped,
-				})),
+				F.Constant1[error](IOE.Right[error](skipped)),
 			),
 		),
 	)

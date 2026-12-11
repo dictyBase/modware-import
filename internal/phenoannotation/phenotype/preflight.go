@@ -8,10 +8,8 @@ import (
 	EQ "github.com/IBM/fp-go/v2/eq"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
-	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
 	T "github.com/IBM/fp-go/v2/tuple"
-	arrutils "github.com/dictyBase/fp-go-loom/array"
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 	"github.com/dictyBase/fp-go-loom/strutils"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
@@ -20,6 +18,9 @@ import (
 )
 
 var (
+	strainCheckL    = MakeStrainCheckLenses()
+	isMissingStrain = P.Not(strainCheckL.Found.Get)
+
 	grpcCodeEq      = EQ.FromStrictEquals[codes.Code]()
 	isNotFound      = F.Flow2(status.Code, F.Bind1st(grpcCodeEq.Equals, codes.NotFound))
 	isAlreadyExists = F.Flow2(status.Code, F.Bind1st(grpcCodeEq.Equals, codes.AlreadyExists))
@@ -29,6 +30,10 @@ func stockIDRequest(id string) *stockpb.StockId {
 	req := new(stockpb.StockId)
 	req.Id = id
 	return req
+}
+
+func makeStrainCheck(id string, found bool) StrainCheck {
+	return F.Pipe2(StrainCheck{}, strainCheckL.ID.Set(id), strainCheckL.Found.Set(found))
 }
 
 func joinSentinelErr(sentinel error, items []string) error {
@@ -45,6 +50,8 @@ func appendNext[In, Out any](
 	)
 }
 
+// traverseSeq runs f sequentially and stops on the first error.
+// IOE.TraverseArraySeq is applicative and runs every item even after a failure.
 func traverseSeq[In, Out any](f IOE.Kleisli[error, In, Out]) IOE.Kleisli[error, []In, []Out] {
 	return A.Reduce(
 		func(acc IOE.IOEither[error, []Out], item In) IOE.IOEither[error, []Out] {
@@ -61,20 +68,20 @@ func getStrainErr(id string, err error) error {
 	return fmt.Errorf("get strain %s: %w", id, err)
 }
 
-func recoverMissingStrain(id string, err error) IOE.IOEither[error, O.Option[string]] {
+func recoverMissingStrain(id string, err error) IOE.IOEither[error, StrainCheck] {
 	return F.Pipe1(
 		err,
 		F.Pipe1(
 			isNotFound,
 			P.Fold(
-				F.Flow2(F.Bind1st(getStrainErr, id), IOE.Left[O.Option[string], error]),
-				F.Constant1[error](IOE.Of[error](O.Some(id))),
+				F.Flow2(F.Bind1st(getStrainErr, id), IOE.Left[StrainCheck, error]),
+				F.Constant1[error](IOE.Of[error](makeStrainCheck(id, false))),
 			),
 		),
 	)
 }
 
-func (s State) checkOneStrain(id string) IOE.IOEither[error, O.Option[string]] {
+func (s State) checkOneStrain(id string) IOE.IOEither[error, StrainCheck] {
 	return F.Pipe5(
 		s,
 		IOE.Of[error, State],
@@ -82,8 +89,21 @@ func (s State) checkOneStrain(id string) IOE.IOEither[error, O.Option[string]] {
 		IOE.Chain(F.Constant1[State](IOE.TryCatchError(func() (*stockpb.Strain, error) {
 			return stateL.Stock.Get(s).GetStrain(stateL.Context.Get(s), stockIDRequest(id))
 		}))),
-		IOE.Map[error](F.Constant1[*stockpb.Strain](O.None[string]())),
+		IOE.Map[error](F.Constant1[*stockpb.Strain](makeStrainCheck(id, true))),
 		IOE.OrElse(F.Bind1st(recoverMissingStrain, id)),
+	)
+}
+
+func requireFoundStrains(checks []StrainCheck) E.Either[error, []StrainCheck] {
+	return F.Pipe4(
+		checks,
+		A.Filter(isMissingStrain),
+		A.Map(strainCheckL.ID.Get),
+		E.FromPredicate(
+			predarrays.LenEq[string](0),
+			F.Bind1st(joinSentinelErr, errMissingStrains),
+		),
+		E.Map[error](F.Constant1[[]string](checks)),
 	)
 }
 
@@ -94,15 +114,9 @@ func CheckStrains(s State) IOE.IOEither[error, State] {
 		s,
 		stateL.Rows.Get,
 		A.Map(recordL.StrainID.Get),
-		A.Uniq(F.Identity[string]),
+		A.StrictUniq[string],
 		traverseSeq(s.checkOneStrain),
-		IOE.ChainEitherK(F.Flow2(
-			arrutils.Compact[string],
-			E.FromPredicate(
-				predarrays.LenEq[string](0),
-				F.Bind1st(joinSentinelErr, errMissingStrains),
-			),
-		)),
-		IOE.Map[error](F.Constant1[[]string](s)),
+		IOE.ChainEitherK(requireFoundStrains),
+		IOE.Map[error](F.Constant1[[]StrainCheck](s)),
 	)
 }

@@ -172,7 +172,7 @@ func CheckTerms(s State) IOE.IOEither[error, mapset.Set[string]] {
 		s,
 		stateL.Rows.Get,
 		A.Chain(rowTerms),
-		A.Uniq(F.Identity[TermRef]),
+		A.StrictUniq[TermRef],
 		traverseSeq(s.checkOneTerm),
 		IOE.ChainEitherK(requireKnownTerms),
 		IOE.Map[error](F.Flow3(A.Filter(isObsoleteTerm), A.Map(termCheckID.Get), toSet)),

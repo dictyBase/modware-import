@@ -19,7 +19,6 @@ import (
 	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
 	Str "github.com/IBM/fp-go/v2/string"
-	T "github.com/IBM/fp-go/v2/tuple"
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 	predfs "github.com/dictyBase/fp-go-loom/predicate/fs"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
@@ -33,9 +32,24 @@ const (
 	csvTableName    = "records"
 )
 
-type rowRef = T.Tuple2[string, int]
+// rowLocation identifies a CSV file name and 1-based line number for errors.
+// fp-go:Lens
+type rowLocation struct {
+	file string
+	line int
+}
+
+// csvTarget pairs the local file path and S3 object key of one CSV input.
+// fp-go:Lens
+type csvTarget struct {
+	localPath string
+	s3Key     string
+}
 
 var (
+	rowLocationL = MakerowLocationLenses()
+	csvTargetL   = MakecsvTargetLenses()
+
 	liveState    = E.FromError(contextError)
 	hasStore     = F.Flow2(stateL.Store.Get, P.IsNonZero[objstore.Store]())
 	needsMinio   = F.Pipe1(isBucketSource, P.And(P.Not(hasStore)))
@@ -163,31 +177,64 @@ func loadRecordsViaSQL(ctx context.Context, data []byte) IOE.IOEither[error, []R
 	)
 }
 
-func badStrainErr(ref rowRef, r Record) error {
-	return fmt.Errorf("%s row %d: invalid strain_id %q", ref.F1, ref.F2, recordL.StrainID.Get(r))
+func makeRowLocation(file string, line int) rowLocation {
+	return F.Pipe2(rowLocation{}, rowLocationL.file.Set(file), rowLocationL.line.Set(line))
 }
 
-func badPhenoErr(ref rowRef, r Record) error {
-	return fmt.Errorf("%s row %d: invalid pheno_id %q", ref.F1, ref.F2, recordL.PhenoID.Get(r))
+func makeCSVTarget(localPath, s3Key string) csvTarget {
+	return F.Pipe2(csvTarget{}, csvTargetL.localPath.Set(localPath), csvTargetL.s3Key.Set(s3Key))
 }
 
-func badAssayErr(ref rowRef, r Record) error {
-	return fmt.Errorf("%s row %d: invalid assay_id %q", ref.F1, ref.F2, recordL.AssayID.Get(r))
+func badStrainErr(loc rowLocation, r Record) error {
+	return fmt.Errorf(
+		"%s row %d: invalid strain_id %q",
+		rowLocationL.file.Get(loc),
+		rowLocationL.line.Get(loc),
+		recordL.StrainID.Get(r),
+	)
 }
 
-func badEnvErr(ref rowRef, r Record) error {
-	return fmt.Errorf("%s row %d: invalid env_id %q", ref.F1, ref.F2, recordL.EnvID.Get(r))
+func badPhenoErr(loc rowLocation, r Record) error {
+	return fmt.Errorf(
+		"%s row %d: invalid pheno_id %q",
+		rowLocationL.file.Get(loc),
+		rowLocationL.line.Get(loc),
+		recordL.PhenoID.Get(r),
+	)
 }
 
-func badPMIDErr(ref rowRef, r Record) error {
-	return fmt.Errorf("%s row %d: invalid pmid %q", ref.F1, ref.F2, recordL.PMID.Get(r))
+func badAssayErr(loc rowLocation, r Record) error {
+	return fmt.Errorf(
+		"%s row %d: invalid assay_id %q",
+		rowLocationL.file.Get(loc),
+		rowLocationL.line.Get(loc),
+		recordL.AssayID.Get(r),
+	)
 }
 
-func badAuthorErr(ref rowRef, r Record) error {
+func badEnvErr(loc rowLocation, r Record) error {
+	return fmt.Errorf(
+		"%s row %d: invalid env_id %q",
+		rowLocationL.file.Get(loc),
+		rowLocationL.line.Get(loc),
+		recordL.EnvID.Get(r),
+	)
+}
+
+func badPMIDErr(loc rowLocation, r Record) error {
+	return fmt.Errorf(
+		"%s row %d: invalid pmid %q",
+		rowLocationL.file.Get(loc),
+		rowLocationL.line.Get(loc),
+		recordL.PMID.Get(r),
+	)
+}
+
+func badAuthorErr(loc rowLocation, r Record) error {
 	return fmt.Errorf(
 		"%s row %d: invalid assigned_by %q",
-		ref.F1,
-		ref.F2,
+		rowLocationL.file.Get(loc),
+		rowLocationL.line.Get(loc),
 		recordL.AssignedBy.Get(r),
 	)
 }
@@ -195,15 +242,15 @@ func badAuthorErr(ref rowRef, r Record) error {
 type csvFile string
 
 func (file csvFile) validateRecord(idx int, r Record) E.Either[error, Record] {
-	ref := T.MakeTuple2(string(file), idx+csvFirstDataRow)
+	loc := makeRowLocation(string(file), idx+csvFirstDataRow)
 	return F.Pipe6(
 		r,
-		E.FromPredicate(validRecordStrain, F.Bind1st(badStrainErr, ref)),
-		E.Chain(E.FromPredicate(validRecordPheno, F.Bind1st(badPhenoErr, ref))),
-		E.Chain(E.FromPredicate(validRecordAssay, F.Bind1st(badAssayErr, ref))),
-		E.Chain(E.FromPredicate(validRecordEnv, F.Bind1st(badEnvErr, ref))),
-		E.Chain(E.FromPredicate(validRecordPMID, F.Bind1st(badPMIDErr, ref))),
-		E.Chain(E.FromPredicate(validRecordAuthor, F.Bind1st(badAuthorErr, ref))),
+		E.FromPredicate(validRecordStrain, F.Bind1st(badStrainErr, loc)),
+		E.Chain(E.FromPredicate(validRecordPheno, F.Bind1st(badPhenoErr, loc))),
+		E.Chain(E.FromPredicate(validRecordAssay, F.Bind1st(badAssayErr, loc))),
+		E.Chain(E.FromPredicate(validRecordEnv, F.Bind1st(badEnvErr, loc))),
+		E.Chain(E.FromPredicate(validRecordPMID, F.Bind1st(badPMIDErr, loc))),
+		E.Chain(E.FromPredicate(validRecordAuthor, F.Bind1st(badAuthorErr, loc))),
 	)
 }
 
@@ -211,31 +258,33 @@ func fileReadError(file string, err error) error {
 	return fmt.Errorf("%s: %w", file, err)
 }
 
-func phenotypeSource(s State) T.Tuple2[string, string] {
-	return T.MakeTuple2(statePhenotypeInput.Get(s), phenotypeInputKey(s))
+func phenotypeSource(s State) csvTarget {
+	return makeCSVTarget(statePhenotypeInput.Get(s), phenotypeInputKey(s))
 }
 
-func createdSource(s State) T.Tuple2[string, string] {
-	return T.MakeTuple2(stateCreatedInput.Get(s), createdInputKey(s))
+func createdSource(s State) csvTarget {
+	return makeCSVTarget(stateCreatedInput.Get(s), createdInputKey(s))
 }
 
 func readCSVSource(
-	src func(State) T.Tuple2[string, string],
+	src func(State) csvTarget,
 	s State,
 ) IOE.IOEither[error, []Record] {
 	target := src(s)
+	localPath := csvTargetL.localPath.Get(target)
+	s3Key := csvTargetL.s3Key.Get(target)
 	return F.Pipe4(
 		s,
 		F.Pipe1(
 			isBucketSource,
 			P.Fold(
-				F.Constant1[State](IOEF.ReadFile(target.F1)),
-				F.Bind1st(readS3Bytes, target.F2),
+				F.Constant1[State](IOEF.ReadFile(localPath)),
+				F.Bind1st(readS3Bytes, s3Key),
 			),
 		),
 		IOE.Chain(F.Bind1st(loadRecordsViaSQL, stateL.Context.Get(s))),
-		IOE.MapLeft[[]Record](F.Bind1st(fileReadError, target.F1)),
-		IOE.ChainEitherK(E.TraverseArrayWithIndex(csvFile(target.F1).validateRecord)),
+		IOE.MapLeft[[]Record](F.Bind1st(fileReadError, localPath)),
+		IOE.ChainEitherK(E.TraverseArrayWithIndex(csvFile(localPath).validateRecord)),
 	)
 }
 
@@ -249,7 +298,7 @@ func appendCreatedRows(s State, phenoRows []Record) IOE.IOEither[error, []Record
 		F.Pipe1(
 			hasCreatedInput,
 			P.Fold(
-				F.Constant1[State](IOE.Of[error]([]Record{})),
+				F.Constant1[State](IOE.Of[error](A.Empty[Record]())),
 				F.Bind1st(readCSVSource, createdSource),
 			),
 		),

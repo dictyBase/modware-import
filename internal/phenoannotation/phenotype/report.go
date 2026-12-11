@@ -27,10 +27,10 @@ const (
 )
 
 var (
-	reportHeader = []string{
+	reportHeader = A.From(
 		"strain_id", "pheno_id", "assay_id", "env_id", "pmid",
 		"rank", "status", "group_id", "obsolete_terms",
-	}
+	)
 	isWouldCreateRow = F.Flow2(plannedL.Status.Get, predord.StrEq(statusWouldCreate))
 	isObsoleteRow    = F.Flow2(plannedL.Status.Get, predord.StrEq(statusObsolete))
 )
@@ -47,7 +47,7 @@ func encodeCSV(rows [][]string) E.Either[error, []byte] {
 
 func reportFields(p Planned) []string {
 	r := plannedL.Record.Get(p)
-	return []string{
+	return A.From(
 		recordL.StrainID.Get(r),
 		recordL.PhenoID.Get(r),
 		recordL.AssayID.Get(r),
@@ -57,7 +57,7 @@ func reportFields(p Planned) []string {
 		plannedL.Status.Get(p),
 		plannedL.GroupID.Get(p),
 		plannedL.ObsoleteTerms.Get(p),
-	}
+	)
 }
 
 func reportRows(report []Planned) [][]string {

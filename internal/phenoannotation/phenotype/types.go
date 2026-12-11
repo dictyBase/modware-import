@@ -88,6 +88,13 @@ type Options struct {
 	DryRun         bool
 }
 
+// StrainCheck is the result of checking one strain ID in the stock service.
+// fp-go:Lens
+type StrainCheck struct {
+	ID    string
+	Found bool
+}
+
 // TermRef names one ontology term that a row uses.
 // fp-go:Lens
 type TermRef struct {
