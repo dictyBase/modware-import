@@ -13,6 +13,7 @@ import (
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
+	mapset "github.com/deckarep/golang-set/v3"
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
 	"github.com/dictyBase/fp-go-loom/strutils"
@@ -214,7 +215,9 @@ func (s State) prepareWithStockConn(conn *grpc.ClientConn) IOE.IOEither[error, S
 	)
 }
 
-func (s State) checkTermsWithAnnoConn(conn *grpc.ClientConn) IOE.IOEither[error, []string] {
+func (s State) checkTermsWithAnnoConn(
+	conn *grpc.ClientConn,
+) IOE.IOEither[error, mapset.Set[string]] {
 	return F.Pipe2(
 		s,
 		stateL.Anno.Set(annopb.NewTaggedAnnotationServiceClient(conn)),
@@ -240,7 +243,7 @@ func Prepare(s State) IOE.IOEither[error, State] {
 		))),
 		IOE.Bind(stateL.Obsolete.Set, F.Constant1[State](F.Pipe1(
 			s.checkTermsWithAnnoConn,
-			IOE.WithResource[[]string](
+			IOE.WithResource[mapset.Set[string]](
 				dialGRPC("annotation", stateAnnoHost.Get(s), stateAnnoPort.Get(s)),
 				IOEF.Close[*grpc.ClientConn],
 			),

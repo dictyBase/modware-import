@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 
+	mapset "github.com/deckarep/golang-set/v3"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
@@ -135,6 +136,6 @@ type State struct {
 	Rows    []Record
 	// Obsolete holds the CSV IDs (DDPHENO:0000001) of the obsolete terms
 	// that the rows use.
-	Obsolete []string
+	Obsolete mapset.Set[string]
 	Report   []Planned
 }

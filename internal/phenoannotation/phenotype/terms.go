@@ -2,15 +2,16 @@ package phenotype
 
 import (
 	"fmt"
-	"slices"
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	L "github.com/IBM/fp-go/v2/optics/lens"
+	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
 	S "github.com/IBM/fp-go/v2/string"
+	mapset "github.com/deckarep/golang-set/v3"
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
@@ -53,22 +54,54 @@ func makeTermCheck(ref TermRef, status string) TermCheck {
 // left out.
 func rowTerms(r Record) []TermRef {
 	return F.Pipe1(
-		[]TermRef{
+		A.From(
 			makeTermRef(phenotypeOntology, recordL.PhenoID.Get(r)),
 			makeTermRef(assayOntology, recordL.AssayID.Get(r)),
 			makeTermRef(environmentOntology, recordL.EnvID.Get(r)),
-		},
+		),
 		A.Filter(hasTermID),
 	)
 }
 
-// rowObsoleteTerms lists the term IDs of r that are in obsolete.
-func rowObsoleteTerms(obsolete []string, r Record) []string {
+// toSet adapts variadic mapset.NewSet to a unary []string -> Set[string] step.
+//
+// fp-go:allow-trivial-delegate mapset.NewSet is variadic and cannot be passed as func([]string) mapset.Set[string]
+func toSet(ids []string) mapset.Set[string] {
+	return mapset.NewSet(ids...)
+}
+
+func emptyStringSet() mapset.Set[string] {
+	return mapset.NewSet[string]()
+}
+
+func nonNilSet(s mapset.Set[string]) mapset.Set[string] {
+	return F.Pipe2(
+		s,
+		O.FromPredicate(P.IsNonZero[mapset.Set[string]]()),
+		O.GetOrElse(emptyStringSet),
+	)
+}
+
+// recordTermSet returns the non-empty ontology term IDs of r as a set.
+func recordTermSet(r Record) mapset.Set[string] {
+	return F.Pipe2(
+		A.From(
+			recordL.PhenoID.Get(r),
+			recordL.AssayID.Get(r),
+			recordL.EnvID.Get(r),
+		),
+		A.Filter(S.IsNonEmpty),
+		toSet,
+	)
+}
+
+// rowObsoleteTerms returns the sorted term IDs of r that are in obsolete.
+func rowObsoleteTerms(obsolete mapset.Set[string], r Record) []string {
 	return F.Pipe3(
 		r,
-		rowTerms,
-		A.Map(termRefL.ID.Get),
-		A.Filter(F.Bind1st(slices.Contains[[]string, string], obsolete)),
+		recordTermSet,
+		F.Bind2nd(mapset.Set[string].Intersect, nonNilSet(obsolete)),
+		mapset.Sorted[string],
 	)
 }
 
@@ -132,9 +165,9 @@ func requireKnownTerms(checks []TermCheck) E.Either[error, []TermCheck] {
 }
 
 // CheckTerms looks up every unique ontology term of State.Rows in the
-// annotation service and returns the IDs of the obsolete terms. Unknown terms
+// annotation service and returns the set of obsolete term IDs. Unknown terms
 // are reported together. Other RPC errors stop at once.
-func CheckTerms(s State) IOE.IOEither[error, []string] {
+func CheckTerms(s State) IOE.IOEither[error, mapset.Set[string]] {
 	return F.Pipe6(
 		s,
 		stateL.Rows.Get,
@@ -142,6 +175,6 @@ func CheckTerms(s State) IOE.IOEither[error, []string] {
 		A.Uniq(F.Identity[TermRef]),
 		traverseSeq(s.checkOneTerm),
 		IOE.ChainEitherK(requireKnownTerms),
-		IOE.Map[error](F.Flow2(A.Filter(isObsoleteTerm), A.Map(termCheckID.Get))),
+		IOE.Map[error](F.Flow3(A.Filter(isObsoleteTerm), A.Map(termCheckID.Get), toSet)),
 	)
 }

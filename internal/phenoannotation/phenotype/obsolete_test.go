@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	mapset "github.com/deckarep/golang-set/v3"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -52,9 +53,9 @@ func TestCheckTermsFindsObsoleteTerms(t *testing.T) {
 
 	got, err := force(CheckTerms(st))
 	check(t, err)
-	want := []string{"DDPHENO:0000345", "DDENVIR:0000046"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("obsolete = %v, want %v", got, want)
+	want := []string{"DDENVIR:0000046", "DDPHENO:0000345"}
+	if !slices.Equal(mapset.Sorted(got), want) {
+		t.Fatalf("obsolete = %v, want %v", mapset.Sorted(got), want)
 	}
 	if len(annoSrv.tagReqs) != 4 {
 		t.Fatalf("GetAnnotationTag called %d times, want 4 unique terms", len(annoSrv.tagReqs))
@@ -126,7 +127,7 @@ func TestLoadRowsSkipsObsoleteRows(t *testing.T) {
 	st.Stock = stockClient
 	st.Anno = annoClient
 	st.Rows = obsoleteFixtureRows()
-	st.Obsolete = []string{"DDPHENO:0000345", "DDENVIR:0000046"}
+	st.Obsolete = mapset.NewSet("DDPHENO:0000345", "DDENVIR:0000046")
 
 	got, err := force(LoadRows(st))
 	check(t, err)
@@ -135,7 +136,7 @@ func TestLoadRowsSkipsObsoleteRows(t *testing.T) {
 		"DDPHENO:0000345",
 		"",
 		"DDENVIR:0000046",
-		"DDPHENO:0000345 DDENVIR:0000046",
+		"DDENVIR:0000046 DDPHENO:0000345",
 	}
 	for i, p := range got {
 		if p.Status != wantStatus[i] || p.ObsoleteTerms != wantTerms[i] {
@@ -152,7 +153,7 @@ func TestLoadDryRunMarksObsoleteRows(t *testing.T) {
 	st.Options.DryRun = true
 	st.Options.AnnoPort = "1"
 	st.Rows = obsoleteFixtureRows()
-	st.Obsolete = []string{"DDPHENO:0000345", "DDENVIR:0000046"}
+	st.Obsolete = mapset.NewSet("DDPHENO:0000345", "DDENVIR:0000046")
 
 	got, err := force(Load(st))
 	check(t, err)

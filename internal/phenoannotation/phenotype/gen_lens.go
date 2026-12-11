@@ -10,6 +10,7 @@ import (
 	__lens_option "github.com/IBM/fp-go/v2/optics/lens/option"
 	__prism "github.com/IBM/fp-go/v2/optics/prism"
 	__option "github.com/IBM/fp-go/v2/option"
+	mapset "github.com/deckarep/golang-set/v3"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	objstore "github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
@@ -2074,7 +2075,7 @@ type StateLenses struct {
 	Stock    __lens.Lens[State, stockpb.StockServiceClient]
 	Anno     __lens.Lens[State, annopb.TaggedAnnotationServiceClient]
 	Rows     __lens.Lens[State, []Record]
-	Obsolete __lens.Lens[State, []string]
+	Obsolete __lens.Lens[State, mapset.Set[string]]
 	Report   __lens.Lens[State, []Planned]
 	// optional fields
 	ContextO __lens_option.LensO[State, context.Context]
@@ -2092,7 +2093,7 @@ type StateRefLenses struct {
 	Stock    __lens.Lens[*State, stockpb.StockServiceClient]
 	Anno     __lens.Lens[*State, annopb.TaggedAnnotationServiceClient]
 	Rows     __lens.Lens[*State, []Record]
-	Obsolete __lens.Lens[*State, []string]
+	Obsolete __lens.Lens[*State, mapset.Set[string]]
 	Report   __lens.Lens[*State, []Planned]
 	// optional fields
 	ContextO __lens_option.LensO[*State, context.Context]
@@ -2109,7 +2110,7 @@ type StatePrisms struct {
 	Stock    __prism.Prism[State, stockpb.StockServiceClient]
 	Anno     __prism.Prism[State, annopb.TaggedAnnotationServiceClient]
 	Rows     __prism.Prism[State, []Record]
-	Obsolete __prism.Prism[State, []string]
+	Obsolete __prism.Prism[State, mapset.Set[string]]
 	Report   __prism.Prism[State, []Planned]
 }
 
@@ -2123,7 +2124,7 @@ type StateRefPrisms struct {
 	Stock    __prism.Prism[*State, stockpb.StockServiceClient]
 	Anno     __prism.Prism[*State, annopb.TaggedAnnotationServiceClient]
 	Rows     __prism.Prism[*State, []Record]
-	Obsolete __prism.Prism[*State, []string]
+	Obsolete __prism.Prism[*State, mapset.Set[string]]
 	Report   __prism.Prism[*State, []Planned]
 }
 
@@ -2163,8 +2164,8 @@ func MakeStateLenses() StateLenses {
 		"State.Rows",
 	)
 	lensObsolete := __lens.MakeLensWithName(
-		func(s State) []string { return s.Obsolete },
-		func(s State, v []string) State { s.Obsolete = v; return s },
+		func(s State) mapset.Set[string] { return s.Obsolete },
+		func(s State, v mapset.Set[string]) State { s.Obsolete = v; return s },
 		"State.Obsolete",
 	)
 	lensReport := __lens.MakeLensWithName(
@@ -2227,8 +2228,8 @@ func MakeStateRefLenses() StateRefLenses {
 		"(*State).Rows",
 	)
 	lensObsolete := __lens.MakeLensRefWithName(
-		func(s *State) []string { return s.Obsolete },
-		func(s *State, v []string) *State { s.Obsolete = v; return s },
+		func(s *State) mapset.Set[string] { return s.Obsolete },
+		func(s *State, v mapset.Set[string]) *State { s.Obsolete = v; return s },
 		"(*State).Obsolete",
 	)
 	lensReport := __lens.MakeLensRefWithName(
@@ -2304,8 +2305,8 @@ func MakeStatePrisms() StatePrisms {
 		"State.Rows",
 	)
 	_prismObsolete := __prism.MakePrismWithName(
-		func(s State) __option.Option[[]string] { return __option.Some(s.Obsolete) },
-		func(v []string) State {
+		func(s State) __option.Option[mapset.Set[string]] { return __option.Some(s.Obsolete) },
+		func(v mapset.Set[string]) State {
 			return State{Obsolete: v}
 		},
 		"State.Obsolete",
@@ -2378,8 +2379,8 @@ func MakeStateRefPrisms() StateRefPrisms {
 		"State.Rows",
 	)
 	_prismObsolete := __prism.MakePrismWithName(
-		func(s *State) __option.Option[[]string] { return __option.Some(s.Obsolete) },
-		func(v []string) *State {
+		func(s *State) __option.Option[mapset.Set[string]] { return __option.Some(s.Obsolete) },
+		func(v mapset.Set[string]) *State {
 			return &State{Obsolete: v}
 		},
 		"State.Obsolete",
