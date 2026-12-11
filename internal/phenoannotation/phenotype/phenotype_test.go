@@ -12,15 +12,19 @@ import (
 	"strings"
 	"testing"
 
+	"buf.build/go/protovalidate"
 	E "github.com/IBM/fp-go/v2/either"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
-	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
-	"golang.org/x/exp/collection/set"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 const testCurator = "robert-dodson@northwestern.edu"
+
+var recordHeader = []string{
+	"strain_id", "descriptor", "pheno_id", "assay_id", "env_id",
+	"note", "pmid", "assigned_by",
+}
 
 func check(t *testing.T, err error) {
 	t.Helper()
@@ -218,7 +222,7 @@ func TestReadRowsRejects(t *testing.T) {
 		content string
 		want    string
 	}{
-		{"bad header", "a,b,c\n1,2,3\n", "unexpected CSV header"},
+		{"bad header", "a,b,c\n1,2,3\n", "no such column"},
 		{
 			"bad strain_id",
 			hdr + "\nBAD,axeA2,DDPHENO:0001068,,,,38378453," + testCurator + "\n",
@@ -415,486 +419,134 @@ func TestCheckStrainsStopsOnInternal(t *testing.T) {
 	}
 }
 
-func TestResolveTerms(t *testing.T) {
-	stockSrv := &fakeStockServer{}
-	annoSrv := &fakeAnnoServer{
-		tags: map[string]*annopb.AnnotationTag{
-			termKey(ontoPhenotype, "DDPHENO:0001068"): {
-				Id: "DDPHENO:0001068", Name: "decreased cell motility", Ontology: ontoPhenotype,
-			},
-			termKey(ontoAssay, "DDASSAY:0000007"): {
-				Id: "DDASSAY:0000007", Name: "chemotaxis assay", Ontology: ontoAssay,
-			},
-			termKey(ontoEnv, "DDENVIR:0000002"): {
-				Id: "DDENVIR:0000002", Name: "old env", Ontology: ontoEnv, IsObsolete: true,
-			},
-		},
+func TestNewPhenotypeRequest(t *testing.T) {
+	full := Record{
+		StrainID:   "DBS0000001",
+		PhenoID:    "DDPHENO:0001068",
+		AssayID:    "DDASSAY:0000007",
+		EnvID:      "DDENVIR:0000002",
+		Note:       "short note",
+		PMID:       "38378453",
+		AssignedBy: testCurator,
 	}
-	stockClient, annoClient := dialFakeClients(t, stockSrv, annoSrv)
-
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
-	st.Stock = stockClient
-	st.Anno = annoClient
-	st.Rows = []Record{
-		{PhenoID: "DDPHENO:0001068", AssayID: "DDASSAY:0000007", EnvID: ""},
-		{PhenoID: "DDPHENO:0001068", AssayID: "DDASSAY:0000007", EnvID: ""},
+	req := newPhenotypeRequest(full)
+	check(t, protovalidate.Validate(req))
+	if req.GetData().GetType() != phenotypeResourceType {
+		t.Fatalf("type = %q, want %q", req.GetData().GetType(), phenotypeResourceType)
 	}
-
-	labels, err := force(ResolveTerms(st))
-	check(t, err)
-	if len(labels) != 2 ||
-		labels[termKey(ontoPhenotype, "DDPHENO:0001068")] != "decreased cell motility" ||
-		labels[termKey(ontoAssay, "DDASSAY:0000007")] != "chemotaxis assay" {
-		t.Fatalf("unexpected labels: %+v", labels)
-	}
-	if annoSrv.tagCalls != 2 {
-		t.Fatalf("GetAnnotationTag called %d times, want 2", annoSrv.tagCalls)
-	}
-
-	st.Rows = []Record{
-		{PhenoID: "DDPHENO:0001068", AssayID: "DDASSAY:0000007", EnvID: "DDENVIR:0000002"},
-	}
-	_, err = force(ResolveTerms(st))
-	if !errors.Is(err, errBadTerms) {
-		t.Fatalf("obsolete env term: got %v, want %v", err, errBadTerms)
-	}
-	if !strings.Contains(err.Error(), "Dicty Environment DDENVIR:0000002") {
-		t.Fatalf("error %q missing bad term label", err.Error())
-	}
-}
-
-func TestNextRankCountsDictyAnnotation(t *testing.T) {
-	if got := nextRank(nil); got != 0 {
-		t.Fatalf("empty nextRank = %d, want 0", got)
-	}
-
-	onlyRankZeroNote := []*annopb.TaggedAnnotationCollection_Data{
-		{
-			Attributes: &annopb.TaggedAnnotationAttributes{
-				EntryId:  "DBS0000001",
-				Ontology: ontoDictyAnno,
-				Tag:      tagPublicNote,
-				Value:    "strain note",
-				Rank:     0,
-			},
-		},
-	}
-	if got := nextRank(onlyRankZeroNote); got != 1 {
-		t.Fatalf("rank 0 public note nextRank = %d, want 1", got)
-	}
-
-	annos := []*annopb.TaggedAnnotationCollection_Data{
-		{
-			Attributes: &annopb.TaggedAnnotationAttributes{
-				EntryId: "DBS0000001", Ontology: ontoPhenotype, Tag: "decreased motility", Rank: 2,
-			},
-		},
-		{
-			Attributes: &annopb.TaggedAnnotationAttributes{
-				EntryId: "DBS0000001", Ontology: ontoDictyAnno, Tag: tagPublicNote, Rank: 5,
-			},
-		},
-		{
-			Attributes: &annopb.TaggedAnnotationAttributes{
-				EntryId: "DBS0000001", Ontology: ontoDictyAnno, Tag: "synonym", Rank: 9,
-			},
-		},
-		{
-			Attributes: &annopb.TaggedAnnotationAttributes{
-				EntryId:    "DBS0000001",
-				Ontology:   ontoDictyAnno,
-				Tag:        "synonym",
-				Rank:       20,
-				IsObsolete: true,
-			},
-		},
-	}
-	if got := nextRank(annos); got != 10 {
-		t.Fatalf("nextRank = %d, want 10", got)
-	}
-}
-
-func TestActivePhenoKeysIgnoresObsoleteAndOtherOntologies(t *testing.T) {
-	annos := []*annopb.TaggedAnnotationCollection_Data{
-		{
-			Attributes: &annopb.TaggedAnnotationAttributes{
-				EntryId: "DBS0000001", Ontology: ontoPhenotype, Tag: "decreased cell motility",
-			},
-		},
-		{
-			Attributes: &annopb.TaggedAnnotationAttributes{
-				EntryId: "DBS0000001", Ontology: ontoPhenotype, Tag: "old pheno", IsObsolete: true,
-			},
-		},
-		{
-			Attributes: &annopb.TaggedAnnotationAttributes{
-				EntryId: "DBS0000001", Ontology: ontoAssay, Tag: "chemotaxis assay",
-			},
-		},
-	}
-	got := activePhenoKeys("DBS0000001", annos)
-	want := []PhenoKey{{StrainID: "DBS0000001", PhenoTerm: "decreased cell motility"}}
-	if !slices.Equal(got, want) {
-		t.Fatalf("activePhenoKeys = %+v, want %+v", got, want)
-	}
-}
-
-func TestBuildPlanSkipsExisting(t *testing.T) {
-	labels := map[string]string{
-		termKey(ontoPhenotype, "DDPHENO:0000001"): "pheno A",
-		termKey(ontoPhenotype, "DDPHENO:0000002"): "pheno B",
-		termKey(ontoPhenotype, "DDPHENO:0000003"): "pheno C",
-	}
-	rowA := Record{
-		StrainID: "DBS0000001",
-		PhenoID:  "DDPHENO:0000001",
-		AssayID:  "DDASSAY:0000007",
-		PMID:     "999",
-	}
-	rowB := Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000002", PMID: "222"}
-	rowC := Record{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000003", PMID: "333"}
-	existing := Existing{
-		Phenos:    set.Of(PhenoKey{StrainID: "DBS0000001", PhenoTerm: "pheno A"}),
-		NextRanks: map[string]int64{"DBS0000001": 3},
-	}
-
-	plan := BuildPlan([]Record{rowA, rowB, rowC}, labels, existing)
-	if len(plan) != 3 {
-		t.Fatalf("len(plan) = %d, want 3", len(plan))
-	}
-	wantStatuses := []string{statusSkipped, statusCreated, statusCreated}
-	wantRanks := []int64{0, 3, 0}
-	for i := range plan {
-		if plan[i].Status != wantStatuses[i] || plan[i].Rank != wantRanks[i] {
-			t.Fatalf(
-				"row %d: got (%s, %d), want (%s, %d)",
-				i, plan[i].Status, plan[i].Rank, wantStatuses[i], wantRanks[i],
-			)
-		}
-	}
-}
-
-func TestBuildPlanRanksPerStrain(t *testing.T) {
-	labels := map[string]string{
-		termKey(ontoPhenotype, "DDPHENO:0000001"): "p1",
-		termKey(ontoPhenotype, "DDPHENO:0000002"): "p2",
-		termKey(ontoPhenotype, "DDPHENO:0000003"): "p3",
-		termKey(ontoPhenotype, "DDPHENO:0000004"): "p4",
-	}
-	rows := []Record{
-		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000001", PMID: "1"},
-		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000002", PMID: "2"},
-		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000003", PMID: "3"},
-		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000004", PMID: "4"},
-	}
-	existing := Existing{
-		NextRanks: map[string]int64{
-			"DBS0000001": 5,
-			"DBS0000002": 1,
-		},
-	}
-	plan := BuildPlan(rows, labels, existing)
-	wantRanks := []int64{5, 1, 6, 2}
-	for i, w := range wantRanks {
-		if plan[i].Rank != w || plan[i].Status != statusCreated {
-			t.Fatalf("row %d: got (%s, %d), want (created, %d)", i, plan[i].Status, plan[i].Rank, w)
-		}
-	}
-}
-
-func TestReadExistingFollowsCursor(t *testing.T) {
-	annoSrv := &fakeAnnoServer{
-		listAnnoFn: func(req *annopb.ListParameters) (*annopb.TaggedAnnotationCollection, error) {
-			entryID := parseFilterEntryID(req.GetFilter())
-			if entryID == "DBS0000002" {
-				return nil, status.Error(codes.NotFound, "none")
-			}
-			if req.GetCursor() == 0 {
-				return &annopb.TaggedAnnotationCollection{
-					Data: []*annopb.TaggedAnnotationCollection_Data{
-						{
-							Attributes: &annopb.TaggedAnnotationAttributes{
-								EntryId:  "DBS0000001",
-								Ontology: ontoPhenotype,
-								Tag:      "pheno A",
-								Rank:     1,
-							},
-						},
-					},
-					Meta: &annopb.Meta{Limit: 100, NextCursor: 7},
-				}, nil
-			}
-			if req.GetCursor() == 7 {
-				return &annopb.TaggedAnnotationCollection{
-					Data: []*annopb.TaggedAnnotationCollection_Data{
-						{
-							Attributes: &annopb.TaggedAnnotationAttributes{
-								EntryId:  "DBS0000001",
-								Ontology: ontoPhenotype,
-								Tag:      "pheno B",
-								Rank:     4,
-							},
-						},
-					},
-					Meta: &annopb.Meta{Limit: 100, NextCursor: 0},
-				}, nil
-			}
-			return nil, status.Errorf(
-				codes.InvalidArgument,
-				"unexpected cursor %d",
-				req.GetCursor(),
-			)
-		},
-	}
-	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
-
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
-	st.Stock = stockClient
-	st.Anno = annoClient
-	st.Rows = []Record{
-		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000001", PMID: "111"},
-		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000002", PMID: "222"},
-	}
-
-	got, err := force(ReadExisting(st))
-	check(t, err)
-
-	if got.NextRanks["DBS0000001"] != 5 {
-		t.Fatalf("DBS0000001 NextRank = %d, want 5", got.NextRanks["DBS0000001"])
-	}
-	wantPhenos := set.Of(
-		PhenoKey{StrainID: "DBS0000001", PhenoTerm: "pheno A"},
-		PhenoKey{StrainID: "DBS0000001", PhenoTerm: "pheno B"},
-	)
-	if !got.Phenos.Equal(wantPhenos) {
-		t.Fatalf("Phenos = %v, want %v", got.Phenos, wantPhenos)
-	}
-	if got.NextRanks["DBS0000002"] != 0 {
-		t.Fatalf("DBS0000002 NextRank = %d, want 0", got.NextRanks["DBS0000002"])
-	}
-}
-
-func assertAnnoReq(
-	t *testing.T,
-	req *annopb.NewTaggedAnnotation,
-	entryID string,
-	rank int64,
-	onto, tag, val string,
-) {
-	t.Helper()
 	attrs := req.GetData().GetAttributes()
-	got := [7]any{
-		req.GetData().GetType(), attrs.GetEntryId(), attrs.GetRank(),
-		attrs.GetCreatedBy(), attrs.GetOntology(), attrs.GetTag(), attrs.GetValue(),
+	got := [7]string{
+		attrs.GetEntryId(), attrs.GetPhenotype(), attrs.GetPubmedId(),
+		attrs.GetEnvironment(), attrs.GetAssay(), attrs.GetNote(), attrs.GetCreatedBy(),
 	}
-	want := [7]any{annoResourceType, entryID, rank, testCurator, onto, tag, val}
+	want := [7]string{
+		"DBS0000001", "DDPHENO_0001068", "38378453",
+		"DDENVIR_0000002", "DDASSAY_0000007", "short note", testCurator,
+	}
 	if got != want {
-		t.Fatalf("req = %v, want %v", got, want)
+		t.Fatalf("attrs = %v, want %v", got, want)
+	}
+
+	minimal := Record{
+		StrainID:   "DBS0000002",
+		PhenoID:    "DDPHENO:0000151",
+		PMID:       "37010470",
+		AssignedBy: testCurator,
+	}
+	minReq := newPhenotypeRequest(minimal)
+	check(t, protovalidate.Validate(minReq))
+	minAttrs := minReq.GetData().GetAttributes()
+	if minAttrs.GetEnvironment() != "" || minAttrs.GetAssay() != "" || minAttrs.GetNote() != "" {
+		t.Fatalf("minimal optional fields should be empty: %+v", minAttrs)
 	}
 }
 
-func TestAnnotationRequests(t *testing.T) {
-	full := Planned{
-		Record: Record{
-			StrainID:   "DBS0000001",
-			PhenoID:    "DDPHENO:0001068",
-			AssayID:    "DDASSAY:0000007",
-			EnvID:      "DDENVIR:0000002",
-			Note:       "short note",
-			PMID:       "38378453",
-			AssignedBy: testCurator,
+func TestLoadRowsMarksAlreadyExistsAsSkipped(t *testing.T) {
+	annoSrv := &fakeAnnoServer{
+		existing: map[string]bool{
+			fakePhenoKey("DBS0000001", "DDPHENO_0001068", "38378453"): true,
 		},
-		Rank:   3,
-		Status: statusCreated,
+		nextRank: map[string]int64{"DBS0000001": 1},
 	}
-	reqs := annotationRequests(full)
-	if len(reqs) != 5 {
-		t.Fatalf("full row len(reqs) = %d, want 5", len(reqs))
-	}
-	want := []struct{ onto, tag, val string }{
-		{ontoPhenotype, "DDPHENO:0001068", termNoValue},
-		{ontoAssay, "DDASSAY:0000007", termNoValue},
-		{ontoEnv, "DDENVIR:0000002", termNoValue},
-		{ontoDictyAnno, tagPubmedID, "38378453"},
-		{ontoDictyAnno, tagPublicNote, "short note"},
-	}
-	for i, w := range want {
-		assertAnnoReq(t, reqs[i], "DBS0000001", 3, w.onto, w.tag, w.val)
-	}
-
-	minimal := Planned{
-		Record: Record{
-			StrainID:   "DBS0000002",
-			PhenoID:    "DDPHENO:0000151",
-			PMID:       "37010470",
-			AssignedBy: testCurator,
-		},
-		Rank:   0,
-		Status: statusCreated,
-	}
-	minReqs := annotationRequests(minimal)
-	if len(minReqs) != 2 {
-		t.Fatalf("minimal row len(reqs) = %d, want 2", len(minReqs))
-	}
-}
-
-func TestCreateRowPurgesOnGroupFailure(t *testing.T) {
-	annoSrv := &fakeAnnoServer{failCreateGroup: true}
 	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
 
 	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
 	st.Stock = stockClient
 	st.Anno = annoClient
-
-	row := Planned{
-		Record: Record{
-			StrainID:   "DBS0000001",
-			PhenoID:    "DDPHENO:0001068",
-			AssayID:    "DDASSAY:0000007",
-			EnvID:      "DDENVIR:0000002",
-			Note:       "a note",
-			PMID:       "38378453",
-			AssignedBy: testCurator,
-		},
-		Rank:   3,
-		Status: statusCreated,
-	}
-	_, err := force(st.createRow(row))
-	if err == nil || !strings.Contains(err.Error(), "load DBS0000001 rank 3") {
-		t.Fatalf("got %v, want error containing 'load DBS0000001 rank 3'", err)
-	}
-	if annoSrv.createAnnoCalls != 5 {
-		t.Fatalf("createAnnoCalls = %d, want 5", annoSrv.createAnnoCalls)
-	}
-	if len(annoSrv.deletedReqs) != 5 {
-		t.Fatalf("deletedReqs = %d, want 5", len(annoSrv.deletedReqs))
-	}
-	for _, del := range annoSrv.deletedReqs {
-		if !del.GetPurge() {
-			t.Fatalf("delete request %+v did not set Purge=true", del)
-		}
-	}
-	if len(annoSrv.groups) != 0 || len(annoSrv.annos) != 0 {
-		t.Fatalf("leftover state: groups=%d annos=%d", len(annoSrv.groups), len(annoSrv.annos))
-	}
-}
-
-func TestCreateRowPurgesOnMidRowFailure(t *testing.T) {
-	annoSrv := &fakeAnnoServer{failCreateAnnoAt: 4}
-	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
-
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
-	st.Stock = stockClient
-	st.Anno = annoClient
-
-	row := Planned{
-		Record: Record{
-			StrainID:   "DBS0000001",
-			PhenoID:    "DDPHENO:0001068",
-			AssayID:    "DDASSAY:0000007",
-			EnvID:      "DDENVIR:0000002",
-			Note:       "a note",
-			PMID:       "38378453",
-			AssignedBy: testCurator,
-		},
-		Rank:   3,
-		Status: statusCreated,
-	}
-	st.Plan = []Planned{
-		row,
+	st.Rows = []Record{
 		{
-			Record: Record{
-				StrainID:   "DBS0000002",
-				PhenoID:    "DDPHENO:0000151",
-				PMID:       "37010470",
-				AssignedBy: testCurator,
-			},
-			Rank:   0,
-			Status: statusCreated,
+			StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068",
+			PMID: "38378453", AssignedBy: testCurator,
+		},
+		{
+			StrainID: "DBS0000001", PhenoID: "DDPHENO:0000151",
+			PMID: "37010470", AssignedBy: testCurator,
 		},
 	}
 
-	_, err := force(LoadPlan(st))
-	if err == nil || !strings.Contains(err.Error(), "load DBS0000001 rank 3") {
-		t.Fatalf("got %v, want error containing 'load DBS0000001 rank 3'", err)
+	got, err := force(LoadRows(st))
+	check(t, err)
+	if len(got) != 2 {
+		t.Fatalf("len(report) = %d, want 2", len(got))
 	}
-	if annoSrv.createAnnoCalls != 4 {
-		t.Fatalf("createAnnoCalls = %d, want 4", annoSrv.createAnnoCalls)
+	if got[0].Status != statusSkipped || got[0].Rank != 0 || got[0].GroupID != "" {
+		t.Fatalf("row 0 = %+v, want skipped", got[0])
 	}
-	if annoSrv.createGroupCalls != 0 {
-		t.Fatalf("createGroupCalls = %d, want 0", annoSrv.createGroupCalls)
-	}
-	var purgedIDs []string
-	for _, del := range annoSrv.deletedReqs {
-		if !del.GetPurge() {
-			t.Fatalf("delete request %+v did not set Purge=true", del)
-		}
-		purgedIDs = append(purgedIDs, del.GetId())
-	}
-	wantPurged := []string{"anno-1", "anno-2", "anno-3"}
-	if !slices.Equal(purgedIDs, wantPurged) {
-		t.Fatalf("purgedIDs = %v, want %v", purgedIDs, wantPurged)
-	}
-	if len(annoSrv.annos) != 0 {
-		t.Fatalf("leftover annos = %d, want 0", len(annoSrv.annos))
+	if got[1].Status != statusCreated || got[1].Rank != 1 || got[1].GroupID != "grp-1" {
+		t.Fatalf("row 1 = %+v, want created rank 1 grp-1", got[1])
 	}
 }
 
-func TestLoadSkipsDialWhenNothingToCreate(t *testing.T) {
+func TestLoadRowsStopsOnNonDuplicateError(t *testing.T) {
+	annoSrv := &fakeAnnoServer{
+		failAt:  1,
+		failErr: status.Error(codes.NotFound, "unknown term"),
+	}
+	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+
 	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Stock = stockClient
+	st.Anno = annoClient
+	st.Rows = []Record{
+		{
+			StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068",
+			PMID: "38378453", AssignedBy: testCurator,
+		},
+		{
+			StrainID: "DBS0000002", PhenoID: "DDPHENO:0000151",
+			PMID: "37010470", AssignedBy: testCurator,
+		},
+	}
+
+	_, err := force(LoadRows(st))
+	if err == nil || !strings.Contains(err.Error(), "load DBS0000001 DDPHENO:0001068") {
+		t.Fatalf("got %v, want error containing 'load DBS0000001 DDPHENO:0001068'", err)
+	}
+	if len(annoSrv.createReqs) != 1 {
+		t.Fatalf("createReqs = %d, want 1", len(annoSrv.createReqs))
+	}
+}
+
+func TestLoadDryRunSkipsDial(t *testing.T) {
+	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st.Options.DryRun = true
 	st.Options.AnnoHost = "127.0.0.1"
 	st.Options.AnnoPort = "1"
-	st.Plan = []Planned{
-		{
-			Record: Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
-			Rank:   0,
-			Status: statusSkipped,
-		},
+	st.Rows = []Record{
+		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
+		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000151", PMID: "222"},
 	}
 
 	got, err := force(Load(st))
 	check(t, err)
-	if len(got.Report) != 1 || got.Report[0].Status != statusSkipped {
-		t.Fatalf("unexpected report: %+v", got.Report)
+	if len(got.Report) != 2 ||
+		got.Report[0].Status != statusWouldCreate ||
+		got.Report[1].Status != statusWouldCreate {
+		t.Fatalf("unexpected dry-run report: %+v", got.Report)
 	}
 }
 
-func TestLoadPlanDryRun(t *testing.T) {
-	annoSrv := &fakeAnnoServer{}
-	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
-
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
-	st.Options.DryRun = true
-	st.Stock = stockClient
-	st.Anno = annoClient
-	st.Plan = []Planned{
-		{
-			Record: Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
-			Rank:   0,
-			Status: statusCreated,
-		},
-		{
-			Record: Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0000151", PMID: "222"},
-			Rank:   0,
-			Status: statusSkipped,
-		},
-	}
-
-	got, err := force(LoadPlan(st))
-	check(t, err)
-	if len(got) != 2 || got[0].Status != statusWouldCreate || got[1].Status != statusSkipped {
-		t.Fatalf("dry run report = %+v", got)
-	}
-	if annoSrv.createAnnoCalls != 0 || annoSrv.createGroupCalls != 0 {
-		t.Fatalf(
-			"dry run made RPC calls: annos=%d groups=%d",
-			annoSrv.createAnnoCalls,
-			annoSrv.createGroupCalls,
-		)
-	}
-}
-
-func TestLoadPlanStopsOnCancel(t *testing.T) {
+func TestLoadRowsStopsOnCancel(t *testing.T) {
 	annoSrv := &fakeAnnoServer{}
 	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
 
@@ -904,20 +556,16 @@ func TestLoadPlanStopsOnCancel(t *testing.T) {
 	st.Context = ctx
 	st.Stock = stockClient
 	st.Anno = annoClient
-	st.Plan = []Planned{
-		{
-			Record: Record{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
-			Rank:   0,
-			Status: statusCreated,
-		},
+	st.Rows = []Record{
+		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
 	}
 
-	_, err := force(LoadPlan(st))
+	_, err := force(LoadRows(st))
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v, want context.Canceled", err)
 	}
-	if annoSrv.createAnnoCalls != 0 {
-		t.Fatalf("createAnnoCalls = %d, want 0", annoSrv.createAnnoCalls)
+	if len(annoSrv.createReqs) != 0 {
+		t.Fatalf("createReqs = %d, want 0", len(annoSrv.createReqs))
 	}
 }
 
@@ -965,30 +613,10 @@ func newIdempotencyFixture(t *testing.T) (*fakeAnnoServer, string, string) {
 		known: map[string]bool{"DBS0000001": true, "DBS0000002": true},
 	}
 	annoSrv := &fakeAnnoServer{
-		tags: map[string]*annopb.AnnotationTag{
-			termKey(ontoPhenotype, "DDPHENO:0001068"): {
-				Id: "DDPHENO:0001068", Name: "decreased cell motility", Ontology: ontoPhenotype,
-			},
-			termKey(ontoPhenotype, "DDPHENO:0000151"): {
-				Id: "DDPHENO:0000151", Name: "abolished aggregation", Ontology: ontoPhenotype,
-			},
-			termKey(ontoAssay, "DDASSAY:0000007"): {
-				Id: "DDASSAY:0000007", Name: "chemotaxis assay", Ontology: ontoAssay,
-			},
+		existing: map[string]bool{
+			fakePhenoKey("DBS0000001", "DDPHENO_0001068", "38378453"): true,
 		},
-		annos: []*annopb.TaggedAnnotation_Data{
-			{
-				Id:   "existing-1",
-				Type: annoResourceType,
-				Attributes: &annopb.TaggedAnnotationAttributes{
-					EntryId:  "DBS0000001",
-					Ontology: ontoPhenotype,
-					Tag:      "decreased cell motility",
-					Value:    "novalue",
-					Rank:     0,
-				},
-			},
-		},
+		nextRank: map[string]int64{"DBS0000001": 1},
 	}
 	host, port := startFakeServers(t, stockSrv, annoSrv)
 	return annoSrv, host, port
@@ -1111,11 +739,7 @@ func TestDryRunWritesReport(t *testing.T) {
 	if len(rows) != 3 || rows[1][6] != statusWouldCreate || rows[2][6] != statusWouldCreate {
 		t.Fatalf("unexpected dry-run report: %v", rows)
 	}
-	if annoSrv.createAnnoCalls != 0 || annoSrv.createGroupCalls != 0 {
-		t.Fatalf(
-			"dry run called write RPCs: annos=%d groups=%d",
-			annoSrv.createAnnoCalls,
-			annoSrv.createGroupCalls,
-		)
+	if len(annoSrv.createReqs) != 0 {
+		t.Fatalf("dry run called CreatePhenotype %d times", len(annoSrv.createReqs))
 	}
 }

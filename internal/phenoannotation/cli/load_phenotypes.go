@@ -42,12 +42,11 @@ func toPhenotypeOptions(c *cli.Command) phenotype.Options {
 
 // RunLoadPhenotypes is the action of the load-phenotypes subcommand. It
 // validates options, initializes S3/MinIO when in bucket mode, reads and
-// validates phenotype.csv and created-strain.csv, checks strains and ontology
-// terms, reads existing phenotypes, builds the append-and-skip plan, loads
-// phenotype groups (or marks would-create in dry-run mode), publishes the
-// report CSV, and prints the summary.
+// validates phenotype.csv and created-strain.csv, checks that strains exist,
+// loads phenotypes via CreatePhenotype (or marks would-create in dry-run mode),
+// publishes the report CSV, and prints the summary.
 func RunLoadPhenotypes(ctx context.Context, c *cli.Command) error {
-	return F.Pipe13(
+	return F.Pipe12(
 		phenotype.State{},
 		IOE.Of[error, phenotype.State],
 		IOE.LetTo[error](phenotypeStateL.Context.Set, ctx),
@@ -56,7 +55,6 @@ func RunLoadPhenotypes(ctx context.Context, c *cli.Command) error {
 		IOE.Chain(phenotype.EnsureStore),
 		IOE.Bind(phenotypeStateL.Rows.Set, phenotype.ReadRows),
 		IOE.Chain(phenotype.Prepare),
-		IOE.Map[error](phenotype.BuildPlanState),
 		IOE.Chain(phenotype.Load),
 		IOE.Chain(phenotype.Publish),
 		IOE.ChainFirstIOK[error](phenotype.PrintSummary),

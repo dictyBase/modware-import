@@ -20,6 +20,7 @@ import (
 
 // InventoryMockStockClient
 type InventoryMockStockClient struct {
+	stock.StockServiceClient
 	mock.Mock
 }
 
@@ -147,6 +148,7 @@ func (m *InventoryMockStockClient) RemoveStock(
 
 // InventoryMockAnnotationClient
 type InventoryMockAnnotationClient struct {
+	annotation.TaggedAnnotationServiceClient
 	mock.Mock
 }
 
