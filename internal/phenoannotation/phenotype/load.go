@@ -13,6 +13,7 @@ import (
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
+	MO "github.com/dictyBase/fp-go-loom/matchopt"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
@@ -31,6 +32,21 @@ var (
 	isSkippedRow   = F.Flow2(plannedL.Status.Get, predord.StrEq(statusSkipped))
 	isCreatedRow   = F.Flow2(plannedL.Status.Get, predord.StrEq(statusCreated))
 	needsWriteConn = P.Not(stateDryRun.Get)
+
+	// Domain error predicates for CreatePhenotype responses. An ontology term
+	// is never deleted, only made obsolete, so NOT_FOUND means obsolete term.
+	isDuplicatePhenotype = isAlreadyExists
+	isObsoleteTerm       = isNotFound
+
+	// selectPhenoErrorHandler dispatches a CreatePhenotype error to its
+	// row outcome handler.
+	selectPhenoErrorHandler = MO.Match(
+		failLoadRow,
+		A.From(
+			MO.Const(isDuplicatePhenotype, markSkipped),
+			MO.Const(isObsoleteTerm, markObsolete),
+		),
+	)
 
 	groupItemRank = F.Flow2(
 		(*annopb.TaggedAnnotationGroup_Data).GetAttributes,
@@ -90,12 +106,22 @@ func wouldCreate(r Record) Planned {
 	)
 }
 
-func loadRowErr(r Record, err error) error {
-	return fmt.Errorf(
+func failLoadRow(r Record, err error) IOE.IOEither[error, Planned] {
+	return IOE.Left[Planned](fmt.Errorf(
 		"load %s %s: %w",
 		recordL.StrainID.Get(r),
 		recordL.PhenoID.Get(r),
 		err,
+	))
+}
+
+// markSkipped records r as already present in the annotation service.
+func markSkipped(r Record, _ error) IOE.IOEither[error, Planned] {
+	return F.Pipe3(
+		Planned{},
+		plannedL.Record.Set(r),
+		plannedL.Status.Set(statusSkipped),
+		IOE.Right[error, Planned],
 	)
 }
 
@@ -114,35 +140,10 @@ func markObsolete(r Record, err error) IOE.IOEither[error, Planned] {
 	)
 }
 
-// recoverObsoleteTerm turns NOT_FOUND into an obsolete-term row. Other errors
-// stop the run.
-func recoverObsoleteTerm(r Record, err error) IOE.IOEither[error, Planned] {
-	return F.Pipe1(
-		err,
-		F.Pipe1(
-			isNotFound,
-			P.Fold(
-				F.Flow2(F.Bind1st(loadRowErr, r), IOE.Left[Planned, error]),
-				F.Bind1st(markObsolete, r),
-			),
-		),
-	)
-}
-
-// recoverPhenoError turns ALREADY_EXISTS into a skipped row and passes other
-// errors to recoverObsoleteTerm.
+// recoverPhenoError maps a CreatePhenotype error to its row outcome.
 func recoverPhenoError(r Record, err error) IOE.IOEither[error, Planned] {
-	skipped := F.Pipe2(Planned{}, plannedL.Record.Set(r), plannedL.Status.Set(statusSkipped))
-	return F.Pipe1(
-		err,
-		F.Pipe1(
-			isAlreadyExists,
-			P.Fold(
-				F.Bind1st(recoverObsoleteTerm, r),
-				F.Constant1[error](IOE.Right[error](skipped)),
-			),
-		),
-	)
+	handle := F.Pipe1(err, selectPhenoErrorHandler)
+	return handle(r, err)
 }
 
 func recordCreated(r Record, grp *annopb.TaggedAnnotationGroup) IOE.IOEither[error, Planned] {

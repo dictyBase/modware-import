@@ -99,13 +99,13 @@ The `create-strains` and `load-phenotypes` subcommands will read these files lat
 
 #### load-phenotypes
 
-The `load-phenotypes` subcommand adds phenotype annotations from `phenotype.csv` and `created-strain.csv` to the annotation service. It examines all CSV rows, all strain IDs, and all ontology terms before it writes an annotation. It then writes a `loaded-phenotype.csv` report.
+The `load-phenotypes` subcommand adds phenotype annotations from `phenotype.csv` and `created-strain.csv` to the annotation service. It examines all CSV rows and all strain IDs before it writes an annotation. It then writes a `loaded-phenotype.csv` report.
 
 The command uses the append-and-skip rule. It never removes a stored annotation from a strain. It does not write a row when the strain already has an annotation group with the same phenotype, assay, environment, and PMID. You can start the command again after a failure, and it will write only the remaining rows. Each run replaces the report file.
 
 An ontology term is never removed. It only becomes obsolete. The annotation service rejects a row that has an obsolete term. The command then sets the row status to `obsolete-term` and writes the service message to the `reason` column. The summary line shows the count of these rows as `obsolete`.
 
-In dry-run mode, the command examines all inputs, strains, and terms. It writes the report with the status `would-create`. It does not find obsolete terms. It writes no annotations to the annotation service.
+In dry-run mode, the command examines all inputs and strains. It writes the report with the status `would-create`. It does not find obsolete terms. It writes no annotations to the annotation service.
 
 Use the `--dry-run` flag to do a check with no writes.
 
