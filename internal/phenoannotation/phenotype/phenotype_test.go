@@ -679,6 +679,9 @@ func TestRunTwiceIsIdempotent(t *testing.T) {
 	) {
 		t.Fatalf("unexpected run 1 summary: %q", out1)
 	}
+	if !strings.Contains(out1, "skipped strain_id=DBS0000001 pheno_id=DDPHENO:0001068") {
+		t.Fatalf("missing skipped log line in run 1: %q", out1)
+	}
 	rows1 := readCSV(t, outPath)
 	assertReportStatuses(t, rows1, statusSkipped, statusCreated, statusCreated)
 	if rows1[2][5] != "1" || rows1[3][5] != "0" {
