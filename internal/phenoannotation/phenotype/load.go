@@ -13,20 +13,18 @@ import (
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
-	mapset "github.com/deckarep/golang-set/v3"
-	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
-	"github.com/dictyBase/fp-go-loom/strutils"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 )
 
 const (
 	loadedTemplate   = "loaded strain_id={{.Record.StrainID}} rank={{.Rank}} group_id={{.GroupID}}"
 	obsoleteTemplate = "obsolete strain_id={{.Record.StrainID}} pheno_id={{.Record.PhenoID}} " +
-		`terms={{printf "%q" .ObsoleteTerms}}`
+		`reason={{printf "%q" .Reason}}`
 )
 
 var (
@@ -84,12 +82,11 @@ func makePlanned(r Record, rank int64, status, groupID string) Planned {
 }
 
 // wouldCreate records r as a row that a live run creates.
-func wouldCreate(r Record) IOE.IOEither[error, Planned] {
-	return F.Pipe3(
+func wouldCreate(r Record) Planned {
+	return F.Pipe2(
 		Planned{},
 		plannedL.Record.Set(r),
 		plannedL.Status.Set(statusWouldCreate),
-		IOE.Of[error, Planned],
 	)
 }
 
@@ -102,14 +99,46 @@ func loadRowErr(r Record, err error) error {
 	)
 }
 
-func recoverExistingPheno(r Record, err error) IOE.IOEither[error, Planned] {
+// markObsolete records r as obsolete-term and prints one log line for it.
+// CreatePhenotype answers NOT_FOUND when a term of r is obsolete, because an
+// ontology term is never deleted, only made obsolete.
+func markObsolete(r Record, err error) IOE.IOEither[error, Planned] {
+	reason := status.Convert(err).Message()
+	return F.Pipe5(
+		Planned{},
+		plannedL.Record.Set(r),
+		plannedL.Status.Set(statusObsolete),
+		plannedL.Reason.Set(reason),
+		IO.PrintGo[Planned](obsoleteTemplate),
+		IO.Map(E.Right[error, Planned]),
+	)
+}
+
+// recoverObsoleteTerm turns NOT_FOUND into an obsolete-term row. Other errors
+// stop the run.
+func recoverObsoleteTerm(r Record, err error) IOE.IOEither[error, Planned] {
+	return F.Pipe1(
+		err,
+		F.Pipe1(
+			isNotFound,
+			P.Fold(
+				F.Flow2(F.Bind1st(loadRowErr, r), IOE.Left[Planned, error]),
+				F.Bind1st(markObsolete, r),
+			),
+		),
+	)
+}
+
+// recoverPhenoError turns ALREADY_EXISTS into a skipped row and passes other
+// errors to recoverObsoleteTerm.
+func recoverPhenoError(r Record, err error) IOE.IOEither[error, Planned] {
 	skipped := F.Pipe2(Planned{}, plannedL.Record.Set(r), plannedL.Status.Set(statusSkipped))
 	return F.Pipe1(
 		err,
 		F.Pipe1(
 			isAlreadyExists,
 			P.Fold(
-				F.Flow2(F.Bind1st(loadRowErr, r), IOE.Left[Planned, error]),
+				F.Bind1st(recoverObsoleteTerm, r),
 				F.Constant1[error](IOE.Right[error](skipped)),
 			),
 		),
@@ -121,36 +150,6 @@ func recordCreated(r Record, grp *annopb.TaggedAnnotationGroup) IOE.IOEither[err
 		makePlanned(r, groupRank(grp), statusCreated, grp.GetGroupId()),
 		IO.PrintGo[Planned](loadedTemplate),
 		IO.Map(E.Right[error, Planned]),
-	)
-}
-
-// markObsolete records r as skipped because it uses the obsolete terms and
-// prints one log line for it.
-func markObsolete(r Record, terms []string) IOE.IOEither[error, Planned] {
-	obsolete := strutils.JoinSpace(terms)
-	return F.Pipe5(
-		Planned{},
-		plannedL.Record.Set(r),
-		plannedL.Status.Set(statusObsolete),
-		plannedL.ObsoleteTerms.Set(obsolete),
-		IO.PrintGo[Planned](obsoleteTemplate),
-		IO.Map(E.Right[error, Planned]),
-	)
-}
-
-// routeRow sends r to markObsolete when it uses an obsolete term of
-// State.Obsolete, and to write otherwise.
-func (s State) routeRow(
-	write IOE.Kleisli[error, Record, Planned],
-	r Record,
-) IOE.IOEither[error, Planned] {
-	return F.Pipe2(
-		r,
-		F.Bind1st(rowObsoleteTerms, stateL.Obsolete.Get(s)),
-		F.Pipe1(
-			predarrays.IsNonEmpty[string](),
-			P.Fold(F.Flow2(F.Constant1[[]string](r), write), F.Bind1st(markObsolete, r)),
-		),
 	)
 }
 
@@ -168,19 +167,18 @@ func (s State) createPhenotype(r Record) IOE.IOEither[error, Planned] {
 			})),
 		),
 		IOE.Chain(F.Bind1st(recordCreated, r)),
-		IOE.OrElse(F.Bind1st(recoverExistingPheno, r)),
+		IOE.OrElse(F.Bind1st(recoverPhenoError, r)),
 	)
 }
 
 // LoadRows executes CreatePhenotype for each row in State.Rows sequentially,
-// marking rows with an obsolete term as obsolete without an RPC, marking
-// ALREADY_EXISTS responses as skipped, and stopping on cancel or any other
-// RPC error.
+// marking ALREADY_EXISTS responses as skipped, NOT_FOUND (obsolete term)
+// responses as obsolete-term, and stopping on cancel or any other RPC error.
 func LoadRows(s State) IOE.IOEither[error, []Planned] {
 	return F.Pipe2(
 		s,
 		stateL.Rows.Get,
-		traverseSeq(F.Bind1st(s.routeRow, s.createPhenotype)),
+		traverseSeq(s.createPhenotype),
 	)
 }
 
@@ -212,22 +210,10 @@ func (s State) prepareWithStockConn(conn *grpc.ClientConn) IOE.IOEither[error, S
 	)
 }
 
-func (s State) checkTermsWithAnnoConn(
-	conn *grpc.ClientConn,
-) IOE.IOEither[error, mapset.Set[string]] {
-	return F.Pipe2(
-		s,
-		stateL.Anno.Set(annopb.NewTaggedAnnotationServiceClient(conn)),
-		CheckTerms,
-	)
-}
-
-// Prepare checks that all referenced strains exist in the stock service and
-// that all ontology terms exist in the annotation service. It records the
-// obsolete terms in State.Obsolete. Each check opens and closes its own
-// connection, also in dry-run mode.
+// Prepare opens the stock gRPC connection, checks that all referenced strains
+// exist, and closes the connection.
 func Prepare(s State) IOE.IOEither[error, State] {
-	return F.Pipe4(
+	return F.Pipe3(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
@@ -238,29 +224,18 @@ func Prepare(s State) IOE.IOEither[error, State] {
 				IOEF.Close[*grpc.ClientConn],
 			),
 		))),
-		IOE.Bind(stateL.Obsolete.Set, F.Constant1[State](F.Pipe1(
-			s.checkTermsWithAnnoConn,
-			IOE.WithResource[mapset.Set[string]](
-				dialGRPC("annotation", stateAnnoHost.Get(s), stateAnnoPort.Get(s)),
-				IOEF.Close[*grpc.ClientConn],
-			),
-		))),
 	)
 }
 
-func dryRunRows(s State) IOE.IOEither[error, []Planned] {
-	return F.Pipe2(
-		s,
-		stateL.Rows.Get,
-		traverseSeq(F.Bind1st(s.routeRow, wouldCreate)),
-	)
+func dryRunRows(s State) []Planned {
+	return F.Pipe2(s, stateL.Rows.Get, A.Map(wouldCreate))
 }
 
 func loadDryRun(s State) IOE.IOEither[error, State] {
 	return F.Pipe2(
 		s,
 		IOE.Of[error, State],
-		IOE.Bind(stateL.Report.Set, dryRunRows),
+		IOE.Let[error](stateL.Report.Set, dryRunRows),
 	)
 }
 

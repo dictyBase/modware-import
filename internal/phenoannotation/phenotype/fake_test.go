@@ -54,32 +54,10 @@ type fakeAnnoServer struct {
 	failAt      int
 	failErr     error
 	nextGroupID int
-	// obsoleteTags and missingTags hold proto term IDs (DDPHENO_0000001).
-	// Every other tag is active.
+	// obsoleteTags holds proto term IDs (DDPHENO_0000001) that
+	// CreatePhenotype rejects with NOT_FOUND, as the real service does for
+	// obsolete terms.
 	obsoleteTags map[string]bool
-	missingTags  map[string]bool
-	tagReqs      []*annopb.TagRequest
-	tagErr       error
-}
-
-func (s *fakeAnnoServer) GetAnnotationTag(
-	_ context.Context,
-	req *annopb.TagRequest,
-) (*annopb.AnnotationTag, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.tagReqs = append(s.tagReqs, req)
-	if s.tagErr != nil {
-		return nil, s.tagErr
-	}
-	if s.missingTags[req.GetName()] {
-		return nil, status.Errorf(codes.NotFound, "annotation tag %s not found", req.GetName())
-	}
-	return &annopb.AnnotationTag{
-		Id:         req.GetName(),
-		Ontology:   req.GetOntology(),
-		IsObsolete: s.obsoleteTags[req.GetName()],
-	}, nil
 }
 
 func fakePhenoKey(entryID, pheno, pmid string) string {
@@ -100,6 +78,11 @@ func (s *fakeAnnoServer) CreatePhenotype(
 		return nil, status.Error(codes.Internal, "injected create phenotype failure")
 	}
 	attrs := req.GetData().GetAttributes()
+	for _, tag := range []string{attrs.GetPhenotype(), attrs.GetAssay(), attrs.GetEnvironment()} {
+		if s.obsoleteTags[tag] {
+			return nil, status.Errorf(codes.NotFound, "annotation tag %s not found", tag)
+		}
+	}
 	key := fakePhenoKey(attrs.GetEntryId(), attrs.GetPhenotype(), attrs.GetPubmedId())
 	if s.existing == nil {
 		s.existing = make(map[string]bool)

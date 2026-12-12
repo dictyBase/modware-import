@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 
-	mapset "github.com/deckarep/golang-set/v3"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
@@ -22,10 +21,6 @@ const (
 	statusSkipped         = "skipped"
 	statusWouldCreate     = "would-create"
 	statusObsolete        = "obsolete-term"
-	// Ontology names of the term columns, as the annotation service stores them.
-	phenotypeOntology   = "Dicty Phenotypes"
-	assayOntology       = "Dictyostelium Assay"
-	environmentOntology = "Dicty Environment"
 )
 
 var (
@@ -50,7 +45,6 @@ var (
 	errEmptyInput     = errors.New("input CSVs have no data rows")
 	errNoStore        = errors.New("bucket mode has no S3/MinIO object store")
 	errMissingStrains = errors.New("strains not found")
-	errMissingTerms   = errors.New("ontology terms not found")
 )
 
 // Record is one row of phenotype.csv or created-strain.csv.
@@ -95,29 +89,15 @@ type StrainCheck struct {
 	Found bool
 }
 
-// TermRef names one ontology term that a row uses.
-// fp-go:Lens
-type TermRef struct {
-	Ontology string
-	ID       string
-}
-
-// TermCheck is the result of the lookup of one term in the annotation service.
-// fp-go:Lens
-type TermCheck struct {
-	Ref    TermRef
-	Status string
-}
-
 // Planned is one input row paired with its assigned rank, status, and created
-// group ID. ObsoleteTerms lists the obsolete term IDs of a skipped row.
+// group ID. Reason holds the annotation service message of an obsolete-term row.
 // fp-go:Lens
 type Planned struct {
-	Record        Record
-	Rank          int64
-	Status        string
-	GroupID       string
-	ObsoleteTerms string
+	Record  Record
+	Rank    int64
+	Status  string
+	GroupID string
+	Reason  string
 }
 
 // Summary holds the counts and metadata printed at the end of a run.
@@ -141,8 +121,5 @@ type State struct {
 	Stock   stockpb.StockServiceClient
 	Anno    annopb.TaggedAnnotationServiceClient
 	Rows    []Record
-	// Obsolete holds the CSV IDs (DDPHENO:0000001) of the obsolete terms
-	// that the rows use.
-	Obsolete mapset.Set[string]
-	Report   []Planned
+	Report  []Planned
 }

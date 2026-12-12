@@ -500,7 +500,7 @@ func TestLoadRowsMarksAlreadyExistsAsSkipped(t *testing.T) {
 func TestLoadRowsStopsOnNonDuplicateError(t *testing.T) {
 	annoSrv := &fakeAnnoServer{
 		failAt:  1,
-		failErr: status.Error(codes.NotFound, "unknown term"),
+		failErr: status.Error(codes.Internal, "db down"),
 	}
 	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
 

@@ -29,7 +29,7 @@ const (
 var (
 	reportHeader = A.From(
 		"strain_id", "pheno_id", "assay_id", "env_id", "pmid",
-		"rank", "status", "group_id", "obsolete_terms",
+		"rank", "status", "group_id", "reason",
 	)
 	isWouldCreateRow = F.Flow2(plannedL.Status.Get, predord.StrEq(statusWouldCreate))
 	isObsoleteRow    = F.Flow2(plannedL.Status.Get, predord.StrEq(statusObsolete))
@@ -56,7 +56,7 @@ func reportFields(p Planned) []string {
 		strconv.FormatInt(plannedL.Rank.Get(p), 10),
 		plannedL.Status.Get(p),
 		plannedL.GroupID.Get(p),
-		plannedL.ObsoleteTerms.Get(p),
+		plannedL.Reason.Get(p),
 	)
 }
 
