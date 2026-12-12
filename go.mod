@@ -4,7 +4,7 @@ require (
 	buf.build/go/protovalidate v1.4.1
 	github.com/Gurpartap/logrus-stack v0.0.0-20170710170904-89c00d8a28f4
 	github.com/IBM/fp-go v1.1.84
-	github.com/IBM/fp-go/v2 v2.13.4
+	github.com/IBM/fp-go/v2 v2.13.5
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/arangodb/go-driver v1.6.9
