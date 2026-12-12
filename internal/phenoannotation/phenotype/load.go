@@ -24,6 +24,7 @@ import (
 
 const (
 	loadedTemplate   = "loaded strain_id={{.Record.StrainID}} rank={{.Rank}} group_id={{.GroupID}}"
+	skippedTemplate  = "skipped strain_id={{.Record.StrainID}} pheno_id={{.Record.PhenoID}}"
 	obsoleteTemplate = "obsolete strain_id={{.Record.StrainID}} pheno_id={{.Record.PhenoID}} " +
 		`reason={{printf "%q" .Reason}}`
 )
@@ -115,13 +116,15 @@ func failLoadRow(r Record, err error) IOE.IOEither[error, Planned] {
 	))
 }
 
-// markSkipped records r as already present in the annotation service.
+// markSkipped records r as already present in the annotation service and
+// prints one log line for it.
 func markSkipped(r Record, _ error) IOE.IOEither[error, Planned] {
-	return F.Pipe3(
+	return F.Pipe4(
 		Planned{},
 		plannedL.Record.Set(r),
 		plannedL.Status.Set(statusSkipped),
-		IOE.Right[error, Planned],
+		IO.PrintGo[Planned](skippedTemplate),
+		IO.Map(E.Right[error, Planned]),
 	)
 }
 
