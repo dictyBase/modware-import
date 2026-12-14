@@ -1,10 +1,12 @@
 package strain
 
 import (
+	"bytes"
 	"context"
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -68,9 +70,31 @@ func baseState(input string) State {
 	return s
 }
 
+var recordHeader = A.From(
+	"strain_id",
+	"descriptor",
+	"pheno_id",
+	"assay_id",
+	"env_id",
+	"note",
+	"pmid",
+	"assigned_by",
+)
+
 type ctxKey struct{}
 
+type trackedReader struct {
+	io.Reader
+	store *stubObjectStore
+}
+
+func (r *trackedReader) Close() error {
+	r.store.closed++
+	return nil
+}
+
 type stubObjectStore struct {
+	closed  int
 	objects map[string][]byte
 	putKeys []string
 	ctxVals []any
@@ -86,13 +110,19 @@ func (s *stubObjectStore) ObjectExists(ctx context.Context, bucket, key string) 
 	return ok, nil
 }
 
-func (s *stubObjectStore) GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
+func (s *stubObjectStore) OpenObject(
+	ctx context.Context,
+	bucket, key string,
+) (io.ReadCloser, error) {
 	s.ctxVals = append(s.ctxVals, ctx.Value(ctxKey{}))
 	data, ok := s.objects[bucket+"/"+key]
 	if !ok {
 		return nil, fmt.Errorf("missing object %s/%s", bucket, key)
 	}
-	return data, nil
+	var stream trackedReader
+	stream.Reader = bytes.NewReader(data)
+	stream.store = s
+	return &stream, nil
 }
 
 func (s *stubObjectStore) PutObject(
@@ -319,8 +349,8 @@ func TestBucketModeRead(t *testing.T) {
 	store := &stubObjectStore{
 		objects: map[string][]byte{
 			"dictybase/import/data/phenoannotation/2026-12-rdodson/new-strain.csv": []byte(
-				strings.Join(recordHeader, ",") +
-					"\n,wasA-,DDPHENO:0000151,,,,37010470," + testCuratorA + "\n",
+				"extra,descriptor,strain_id,pheno_id,assay_id,env_id,note,pmid,assigned_by" +
+					"\nignored,wasA-,,DDPHENO:0000151,,,,37010470," + testCuratorA + "\n",
 			),
 		},
 	}
@@ -335,11 +365,20 @@ func TestBucketModeRead(t *testing.T) {
 	if len(rows) != 1 || rows[0].Descriptor != "wasA-" {
 		t.Fatalf("unexpected bucket rows: %+v", rows)
 	}
+	if store.closed != 1 {
+		t.Fatal("input stream was not closed")
+	}
 	if len(store.putKeys) != 0 {
 		t.Fatal("unexpected write")
 	}
 	if !slices.Equal(store.ctxVals, []any{"run-ctx"}) {
 		t.Fatalf("store did not receive the run context: %v", store.ctxVals)
+	}
+	store.objects["dictybase/import/data/phenoannotation/2026-12-rdodson/new-strain.csv"] = []byte(
+		"descriptor\nwasA-\n",
+	)
+	if _, err = force(ReadInput(st)); err == nil || store.closed != 2 {
+		t.Fatalf("expected SQL error and closed stream: %v, closes=%d", err, store.closed)
 	}
 }
 
@@ -382,8 +421,8 @@ func TestReadInputValidation(t *testing.T) {
 			hdr + "\n,wasA-,invalid,,,,37010470," + testCuratorA + "\n",
 			"invalid pheno_id",
 		},
-		{"empty file", "", errNoHeader.Error()},
-		{"wrong header", "a,b,c\n1,2,3\n", errBadHeader.Error()},
+		{"empty file", "", "empty CSV data"},
+		{"wrong header", "a,b,c\n1,2,3\n", "no such column"},
 		{"no data rows", hdr + "\n", errEmptyInput.Error()},
 		{"wrong column count", hdr + "\n,wasA-,DDPHENO:0000001\n", "column count mismatch"},
 		{

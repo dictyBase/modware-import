@@ -21,8 +21,6 @@ var (
 		"--s3-server-port, --access-key, and --secret-key are required in bucket mode",
 	)
 	errMissingBatch = errors.New("--batch is required in bucket mode")
-	errNoHeader     = errors.New("missing CSV header")
-	errBadHeader    = errors.New("unexpected CSV header")
 	errEmptyInput   = errors.New("input CSV has no data rows")
 	errBadResponse  = errors.New("stock service returned an invalid strain ID")
 	errNoStore      = errors.New("bucket mode has no S3/MinIO object store")

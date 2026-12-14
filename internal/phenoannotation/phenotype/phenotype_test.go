@@ -1,10 +1,12 @@
 package phenotype
 
 import (
+	"bytes"
 	"context"
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,12 +55,13 @@ func (s *stubObjectStore) ObjectExists(_ context.Context, bucket, key string) (b
 	return ok, nil
 }
 
-func (s *stubObjectStore) GetObject(_ context.Context, bucket, key string) ([]byte, error) {
+func (s *stubObjectStore) OpenObject(_ context.Context, bucket, key string) (io.ReadCloser, error) {
 	data, ok := s.objects[bucket+"/"+key]
 	if !ok {
 		return nil, fmt.Errorf("missing object %s/%s", bucket, key)
 	}
-	return data, nil
+	reader := bytes.NewReader(data)
+	return io.NopCloser(reader), nil
 }
 
 func (s *stubObjectStore) PutObject(

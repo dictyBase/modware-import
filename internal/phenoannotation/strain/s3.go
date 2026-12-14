@@ -1,6 +1,7 @@
 package strain
 
 import (
+	"io"
 	"path"
 
 	E "github.com/IBM/fp-go/v2/either"
@@ -83,7 +84,7 @@ func EnsureStore(s State) IOE.IOEither[error, State] {
 	)
 }
 
-func readS3Bytes(s State) IOE.IOEither[error, []byte] {
+func openS3Reader(s State) IOE.IOEither[error, io.ReadCloser] {
 	return F.Pipe3(
 		s,
 		IOE.Of[error, State],
@@ -92,10 +93,10 @@ func readS3Bytes(s State) IOE.IOEither[error, []byte] {
 	)
 }
 
-func getS3Object(s State) IOE.IOEither[error, []byte] {
+func getS3Object(s State) IOE.IOEither[error, io.ReadCloser] {
 	bucket := stateS3Bucket.Get(s)
 	key := inputKey(s)
-	return IOE.TryCatchError(func() ([]byte, error) {
-		return stateL.Store.Get(s).GetObject(stateL.Context.Get(s), bucket, key)
+	return IOE.TryCatchError(func() (io.ReadCloser, error) {
+		return stateL.Store.Get(s).OpenObject(stateL.Context.Get(s), bucket, key)
 	})
 }

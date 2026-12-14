@@ -1,10 +1,10 @@
 package phenotype
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"net/mail"
 	"os"
 	"path"
@@ -138,14 +138,14 @@ func rejectOutDir(s State) IOE.IOEither[error, State] {
 	)
 }
 
-func getS3Object(key string, s State) IOE.IOEither[error, []byte] {
+func getS3Object(key string, s State) IOE.IOEither[error, io.ReadCloser] {
 	bucket := stateS3Bucket.Get(s)
-	return IOE.TryCatchError(func() ([]byte, error) {
-		return stateL.Store.Get(s).GetObject(stateL.Context.Get(s), bucket, key)
+	return IOE.TryCatchError(func() (io.ReadCloser, error) {
+		return stateL.Store.Get(s).OpenObject(stateL.Context.Get(s), bucket, key)
 	})
 }
 
-func readS3Bytes(key string, s State) IOE.IOEither[error, []byte] {
+func openS3Reader(key string, s State) IOE.IOEither[error, io.ReadCloser] {
 	return F.Pipe3(
 		s,
 		IOE.Of[error, State],
@@ -154,10 +154,10 @@ func readS3Bytes(key string, s State) IOE.IOEither[error, []byte] {
 	)
 }
 
-func openCSVDB(ctx context.Context, data []byte) IOE.IOEither[error, *sql.DB] {
+func openCSVDB(ctx context.Context, data io.Reader) IOE.IOEither[error, *sql.DB] {
 	return IOE.TryCatchError(func() (*sql.DB, error) {
 		return filesql.NewBuilder().
-			AddReader(bytes.NewReader(data), csvTableName, filesql.FileTypeCSV).
+			AddReader(data, csvTableName, filesql.FileTypeCSV).
 			Open(ctx)
 	})
 }
@@ -170,8 +170,22 @@ func queryCSVRecords(ctx context.Context, sqlDB *sql.DB) IOE.IOEither[error, []R
 	})
 }
 
-// ReadCSV reads normalized rows in file order with filesql and Bun.
-func ReadCSV(ctx context.Context, data []byte) IOE.IOEither[error, []Record] {
+func asReader(file *os.File) io.ReadCloser { return file }
+
+// OpenCSV opens a local CSV for the same read path as a bucket object.
+func OpenCSV(path string) IOE.IOEither[error, io.ReadCloser] {
+	return F.Pipe2(path, IOEF.Open, IOE.Map[error](asReader))
+}
+
+// ReadCSV closes the input stream after filesql and Bun read the rows in file order.
+func ReadCSV(
+	ctx context.Context,
+	source IOE.IOEither[error, io.ReadCloser],
+) IOE.IOEither[error, []Record] {
+	return F.Pipe1(F.Bind1st(queryReader, ctx), IOEF.Read[[]Record](source))
+}
+
+func queryReader(ctx context.Context, data io.ReadCloser) IOE.IOEither[error, []Record] {
 	return F.Pipe1(
 		F.Bind1st(queryCSVRecords, ctx),
 		IOE.WithResource[[]Record](openCSVDB(ctx, data), IOEF.Close[*sql.DB]),
@@ -295,11 +309,11 @@ func readCSVSource(
 		F.Pipe1(
 			isBucketSource,
 			P.Fold(
-				F.Constant1[State](IOEF.ReadFile(localPath)),
-				F.Bind1st(readS3Bytes, s3Key),
+				F.Constant1[State](OpenCSV(localPath)),
+				F.Bind1st(openS3Reader, s3Key),
 			),
 		),
-		IOE.Chain(F.Bind1st(ReadCSV, stateL.Context.Get(s))),
+		F.Bind1st(ReadCSV, stateL.Context.Get(s)),
 		IOE.MapLeft[[]Record](F.Bind1st(fileReadError, localPath)),
 		IOE.ChainEitherK(E.TraverseArrayWithIndex(csvFile(localPath).validateRecord)),
 	)

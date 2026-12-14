@@ -5,14 +5,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net"
 
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
-	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	P "github.com/IBM/fp-go/v2/predicate"
-	ioeutils "github.com/dictyBase/fp-go-loom/ioeitherutils"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
 	"github.com/minio/minio-go/v6"
 )
@@ -22,7 +21,8 @@ const csvContentType = "text/csv"
 // Store reads and writes raw CSV objects in S3/MinIO.
 type Store interface {
 	ObjectExists(ctx context.Context, bucket, key string) (bool, error)
-	GetObject(ctx context.Context, bucket, key string) ([]byte, error)
+	// OpenObject returns a stream that the caller must close.
+	OpenObject(ctx context.Context, bucket, key string) (io.ReadCloser, error)
 	PutObject(ctx context.Context, bucket, key string, data []byte) error
 }
 
@@ -52,14 +52,8 @@ func (m minioStore) ObjectExists(ctx context.Context, bucket, key string) (bool,
 	))
 }
 
-func (m minioStore) GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
-	return E.UnwrapError(F.Pipe2(
-		IOE.TryCatchError(func() (*minio.Object, error) {
-			return m.client.GetObjectWithContext(ctx, bucket, key, minio.GetObjectOptions{})
-		}),
-		IOEF.ReadAll[*minio.Object],
-		ioeutils.ToEither[error, []byte],
-	))
+func (m minioStore) OpenObject(ctx context.Context, bucket, key string) (io.ReadCloser, error) {
+	return m.client.GetObjectWithContext(ctx, bucket, key, minio.GetObjectOptions{})
 }
 
 func (m minioStore) PutObject(ctx context.Context, bucket, key string, data []byte) error {

@@ -55,9 +55,18 @@ func TestMinioStoreHonorsContext(t *testing.T) {
 	readCtx, cancelRead := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancelRead()
 	start := time.Now()
-	_, err = store.GetObject(readCtx, "dictybase", "import/data/phenoannotation/b1/new-strain.csv")
+	stream, err := store.OpenObject(
+		readCtx,
+		"dictybase",
+		"import/data/phenoannotation/b1/new-strain.csv",
+	)
+	if err == nil {
+		var buf [1]byte
+		_, err = stream.Read(buf[:])
+		_ = stream.Close()
+	}
 	if err == nil || time.Since(start) > 2*time.Second {
-		t.Fatalf("GetObject ignored context: err=%v elapsed=%s", err, time.Since(start))
+		t.Fatalf("OpenObject ignored context: err=%v elapsed=%s", err, time.Since(start))
 	}
 
 	putCtx, cancelPut := context.WithTimeout(context.Background(), 300*time.Millisecond)
