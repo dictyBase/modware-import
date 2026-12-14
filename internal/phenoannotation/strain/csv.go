@@ -50,6 +50,14 @@ type scannedRow struct {
 }
 
 var (
+	openInputStream = F.Pipe1(
+		isBucketSource,
+		P.Fold(F.Flow2(stateInput.Get, phenotype.OpenCSV), openS3Reader),
+	)
+	requireDataRows = E.FromPredicate(
+		predarrays.IsNonEmpty[scannedRow](),
+		F.Constant1[[]scannedRow](errEmptyInput),
+	)
 	nonblank   = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
 	liveState  = E.FromError(contextError)
 	validEmail = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
@@ -66,11 +74,28 @@ func scanRows(ctx context.Context, db *sql.DB) IOE.IOEither[error, []scannedRow]
 	})
 }
 
-func (s State) queryInput(reader io.ReadCloser) IOE.IOEither[error, []scannedRow] {
+// closeInput releases the stream or database even if the query fails.
+func closeInput[C io.Closer](
+	resource C,
+	_ E.Either[error, []scannedRow],
+) IOE.IOEither[error, struct{}] {
+	return IOEF.Close(resource)
+}
+
+func (s State) scanValidationSQL(reader io.ReadCloser) IOE.IOEither[error, []scannedRow] {
 	ctx := stateL.Context.Get(s)
-	return F.Pipe1(
+	return IOE.Bracket(
+		phenotype.OpenCSVDB(ctx, reader),
 		F.Bind1st(scanRows, ctx),
-		IOE.WithResource[[]scannedRow](phenotype.OpenCSVDB(ctx, reader), IOEF.Close[*sql.DB]),
+		closeInput[*sql.DB],
+	)
+}
+
+func queryValidatedRows(s State) IOE.IOEither[error, []scannedRow] {
+	return IOE.Bracket(
+		openInputStream(s),
+		s.scanValidationSQL,
+		closeInput[io.ReadCloser],
 	)
 }
 
@@ -83,17 +108,19 @@ func (row scannedRow) authorError(author string) error {
 }
 
 func classify(row scannedRow) E.Either[error, Record] {
-	return F.Pipe4(row.RowError, E.FromPredicate(Str.IsEmpty, row.fieldError),
+	return F.Pipe4(
+		row.RowError,
+		E.FromPredicate(Str.IsEmpty, row.fieldError),
 		E.Map[error](F.Constant1[string](row.AssignedBy)),
 		E.Chain(E.FromPredicate(validEmail, row.authorError)),
 		E.Map[error](F.Constant1[string](row.Record)))
 }
 
-func collectRows(rows []scannedRow) E.Either[error, []Record] {
-	parts := F.Pipe1(rows, A.PartitionMap(classify))
+func joinRowErrors(parts PR.Pair[[]error, []Record]) E.Either[error, []Record] {
 	failures := PR.Head(parts)
 	records := PR.Tail(parts)
-	return E.TryCatchError(records, errors.Join(failures...))
+	err := errors.Join(failures...)
+	return E.TryCatchError(records, err)
 }
 
 func inputReadError(path string, err error) error {
@@ -102,25 +129,14 @@ func inputReadError(path string, err error) error {
 
 // ReadInput validates every row before the first stock request.
 func ReadInput(s State) IOE.IOEither[error, []Record] {
-	source := F.Pipe3(
+	return F.Pipe7(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
-		IOE.Chain(
-			F.Pipe1(
-				isBucketSource,
-				P.Fold(F.Flow2(stateInput.Get, phenotype.OpenCSV), openS3Reader),
-			),
-		),
-	)
-	return F.Pipe4(s.queryInput, IOEF.Read[[]scannedRow](source),
-		IOE.ChainEitherK(
-			E.FromPredicate(
-				predarrays.IsNonEmpty[scannedRow](),
-				F.Constant1[[]scannedRow](errEmptyInput),
-			),
-		),
-		IOE.ChainEitherK(collectRows),
+		IOE.Chain(queryValidatedRows),
+		IOE.ChainEitherK(requireDataRows),
+		IOE.Map[error](A.PartitionMap(classify)),
+		IOE.ChainEitherK(joinRowErrors),
 		IOE.MapLeft[[]Record](F.Bind1st(inputReadError, stateInput.Get(s))),
 	)
 }
