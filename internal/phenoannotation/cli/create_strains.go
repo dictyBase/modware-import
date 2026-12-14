@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 
+	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
 	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
@@ -19,46 +20,38 @@ var (
 )
 
 func toStrainOptions(c *cli.Command) strain.Options {
-	return En.Reduce([]En.Endomorphism[strain.Options]{
-		strainOptionsL.Input.Set(c.String("input")),
-		strainOptionsL.Out.Set(c.String("out")),
-		strainOptionsL.InputSource.Set(c.String("input-source")),
-		strainOptionsL.S3Bucket.Set(c.String("s3-bucket")),
-		strainOptionsL.S3BucketPath.Set(c.String("s3-bucket-path")),
-		strainOptionsL.Batch.Set(c.String("batch")),
-		strainOptionsL.S3OutPath.Set(c.String("s3-out-path")),
-		strainOptionsL.S3Server.Set(c.String("s3-server")),
-		strainOptionsL.S3ServerPort.Set(c.String("s3-server-port")),
-		strainOptionsL.AccessKey.Set(c.String("access-key")),
-		strainOptionsL.SecretKey.Set(c.String("secret-key")),
-		strainOptionsL.StockHost.Set(c.String("stock-grpc-host")),
-		strainOptionsL.StockPort.Set(c.String("stock-grpc-port")),
-		strainOptionsL.Depositor.Set(c.String("depositor")),
-		strainOptionsL.Species.Set(c.String("species")),
-		strainOptionsL.StrainProperty.Set(c.String("strain-property")),
-	})
+	return F.Pipe1(A.From(
+		F.Pipe2("input", c.String, strainOptionsL.Input.Set),
+		F.Pipe2("input-source", c.String, strainOptionsL.InputSource.Set),
+		F.Pipe2("s3-bucket", c.String, strainOptionsL.S3Bucket.Set),
+		F.Pipe2("s3-bucket-path", c.String, strainOptionsL.S3BucketPath.Set),
+		F.Pipe2("batch", c.String, strainOptionsL.Batch.Set),
+		F.Pipe2("s3-server", c.String, strainOptionsL.S3Server.Set),
+		F.Pipe2("s3-server-port", c.String, strainOptionsL.S3ServerPort.Set),
+		F.Pipe2("access-key", c.String, strainOptionsL.AccessKey.Set),
+		F.Pipe2("secret-key", c.String, strainOptionsL.SecretKey.Set),
+		F.Pipe2("stock-grpc-host", c.String, strainOptionsL.StockHost.Set),
+		F.Pipe2("stock-grpc-port", c.String, strainOptionsL.StockPort.Set),
+		F.Pipe2("annotation-grpc-host", c.String, strainOptionsL.AnnoHost.Set),
+		F.Pipe2("annotation-grpc-port", c.String, strainOptionsL.AnnoPort.Set),
+		F.Pipe2("depositor", c.String, strainOptionsL.Depositor.Set),
+		F.Pipe2("species", c.String, strainOptionsL.Species.Set),
+		F.Pipe2("strain-property", c.String, strainOptionsL.StrainProperty.Set),
+	), En.Reduce[strain.Options])
 }
 
-// RunCreateStrains is the action of the create-strains subcommand. It
-// validates options, initializes S3/MinIO when in bucket mode, refuses to run
-// when the batch output object already exists, reads and deduplicates
-// new-strain.csv, creates unique strains via stock gRPC, resolves every row,
-// publishes the resolved CSV, and prints the summary.
+// RunCreateStrains validates the batch before it creates strains and annotations.
 func RunCreateStrains(ctx context.Context, c *cli.Command) error {
-	return F.Pipe14(
+	return F.Pipe10(
 		strain.State{},
 		IOE.Of[error, strain.State],
 		IOE.LetTo[error](strainStateL.Context.Set, ctx),
 		IOE.LetTo[error](strainStateL.Options.Set, toStrainOptions(c)),
 		IOE.ChainEitherK(strain.Valid),
 		IOE.Chain(strain.EnsureStore),
-		IOE.Chain(strain.RejectExistingOut),
 		IOE.Bind(strainStateL.Rows.Set, strain.ReadInput),
 		IOE.ChainEitherK(strain.BuildSpecs),
-		IOE.Bind(strainStateL.Created.Set, strain.CreateWithDial),
-		IOE.ChainEitherK(strain.ResolveRows),
-		IOE.Chain(strain.Publish),
-		IOE.ChainFirstIOK[error](strain.PrintSummary),
+		IOE.Chain(F.Bind1st(createWithLogger, c)),
 		ioeutils.ToEither[error, strain.State],
 		E.ToError[strain.State],
 	)

@@ -1,7 +1,6 @@
 package strain
 
 import (
-	"fmt"
 	"path"
 	"regexp"
 
@@ -22,7 +21,7 @@ var (
 
 	requiredS3Options = F.Pipe5(
 		F.Flow2(stateS3Bucket.Get, nonblank),
-		P.And(F.Flow2(stateS3OutPath.Get, nonblank)),
+		P.And(F.Flow2(stateS3BucketPath.Get, nonblank)),
 		P.And(F.Flow2(stateS3Server.Get, nonblank)),
 		P.And(F.Flow2(stateS3Port.Get, nonblank)),
 		P.And(F.Flow2(stateAccessKey.Get, nonblank)),
@@ -38,27 +37,20 @@ var (
 
 	isDotName = F.Pipe1(predord.StrEq("."), P.Or(predord.StrEq("..")))
 	// bareName holds when the name has no directory part, so that S3 keys are
-	// built under --s3-bucket-path/--s3-out-path and --batch.
+	// built under --s3-bucket-path and --batch.
 	bareName = F.Pipe1(
 		F.Flow2(path.Dir, predord.StrEq(".")),
 		P.And(P.Not(isDotName)),
 	)
 	bareNamesIfBucket = F.Pipe1(
 		P.Not(isBucketSource),
-		P.Or(F.Pipe1(
-			F.Flow2(stateInput.Get, bareName),
-			P.And(F.Flow2(stateOut.Get, bareName)),
-		)),
+		P.Or(F.Flow2(stateInput.Get, bareName)),
 	)
 	requireStore = E.FromPredicate(hasStore, F.Constant1[State](errNoStore))
 )
 
 func inputKey(s State) string {
 	return path.Join(stateS3BucketPath.Get(s), stateBatch.Get(s), stateInput.Get(s))
-}
-
-func outputKey(s State) string {
-	return path.Join(stateS3OutPath.Get(s), stateBatch.Get(s), stateOut.Get(s))
 }
 
 func attachMinioStore(s State) IOE.IOEither[error, State] {
@@ -88,40 +80,6 @@ func EnsureStore(s State) IOE.IOEither[error, State] {
 	)
 }
 
-func newOutExistsError(s State, _ bool) error {
-	return fmt.Errorf("%w: s3://%s/%s", errOutExists, stateS3Bucket.Get(s), outputKey(s))
-}
-
-func statS3Output(s State) IOE.IOEither[error, bool] {
-	bucket := stateS3Bucket.Get(s)
-	key := outputKey(s)
-	return IOE.TryCatchError(func() (bool, error) {
-		return stateL.Store.Get(s).ObjectExists(stateL.Context.Get(s), bucket, key)
-	})
-}
-
-func rejectExistingS3Out(s State) IOE.IOEither[error, State] {
-	return F.Pipe5(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(requireStore),
-		IOE.Chain(statS3Output),
-		IOE.ChainEitherK(E.FromPredicate(P.IsZero[bool](), F.Bind1st(newOutExistsError, s))),
-		IOE.Map[error](F.Constant1[bool](s)),
-	)
-}
-
-// RejectExistingOut stops in bucket mode before any strain is created when the
-// batch output object already exists. In folder mode it returns the state unchanged.
-func RejectExistingOut(s State) IOE.IOEither[error, State] {
-	return F.Pipe3(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Pipe1(isBucketSource, P.Fold(IOE.Of[error, State], rejectExistingS3Out))),
-	)
-}
-
 func readS3Bytes(s State) IOE.IOEither[error, []byte] {
 	return F.Pipe3(
 		s,
@@ -131,27 +89,10 @@ func readS3Bytes(s State) IOE.IOEither[error, []byte] {
 	)
 }
 
-func writeS3Bytes(s State, data []byte) IOE.IOEither[error, []byte] {
-	return F.Pipe3(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(requireStore),
-		IOE.Chain(F.Bind2nd(putS3Object, data)),
-	)
-}
-
 func getS3Object(s State) IOE.IOEither[error, []byte] {
 	bucket := stateS3Bucket.Get(s)
 	key := inputKey(s)
 	return IOE.TryCatchError(func() ([]byte, error) {
 		return stateL.Store.Get(s).GetObject(stateL.Context.Get(s), bucket, key)
-	})
-}
-
-func putS3Object(s State, data []byte) IOE.IOEither[error, []byte] {
-	bucket := stateS3Bucket.Get(s)
-	key := outputKey(s)
-	return IOE.TryCatchError(func() ([]byte, error) {
-		return data, stateL.Store.Get(s).PutObject(stateL.Context.Get(s), bucket, key, data)
 	})
 }

@@ -1,16 +1,18 @@
-// Package strain creates new stock strains from normalized phenotype CSV files
-// and writes a resolved CSV with the generated DBS identifiers.
+// Package strain creates stocks and adds their phenotype annotations.
 package strain
 
 import (
 	"context"
 	"errors"
+	"log/slog"
 
+	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
+	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 )
 
-//go:generate go run github.com/IBM/fp-go/v2@v2.13.3 lens --dir . --filename gen_lens.go
+//go:generate go run github.com/IBM/fp-go/v2@v2.13.4 lens --dir . --filename gen_lens.go
 
 const (
 	sourceFolder = "folder"
@@ -19,49 +21,32 @@ const (
 
 var (
 	errSpec = errors.New(
-		"--input, --out, --stock-grpc-host, --stock-grpc-port, --depositor, and --species must not be blank",
+		"input, service hosts and ports, depositor, and species must not be blank",
 	)
 	errBadSource = errors.New("--input-source must be folder or bucket")
 	errS3Spec    = errors.New(
-		"--s3-bucket, --s3-out-path, --s3-server, --s3-server-port, " +
+		"--s3-bucket, --s3-bucket-path, --s3-server, --s3-server-port, " +
 			"--access-key, and --secret-key must not be blank in bucket mode",
 	)
 	errBadBatch = errors.New(
 		"--batch must be one folder name of letters, digits, '.', '_', or '-' in bucket mode",
 	)
 	errBadDepositor = errors.New("--depositor must be a valid email address")
-	errSamePath     = errors.New("--out must not be the same path as --input")
 	errNoHeader     = errors.New("missing CSV header")
 	errBadHeader    = errors.New("unexpected CSV header")
 	errEmptyInput   = errors.New("input CSV has no data rows")
 	errBadResponse  = errors.New("stock service returned an invalid strain ID")
-	errOutIsDir     = errors.New("--out must name a file, not an existing directory")
-	errOutExists    = errors.New(
-		"output already exists for this batch; " +
-			"a rerun creates duplicate strains, so use a new --batch or remove the old output",
-	)
-	errNoStore    = errors.New("bucket mode has no S3/MinIO object store")
-	errBucketName = errors.New(
-		"--input and --out must be bare file names in bucket mode; " +
-			"set the key prefixes with --s3-bucket-path and --s3-out-path",
+	errNoStore      = errors.New("bucket mode has no S3/MinIO object store")
+	errBucketName   = errors.New(
+		"--input must be a bare file name in bucket mode",
 	)
 )
 
 // ObjectStore reads and writes raw CSV objects in S3/MinIO.
 type ObjectStore = objstore.Store
 
-// Record is one row of new-strain.csv or the resolved output CSV.
-// fp-go:Lens
-type Record struct {
-	StrainID   string
-	Descriptor string
-	PhenoID    string
-	AssayID    string
-	EnvID      string
-	Note       string
-	PMID       string
-	AssignedBy string
-}
+// Record shares the normalized CSV schema with the phenotype loader.
+type Record = phenotype.Record
 
 // Spec holds one deduplicated strain creation request.
 // fp-go:Lens
@@ -69,6 +54,7 @@ type Spec struct {
 	Descriptor   string
 	CreatedBy    string
 	Publications []string
+	Rows         []Record
 }
 
 // Created pairs a descriptor with its newly generated DBS strain ID.
@@ -76,24 +62,25 @@ type Spec struct {
 type Created struct {
 	Descriptor string
 	StrainID   string
+	Report     []phenotype.Planned
 }
 
 // Options holds the command options of one create-strains run.
 // fp-go:Lens
 type Options struct {
 	Input          string
-	Out            string
 	InputSource    string
 	S3Bucket       string
 	S3BucketPath   string
 	Batch          string
-	S3OutPath      string
 	S3Server       string
 	S3ServerPort   string
 	AccessKey      string
 	SecretKey      string
 	StockHost      string
 	StockPort      string
+	AnnoHost       string
+	AnnoPort       string
 	Depositor      string
 	Species        string
 	StrainProperty string
@@ -102,12 +89,13 @@ type Options struct {
 // State carries the options, dependencies, and results of one run.
 // fp-go:Lens
 type State struct {
-	Context  context.Context
-	Options  Options
-	Store    ObjectStore
-	Client   pb.StockServiceClient
-	Rows     []Record
-	Specs    []Spec
-	Created  []Created
-	Resolved []Record
+	Context context.Context
+	Options Options
+	Store   ObjectStore
+	Client  pb.StockServiceClient
+	Rows    []Record
+	Specs   []Spec
+	Created []Created
+	Anno    anno.TaggedAnnotationServiceClient
+	Logger  *slog.Logger
 }

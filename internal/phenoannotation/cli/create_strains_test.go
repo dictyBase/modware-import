@@ -21,16 +21,16 @@ func TestCreateStrainsCancelledRun(t *testing.T) {
 		Action: RunCreateStrains,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "input"},
-			&cli.StringFlag{Name: "out"},
 			&cli.StringFlag{Name: "input-source", Value: "folder"},
 			&cli.StringFlag{Name: "s3-bucket"},
 			&cli.StringFlag{Name: "s3-bucket-path"},
 			&cli.StringFlag{Name: "batch"},
-			&cli.StringFlag{Name: "s3-out-path"},
 			&cli.StringFlag{Name: "s3-server"},
 			&cli.StringFlag{Name: "s3-server-port"},
 			&cli.StringFlag{Name: "access-key"},
 			&cli.StringFlag{Name: "secret-key"},
+			&cli.StringFlag{Name: "annotation-grpc-host", Value: "localhost"},
+			&cli.StringFlag{Name: "annotation-grpc-port", Value: "9561"},
 			&cli.StringFlag{Name: "stock-grpc-host"},
 			&cli.StringFlag{Name: "stock-grpc-port"},
 			&cli.StringFlag{Name: "depositor", Value: "dictystocks@northwestern.edu"},
@@ -41,7 +41,6 @@ func TestCreateStrainsCancelledRun(t *testing.T) {
 	err := cmd.Run(ctx, []string{
 		"create-strains",
 		"--input", in,
-		"--out", out,
 		"--stock-grpc-host", "127.0.0.1",
 		"--stock-grpc-port", "9560",
 	})

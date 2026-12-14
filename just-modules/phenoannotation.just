@@ -66,30 +66,20 @@ push-ghcr-multi tag="latest":
 # Phenotype annotation jobs
 # ─────────────────────────────────────────────
 
-# Launch a create-strains job that reads <s3-bucket-path>/<batch>/<input> from MinIO,
-# creates one stock strain per unique descriptor, and writes
-# <s3-out-path>/<batch>/<out> with the new DBS IDs. Refuses to run when that
-# output already exists. Prints only the Job name.
-# MinIO credentials come from the minio secret keys user/pass. The stock-api
-# and minio Service links in the job namespace supply the endpoints.
-# The Job never retries: a rerun creates new, duplicate strains.
-# Optional flags and defaults: --s3-bucket dictybase,
-# --s3-bucket-path import/data/phenoannotation,
-# --s3-out-path export/data/phenoannotation, --input new-strain.csv,
-# --out created-strain.csv, --k8s-namespace dev.
+# Create one strain per descriptor and add its phenotypes. The job logs each DBS ID.
+# The stock-api, annotation-api, and minio Service links supply the endpoints.
+# The job must not retry because a second run creates duplicate strains.
 # Usage: just phenoannotation::create-strains --tag <tag> --k8s-config <path> --batch <batch> [OPTIONS]
 [arg("tag", long="tag", short="t", help="Image tag to run (required)")]
 [arg("k8s_config", long="k8s-config", short="c", help="Path to the kubeconfig file (required)")]
 [arg("batch", long="batch", help="Batch folder name, for example 2026-12-rdodson (required)")]
 [arg("s3_bucket", long="s3-bucket", short="b", help="S3 bucket name (default dictybase)")]
 [arg("s3_bucket_path", long="s3-bucket-path", short="p", help="Input key prefix inside the S3 bucket (default import/data/phenoannotation)")]
-[arg("s3_out_path", long="s3-out-path", help="Output key prefix inside the S3 bucket (default export/data/phenoannotation)")]
 [arg("input", long="input", short="i", help="Input CSV file name in the input batch path (default new-strain.csv)")]
-[arg("out", long="out", short="o", help="Output CSV file name in the output batch path (default created-strain.csv)")]
 [arg("k8s_namespace", long="k8s-namespace", short="n", help="Kubernetes namespace (default dev)")]
 [group('phenoannotation-jobs')]
 [no-cd]
-create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_path="import/data/phenoannotation" s3_out_path="export/data/phenoannotation" input="new-strain.csv" out="created-strain.csv" k8s_namespace="dev":
+create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_path="import/data/phenoannotation" input="new-strain.csv" k8s_namespace="dev":
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -98,9 +88,7 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
     batch={{ quote(batch) }}
     s3_bucket={{ quote(s3_bucket) }}
     s3_bucket_path={{ quote(s3_bucket_path) }}
-    s3_out_path={{ quote(s3_out_path) }}
     input={{ quote(input) }}
-    out={{ quote(out) }}
     k8s_namespace={{ quote(k8s_namespace) }}
 
     if [ -z "${tag}" ] || [ -z "${k8s_config}" ]; then
@@ -111,23 +99,17 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
         echo "ERROR: --batch is required and must be one folder name of letters, digits, '.', '_', or '-', got '${batch}'." >&2
         exit 1
     fi
-    if [ -z "${s3_bucket}" ] || [ -z "${s3_out_path}" ] || [ -z "${k8s_namespace}" ]; then
-        echo "ERROR: --s3-bucket, --s3-out-path, and --k8s-namespace must not be empty." >&2
+    if [ -z "${s3_bucket}" ] || [ -z "${k8s_namespace}" ]; then
+        echo "ERROR: --s3-bucket and --k8s-namespace must not be empty." >&2
         exit 1
     fi
-    for name in "${input}" "${out}"; do
-        case "${name}" in
-            "" | . | .. | */*)
-                echo "ERROR: --input and --out must be bare file names, got '${name}'." >&2
-                echo "Set the key prefixes with --s3-bucket-path and --s3-out-path." >&2
-                exit 1
-                ;;
-        esac
-    done
-    if [ "${input}" = "${out}" ]; then
-        echo "ERROR: --out must differ from --input." >&2
-        exit 1
-    fi
+    case "${input}" in
+        "" | . | .. | */*)
+            echo "ERROR: --input must be a bare file name, got '${input}'." >&2
+            echo "Set the key prefix with --s3-bucket-path." >&2
+            exit 1
+            ;;
+    esac
 
     image_ref="{{ ghcr_image }}:${tag}"
     echo "Submitting create-strains job (${image_ref}, namespace ${k8s_namespace})" >&2
@@ -140,9 +122,7 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
         --arg bucket "${s3_bucket}" \
         --arg prefix "${s3_bucket_path}" \
         --arg batch "${batch}" \
-        --arg outprefix "${s3_out_path}" \
         --arg input "${input}" \
-        --arg out "${out}" \
         '{
           apiVersion: "batch/v1",
           kind: "Job",
@@ -163,9 +143,7 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
                     "--s3-bucket", $bucket,
                     "--s3-bucket-path", $prefix,
                     "--batch", $batch,
-                    "--s3-out-path", $outprefix,
-                    "--input", $input,
-                    "--out", $out
+                    "--input", $input
                   ]
                 }]
               }

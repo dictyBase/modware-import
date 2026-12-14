@@ -126,7 +126,8 @@ func countMatching(report []Planned, pred P.Predicate[Planned]) int {
 	return F.Pipe2(report, A.Filter(pred), A.Size[Planned])
 }
 
-func summarize(s State) Summary {
+// Summarize counts each annotation outcome.
+func Summarize(s State) Summary {
 	report := stateL.Report.Get(s)
 	return F.Pipe7(
 		Summary{},
@@ -144,7 +145,7 @@ func summarize(s State) Summary {
 func PrintSummary(s State) IO.IO[State] {
 	return F.Pipe3(
 		s,
-		summarize,
+		Summarize,
 		IO.PrintGo[Summary](summaryTemplate),
 		IO.Map(F.Constant1[Summary](s)),
 	)

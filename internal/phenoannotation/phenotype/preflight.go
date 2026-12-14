@@ -50,9 +50,9 @@ func appendNext[In, Out any](
 	)
 }
 
-// traverseSeq runs f sequentially and stops on the first error.
+// TraverseSeq runs f sequentially and stops on the first error.
 // IOE.TraverseArraySeq is applicative and runs every item even after a failure.
-func traverseSeq[In, Out any](f IOE.Kleisli[error, In, Out]) IOE.Kleisli[error, []In, []Out] {
+func TraverseSeq[In, Out any](f IOE.Kleisli[error, In, Out]) IOE.Kleisli[error, []In, []Out] {
 	return A.Reduce(
 		func(acc IOE.IOEither[error, []Out], item In) IOE.IOEither[error, []Out] {
 			return F.Pipe1(
@@ -115,7 +115,7 @@ func CheckStrains(s State) IOE.IOEither[error, State] {
 		stateL.Rows.Get,
 		A.Map(recordL.StrainID.Get),
 		A.StrictUniq[string],
-		traverseSeq(s.checkOneStrain),
+		TraverseSeq(s.checkOneStrain),
 		IOE.ChainEitherK(requireFoundStrains),
 		IOE.Map[error](F.Constant1[[]StrainCheck](s)),
 	)

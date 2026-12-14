@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	A "github.com/IBM/fp-go/v2/array"
-	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
 	IO "github.com/IBM/fp-go/v2/io"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
@@ -88,16 +87,6 @@ func groupRank(grp *annopb.TaggedAnnotationGroup) int64 {
 	)
 }
 
-func makePlanned(r Record, rank int64, status, groupID string) Planned {
-	return F.Pipe4(
-		Planned{},
-		plannedL.Record.Set(r),
-		plannedL.Rank.Set(rank),
-		plannedL.Status.Set(status),
-		plannedL.GroupID.Set(groupID),
-	)
-}
-
 // wouldCreate records r as a row that a live run creates.
 func wouldCreate(r Record) Planned {
 	return F.Pipe2(
@@ -116,30 +105,27 @@ func failLoadRow(r Record, err error) IOE.IOEither[error, Planned] {
 	))
 }
 
-// markSkipped records r as already present in the annotation service and
-// prints one log line for it.
+// markSkipped records r as already present in the annotation service.
 func markSkipped(r Record, _ error) IOE.IOEither[error, Planned] {
-	return F.Pipe4(
+	return F.Pipe3(
 		Planned{},
 		plannedL.Record.Set(r),
 		plannedL.Status.Set(statusSkipped),
-		IO.PrintGo[Planned](skippedTemplate),
-		IO.Map(E.Right[error, Planned]),
+		IOE.Of[error, Planned],
 	)
 }
 
-// markObsolete records r as obsolete-term and prints one log line for it.
+// markObsolete records r as obsolete-term.
 // CreatePhenotype answers NOT_FOUND when a term of r is obsolete, because an
 // ontology term is never deleted, only made obsolete.
 func markObsolete(r Record, err error) IOE.IOEither[error, Planned] {
 	reason := status.Convert(err).Message()
-	return F.Pipe5(
+	return F.Pipe4(
 		Planned{},
 		plannedL.Record.Set(r),
 		plannedL.Status.Set(statusObsolete),
 		plannedL.Reason.Set(reason),
-		IO.PrintGo[Planned](obsoleteTemplate),
-		IO.Map(E.Right[error, Planned]),
+		IOE.Of[error, Planned],
 	)
 }
 
@@ -150,14 +136,18 @@ func recoverPhenoError(r Record, err error) IOE.IOEither[error, Planned] {
 }
 
 func recordCreated(r Record, grp *annopb.TaggedAnnotationGroup) IOE.IOEither[error, Planned] {
-	return F.Pipe2(
-		makePlanned(r, groupRank(grp), statusCreated, grp.GetGroupId()),
-		IO.PrintGo[Planned](loadedTemplate),
-		IO.Map(E.Right[error, Planned]),
+	return F.Pipe5(
+		Planned{},
+		plannedL.Record.Set(r),
+		F.Pipe2(grp, groupRank, plannedL.Rank.Set),
+		plannedL.Status.Set(statusCreated),
+		F.Pipe2(grp, (*annopb.TaggedAnnotationGroup).GetGroupId, plannedL.GroupID.Set),
+		IOE.Of[error, Planned],
 	)
 }
 
-func (s State) createPhenotype(r Record) IOE.IOEither[error, Planned] {
+// CreatePhenotype writes one row without any output.
+func (s State) CreatePhenotype(r Record) IOE.IOEither[error, Planned] {
 	return F.Pipe5(
 		s,
 		IOE.Of[error, State],
@@ -175,6 +165,14 @@ func (s State) createPhenotype(r Record) IOE.IOEither[error, Planned] {
 	)
 }
 
+var logOutcome = F.Pipe1(isCreatedRow, P.Fold(
+	F.Pipe1(
+		isSkippedRow,
+		P.Fold(IO.PrintGo[Planned](obsoleteTemplate), IO.PrintGo[Planned](skippedTemplate)),
+	),
+	IO.PrintGo[Planned](loadedTemplate),
+))
+
 // LoadRows executes CreatePhenotype for each row in State.Rows sequentially,
 // marking ALREADY_EXISTS responses as skipped, NOT_FOUND (obsolete term)
 // responses as obsolete-term, and stopping on cancel or any other RPC error.
@@ -182,7 +180,7 @@ func LoadRows(s State) IOE.IOEither[error, []Planned] {
 	return F.Pipe2(
 		s,
 		stateL.Rows.Get,
-		traverseSeq(s.createPhenotype),
+		TraverseSeq(F.Flow2(s.CreatePhenotype, IOE.TapIOK[error](logOutcome))),
 	)
 }
 
@@ -190,7 +188,8 @@ func dialGRPCError(label string, err error) error {
 	return fmt.Errorf("connect %s: %w", label, err)
 }
 
-func dialGRPC(service, host, port string) IOE.IOEither[error, *grpc.ClientConn] {
+// DialGRPC opens a service connection on demand.
+func DialGRPC(service, host, port string) IOE.IOEither[error, *grpc.ClientConn] {
 	target := net.JoinHostPort(host, port)
 	return F.Pipe1(
 		IOE.TryCatchError(func() (*grpc.ClientConn, error) {
@@ -224,7 +223,7 @@ func Prepare(s State) IOE.IOEither[error, State] {
 		IOE.Chain(F.Constant1[State](F.Pipe1(
 			s.prepareWithStockConn,
 			IOE.WithResource[State](
-				dialGRPC("stock", stateStockHost.Get(s), stateStockPort.Get(s)),
+				DialGRPC("stock", stateStockHost.Get(s), stateStockPort.Get(s)),
 				IOEF.Close[*grpc.ClientConn],
 			),
 		))),
@@ -256,7 +255,7 @@ func loadWithConn(s State) IOE.IOEither[error, State] {
 	return F.Pipe1(
 		s.loadWithAnnoConn,
 		IOE.WithResource[State](
-			dialGRPC("annotation", stateAnnoHost.Get(s), stateAnnoPort.Get(s)),
+			DialGRPC("annotation", stateAnnoHost.Get(s), stateAnnoPort.Get(s)),
 			IOEF.Close[*grpc.ClientConn],
 		),
 	)

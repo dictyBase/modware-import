@@ -1,47 +1,33 @@
 package strain
 
 import (
-	"context"
 	"fmt"
-	"net"
+	"log/slog"
 	"regexp"
 
+	A "github.com/IBM/fp-go/v2/array"
+	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
+	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
+
 	E "github.com/IBM/fp-go/v2/either"
+	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
 	IO "github.com/IBM/fp-go/v2/io"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
+	O "github.com/IBM/fp-go/v2/option"
+	P "github.com/IBM/fp-go/v2/predicate"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
-const (
-	strainResourceType = "strain"
-	// createdTemplate logs each new DBS ID at once, so that the job log keeps
-	// every created strain when a later RPC or the output write fails.
-	createdTemplate = `created strain_id={{.StrainID}} descriptor={{printf "%q" .Descriptor}}`
+const strainResourceType = "strain"
+
+var (
+	dbsID    = regexp.MustCompile("^DBS[0-9]{7}$")
+	phenoL   = phenotype.MakeStateLenses()
+	summaryL = phenotype.MakeSummaryLenses()
 )
-
-var dbsID = regexp.MustCompile("^DBS[0-9]{7}$")
-
-func dialError(target string, err error) error {
-	return fmt.Errorf("connect stock gRPC %s: %w", target, err)
-}
-
-// Dial lazily opens a gRPC connection to the configured stock service.
-func Dial(s State) IOE.IOEither[error, *grpc.ClientConn] {
-	target := net.JoinHostPort(stateHost.Get(s), statePort.Get(s))
-	return F.Pipe1(
-		IOE.TryCatchError(func() (*grpc.ClientConn, error) {
-			return grpc.NewClient(
-				target,
-				grpc.WithTransportCredentials(insecure.NewCredentials()),
-			)
-		}),
-		IOE.MapLeft[*grpc.ClientConn](F.Bind1st(dialError, target)),
-	)
-}
 
 func newStrainRequest(opts Options, spec Spec) *pb.NewStrain {
 	attrs := new(pb.NewStrainAttributes)
@@ -63,12 +49,12 @@ func newStrainRequest(opts Options, spec Spec) *pb.NewStrain {
 }
 
 func callCreateStrain(
-	ctx context.Context,
-	client pb.StockServiceClient,
+	s State,
 	req *pb.NewStrain,
 ) IOE.IOEither[error, *pb.Strain] {
 	return IOE.TryCatchError(func() (*pb.Strain, error) {
-		return client.CreateStrain(ctx, req)
+		ctx := stateL.Context.Get(s)
+		return stateL.Client.Get(s).CreateStrain(ctx, req)
 	})
 }
 
@@ -97,22 +83,91 @@ func toCreated(desc, id string) Created {
 	)
 }
 
+func requestStrain(spec Spec, s State) IOE.IOEither[error, *pb.Strain] {
+	return F.Pipe3(
+		s,
+		stateL.Options.Get,
+		F.Bind2nd(newStrainRequest, spec),
+		F.Bind1st(callCreateStrain, s),
+	)
+}
+
 func (s State) createOne(spec Spec) IOE.IOEither[error, Created] {
 	desc := specL.Descriptor.Get(spec)
-	return F.Pipe7(
+	return F.Pipe8(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Constant1[State](callCreateStrain(
-			stateL.Context.Get(s),
-			stateL.Client.Get(s),
-			newStrainRequest(stateL.Options.Get(s), spec),
-		))),
+		IOE.Chain(F.Bind1st(requestStrain, spec)),
 		IOE.ChainEitherK(validateStrainID),
 		IOE.Map[error](F.Bind1st(toCreated, desc)),
-		IOE.ChainFirstIOK[error](IO.PrintGo[Created](createdTemplate)),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
+		IOE.TapIOK[error](IO.FromConsumer(s.logCreated)),
+		IOE.Bind(createdL.Report.Set, F.Bind1st(s.annotate, spec)),
 	)
+}
+
+func (s State) logger() *slog.Logger {
+	return F.Pipe3(
+		s,
+		stateL.Logger.Get,
+		O.FromPredicate(P.IsNonZero[*slog.Logger]()),
+		O.GetOrElse(slog.Default),
+	)
+}
+
+// Keep the ID available if a later annotation fails.
+func (s State) logCreated(c Created) {
+	s.logger().
+		Info("created strain", "strain_id", createdL.StrainID.Get(c),
+			"descriptor", createdL.Descriptor.Get(c))
+}
+
+func phenotypeWriter(loader phenotype.State) IOE.Kleisli[error, Record, phenotype.Planned] {
+	return loader.CreatePhenotype
+}
+
+func (s State) annotate(spec Spec, c Created) IOE.IOEither[error, []phenotype.Planned] {
+	return F.Pipe3(
+		spec,
+		specL.Rows.Get,
+		A.Map(F.Pipe2(c, createdL.StrainID.Get, recordL.StrainID.Set)),
+		phenotype.TraverseSeq(
+			F.Pipe3(
+				phenotype.State{},
+				F.Pipe2(s, stateL.Context.Get, phenoL.Context.Set),
+				F.Pipe2(s, stateL.Anno.Get, phenoL.Anno.Set),
+				phenotypeWriter,
+			),
+		),
+	)
+}
+
+// LogSummary reports totals only after every strain has completed.
+func LogSummary(s State) IO.IO[State] {
+	return F.Pipe8(
+		s,
+		stateL.Created.Get,
+		A.Chain(createdL.Report.Get),
+		phenoL.Report.Set,
+		En.Read(phenotype.State{}),
+		phenotype.Summarize,
+		IO.Of[phenotype.Summary],
+		IO.ChainConsumer(s.logCounts),
+		IO.Map(F.Constant1[IO.Void](s)),
+	)
+}
+
+func (s State) logCounts(summary phenotype.Summary) {
+	s.logger().
+		Info(
+			"batch complete",
+			"strains", F.Pipe2(s, stateL.Created.Get, A.Size[Created]),
+			"rows", summaryL.Rows.Get(summary),
+			"created", summaryL.Created.Get(summary),
+			"skipped", summaryL.Skipped.Get(summary),
+			"obsolete", summaryL.Obsolete.Get(summary),
+		)
 }
 
 // CreateStrains creates each deduplicated strain sequentially in order.
@@ -120,15 +175,35 @@ func CreateStrains(s State) IOE.IOEither[error, []Created] {
 	return F.Pipe2(
 		s,
 		stateL.Specs.Get,
-		IOE.TraverseArraySeq(s.createOne),
+		phenotype.TraverseSeq(s.createOne),
 	)
 }
 
-func (s State) createWithConn(conn *grpc.ClientConn) IOE.IOEither[error, []Created] {
-	return F.Pipe2(
-		s,
-		stateL.Client.Set(pb.NewStockServiceClient(conn)),
+func (s State) withAnnotation(conn *grpc.ClientConn) IOE.IOEither[error, []Created] {
+	return F.Pipe4(
+		grpc.ClientConnInterface(conn),
+		anno.NewTaggedAnnotationServiceClient,
+		stateL.Anno.Set,
+		En.Read(s),
 		CreateStrains,
+	)
+}
+
+func annotationWriter(s State) IOE.Kleisli[error, *grpc.ClientConn, []Created] {
+	return s.withAnnotation
+}
+
+func (s State) createWithConn(conn *grpc.ClientConn) IOE.IOEither[error, []Created] {
+	return F.Pipe5(
+		grpc.ClientConnInterface(conn),
+		pb.NewStockServiceClient,
+		stateL.Client.Set,
+		En.Read(s),
+		annotationWriter,
+		IOE.WithResource[[]Created](
+			phenotype.DialGRPC("annotation", stateAnnoHost.Get(s), stateAnnoPort.Get(s)),
+			IOEF.Close[*grpc.ClientConn],
+		),
 	)
 }
 
@@ -141,7 +216,10 @@ func CreateWithDial(s State) IOE.IOEither[error, []Created] {
 		IOE.ChainEitherK(liveState),
 		IOE.Chain(F.Constant1[State](F.Pipe1(
 			s.createWithConn,
-			IOE.WithResource[[]Created](Dial(s), IOEF.Close[*grpc.ClientConn]),
+			IOE.WithResource[[]Created](
+				phenotype.DialGRPC("stock", stateHost.Get(s), statePort.Get(s)),
+				IOEF.Close[*grpc.ClientConn],
+			),
 		))),
 	)
 }

@@ -8,8 +8,6 @@ import (
 	E "github.com/IBM/fp-go/v2/either"
 	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
-	PR "github.com/IBM/fp-go/v2/pair"
-	R "github.com/IBM/fp-go/v2/record"
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
 )
@@ -20,10 +18,6 @@ func conflictingCuratorErr(desc string, curators []string) error {
 		desc,
 		strings.Join(curators, ", "),
 	)
-}
-
-func missingCreatedErr(desc string) error {
-	return fmt.Errorf("missing created strain ID for descriptor %q", desc)
 }
 
 func specFromMatching(desc string, matching []Record) E.Either[error, Spec] {
@@ -41,9 +35,10 @@ func specFromMatching(desc string, matching []Record) E.Either[error, Spec] {
 		)),
 		E.Map[error](F.Flow2(
 			specL.CreatedBy.Set,
-			En.Read(F.Pipe2(
+			En.Read(F.Pipe3(
 				Spec{},
 				specL.Descriptor.Set(desc),
+				specL.Rows.Set(matching),
 				specL.Publications.Set(F.Pipe2(
 					matching,
 					A.Map(recordL.PMID.Get),
@@ -78,37 +73,5 @@ func BuildSpecs(s State) E.Either[error, State] {
 		s,
 		E.Of[error, State],
 		E.Bind(stateL.Specs.Set, F.Flow2(stateL.Rows.Get, buildSpecsFromRows)),
-	)
-}
-
-func createdEntry(c Created) PR.Pair[string, string] {
-	return PR.MakePair(createdL.Descriptor.Get(c), createdL.StrainID.Get(c))
-}
-
-func applyStrainID(index R.Record[string, string], r Record) E.Either[error, Record] {
-	desc := recordL.Descriptor.Get(r)
-	return F.Pipe3(
-		index,
-		R.Lookup[string](desc),
-		E.FromOption[string](F.Constant(missingCreatedErr(desc))),
-		E.Map[error](F.Flow2(recordL.StrainID.Set, En.Read(r))),
-	)
-}
-
-func resolveStateRows(s State) E.Either[error, []Record] {
-	index := F.Pipe2(
-		stateL.Created.Get(s),
-		A.Map(createdEntry),
-		R.FromEntries[string, string],
-	)
-	return F.Pipe1(stateL.Rows.Get(s), E.TraverseArray(F.Bind1st(applyStrainID, index)))
-}
-
-// ResolveRows fills strain_id on every input row in original order.
-func ResolveRows(s State) E.Either[error, State] {
-	return F.Pipe2(
-		s,
-		E.Of[error, State],
-		E.Bind(stateL.Resolved.Set, resolveStateRows),
 	)
 }

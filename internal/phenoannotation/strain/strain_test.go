@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -15,8 +16,10 @@ import (
 	"testing"
 	"time"
 
+	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
+
+	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
-	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
@@ -49,21 +52,13 @@ func writeCSVFixture(t *testing.T, path string, rows [][]string) {
 	check(t, f.Close())
 }
 
-func readCSV(t *testing.T, path string) [][]string {
-	t.Helper()
-	f, err := os.Open(path)
-	check(t, err)
-	records, err := csv.NewReader(f).ReadAll()
-	check(t, err)
-	check(t, f.Close())
-	return records
-}
-
-func baseState(input, out string) State {
+func baseState(input string) State {
 	var s State
 	s.Context = context.Background()
 	s.Options.Input = input
-	s.Options.Out = out
+	s.Logger = slog.Default()
+	s.Options.AnnoHost = "127.0.0.1"
+	s.Options.AnnoPort = "9561"
 	s.Options.InputSource = sourceFolder
 	s.Options.StockHost = "127.0.0.1"
 	s.Options.StockPort = "9560"
@@ -140,9 +135,12 @@ func (c *stubStockClient) CreateStrain(
 
 type fakeStockServer struct {
 	pb.UnimplementedStockServiceServer
-	mu       sync.Mutex
-	requests []*pb.NewStrain
-	failOn   int
+	mu             sync.Mutex
+	requests       []*pb.NewStrain
+	failOn         int
+	annotations    []*anno.NewPhenotype
+	failAnnotation bool
+	mixedOutcomes  bool
 }
 
 func (s *fakeStockServer) CreateStrain(
@@ -192,6 +190,36 @@ func (c *connCloseTracker) HandleConn(_ context.Context, s stats.ConnStats) {
 	}
 }
 
+type annotationServer struct {
+	anno.UnimplementedTaggedAnnotationServiceServer
+	stock *fakeStockServer
+}
+
+func (a *annotationServer) CreatePhenotype(
+	_ context.Context,
+	req *anno.NewPhenotype,
+) (*anno.TaggedAnnotationGroup, error) {
+	s := a.stock
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.annotations = append(s.annotations, req)
+	if s.failAnnotation {
+		return nil, status.Error(codes.Internal, "annotation failed")
+	}
+	if len(s.requests) != 1 && len(s.annotations) < 3 {
+		return nil, status.Error(codes.Internal, "strain created out of order")
+	}
+	if s.mixedOutcomes {
+		switch len(s.annotations) {
+		case 1:
+			return nil, status.Error(codes.AlreadyExists, "duplicate")
+		case 2:
+			return nil, status.Error(codes.NotFound, "obsolete")
+		}
+	}
+	return new(anno.TaggedAnnotationGroup), nil
+}
+
 func startFakeGRPCServer(
 	t *testing.T,
 	srv *fakeStockServer,
@@ -203,6 +231,9 @@ func startFakeGRPCServer(
 	check(t, err)
 	gs := grpc.NewServer(opts...)
 	pb.RegisterStockServiceServer(gs, srv)
+	var annotation annotationServer
+	annotation.stock = srv
+	anno.RegisterTaggedAnnotationServiceServer(gs, &annotation)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -245,18 +276,12 @@ func invokeEnv(t *testing.T, env []string, bin string, want int, args ...string)
 	return string(buf)
 }
 
-func TestCSVColumns(t *testing.T) {
-	if len(recordHeader) != len(recordFields(Record{})) {
-		t.Fatal("record header and fields differ")
-	}
-}
-
 func TestValidOptions(t *testing.T) {
-	ok := baseState("in.csv", "out.csv")
+	ok := baseState("in.csv")
 	if E.IsLeft(Valid(ok)) {
 		t.Fatal("valid options rejected")
 	}
-	bucket := bucketState("new-strain.csv", "created-strain.csv")
+	bucket := bucketState("new-strain.csv")
 	_, err := E.UnwrapError(Valid(bucket))
 	check(t, err)
 
@@ -266,24 +291,20 @@ func TestValidOptions(t *testing.T) {
 		want error
 	}{
 		{"blank input", stateInput.Set("  ")(ok), errSpec},
-		{"blank out", stateOut.Set("")(ok), errSpec},
 		{"blank host", stateHost.Set("\t")(ok), errSpec},
 		{"blank port", statePort.Set(" ")(ok), errSpec},
 		{"blank depositor", stateDepositor.Set("")(ok), errSpec},
 		{"blank species", stateSpecies.Set("   ")(ok), errSpec},
 		{"bad depositor", stateDepositor.Set("bad")(ok), errBadDepositor},
-		{"same path", stateOut.Set("./in.csv")(ok), errSamePath},
 		{"bad source", stateInputSource.Set("ftp")(ok), errBadSource},
 		{"missing S3 options", stateInputSource.Set(sourceBucket)(ok), errS3Spec},
-		{"missing S3 out path", stateS3OutPath.Set("")(bucket), errS3Spec},
+		{"missing S3 input path", stateS3BucketPath.Set("")(bucket), errS3Spec},
 		{
 			"input with dir",
-			bucketState("pheno_normalize/new-strain.csv", "created-strain.csv"),
+			bucketState("pheno_normalize/new-strain.csv"),
 			errBucketName,
 		},
-		{"out with dir", bucketState("new-strain.csv", "out/created-strain.csv"), errBucketName},
-		{"dotdot input", bucketState("..", "created-strain.csv"), errBucketName},
-		{"dot out", bucketState("new-strain.csv", "."), errBucketName},
+		{"dotdot input", bucketState(".."), errBucketName},
 	}
 	for _, tc := range cases {
 		if _, err := E.UnwrapError(Valid(tc.st)); !errors.Is(err, tc.want) {
@@ -293,7 +314,7 @@ func TestValidOptions(t *testing.T) {
 }
 
 func TestValidBatch(t *testing.T) {
-	bucket := bucketState("new-strain.csv", "created-strain.csv")
+	bucket := bucketState("new-strain.csv")
 	for _, batch := range []string{"", ".", "..", "a/b", "../x", " x", "x y"} {
 		if _, err := E.UnwrapError(Valid(stateBatch.Set(batch)(bucket))); !errors.Is(
 			err,
@@ -305,20 +326,19 @@ func TestValidBatch(t *testing.T) {
 	if _, err := E.UnwrapError(Valid(stateBatch.Set("2026-12-rdodson")(bucket))); err != nil {
 		t.Fatalf("valid batch rejected: %v", err)
 	}
-	folder := baseState("in.csv", "out.csv")
+	folder := baseState("in.csv")
 	folder.Options.Batch = ""
 	if _, err := E.UnwrapError(Valid(folder)); err != nil {
 		t.Fatalf("folder mode with blank batch rejected: %v", err)
 	}
 }
 
-func bucketState(input, out string) State {
-	st := baseState(input, out)
+func bucketState(input string) State {
+	st := baseState(input)
 	st.Options.InputSource = sourceBucket
 	st.Options.S3Bucket = "dictybase"
 	st.Options.S3BucketPath = "import/data/phenoannotation"
 	st.Options.Batch = "2026-12-rdodson"
-	st.Options.S3OutPath = "export/data/phenoannotation"
 	st.Options.S3Server = "minio"
 	st.Options.S3ServerPort = "9000"
 	st.Options.AccessKey = "key"
@@ -326,7 +346,7 @@ func bucketState(input, out string) State {
 	return st
 }
 
-func TestBucketModeReadAndPublish(t *testing.T) {
+func TestBucketModeRead(t *testing.T) {
 	store := &stubObjectStore{
 		objects: map[string][]byte{
 			"dictybase/import/data/phenoannotation/2026-12-rdodson/new-strain.csv": []byte(
@@ -335,7 +355,7 @@ func TestBucketModeReadAndPublish(t *testing.T) {
 			),
 		},
 	}
-	st := bucketState("new-strain.csv", "created-strain.csv")
+	st := bucketState("new-strain.csv")
 	st.Context = context.WithValue(context.Background(), ctxKey{}, "run-ctx")
 	st.Store = store
 
@@ -348,21 +368,10 @@ func TestBucketModeReadAndPublish(t *testing.T) {
 	if len(rows) != 1 || rows[0].Descriptor != "wasA-" {
 		t.Fatalf("unexpected bucket rows: %+v", rows)
 	}
-	st.Rows = rows
-	st.Created = []Created{{Descriptor: "wasA-", StrainID: "DBS0000001"}}
-	st, err = E.UnwrapError(ResolveRows(st))
-	check(t, err)
-	_, err = force(Publish(st))
-	check(t, err)
-
-	wantKey := "dictybase/export/data/phenoannotation/2026-12-rdodson/created-strain.csv"
-	if !slices.Equal(store.putKeys, []string{wantKey}) {
-		t.Fatalf("putKeys = %v, want [%s]", store.putKeys, wantKey)
+	if len(store.putKeys) != 0 {
+		t.Fatal("unexpected write")
 	}
-	if !strings.Contains(string(store.objects[wantKey]), "DBS0000001,wasA-") {
-		t.Fatalf("unexpected S3 output: %q", string(store.objects[wantKey]))
-	}
-	if !slices.Equal(store.ctxVals, []any{"run-ctx", "run-ctx"}) {
+	if !slices.Equal(store.ctxVals, []any{"run-ctx"}) {
 		t.Fatalf("store did not receive the run context: %v", store.ctxVals)
 	}
 }
@@ -370,99 +379,26 @@ func TestBucketModeReadAndPublish(t *testing.T) {
 func TestEnsureStoreAndMissingStore(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	cancelled := bucketState("new-strain.csv", "created-strain.csv")
+	cancelled := bucketState("new-strain.csv")
 	cancelled.Context = ctx
 	if _, err := force(EnsureStore(cancelled)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("EnsureStore on cancelled context: got %v", err)
 	}
 
-	st, err := force(EnsureStore(bucketState("new-strain.csv", "created-strain.csv")))
+	st, err := force(EnsureStore(bucketState("new-strain.csv")))
 	check(t, err)
 	if st.Store == nil {
 		t.Fatal("EnsureStore did not attach store")
 	}
-	folder, err := force(EnsureStore(baseState("in.csv", "out.csv")))
+	folder, err := force(EnsureStore(baseState("in.csv")))
 	check(t, err)
 	if folder.Store != nil {
 		t.Fatalf("folder mode attached store %T", folder.Store)
 	}
 
-	noStore := bucketState("new-strain.csv", "created-strain.csv")
+	noStore := bucketState("new-strain.csv")
 	if _, err := force(ReadInput(noStore)); !errors.Is(err, errNoStore) {
 		t.Fatalf("ReadInput without store: got %v want %v", err, errNoStore)
-	}
-	if _, err := force(Publish(noStore)); !errors.Is(err, errNoStore) {
-		t.Fatalf("Publish without store: got %v want %v", err, errNoStore)
-	}
-}
-
-func TestRejectExistingOut(t *testing.T) {
-	outKey := "dictybase/export/data/phenoannotation/2026-12-rdodson/created-strain.csv"
-	existing := bucketState("new-strain.csv", "created-strain.csv")
-	existing.Store = &stubObjectStore{
-		objects: map[string][]byte{outKey: []byte("existing")},
-	}
-	if _, err := force(RejectExistingOut(existing)); !errors.Is(err, errOutExists) ||
-		!strings.Contains(err.Error(), outKey) {
-		t.Fatalf("existing out: got %v want %v with %q", err, errOutExists, outKey)
-	}
-
-	absent := bucketState("new-strain.csv", "created-strain.csv")
-	absent.Store = &stubObjectStore{objects: map[string][]byte{}}
-	if _, err := force(RejectExistingOut(absent)); err != nil {
-		t.Fatalf("absent out: got %v", err)
-	}
-
-	denied := bucketState("new-strain.csv", "created-strain.csv")
-	denied.Store = &stubObjectStore{statErr: errors.New("denied")}
-	_, err := force(RejectExistingOut(denied))
-	if err == nil || !strings.Contains(err.Error(), "denied") || errors.Is(err, errOutExists) {
-		t.Fatalf("stat error: got %v want wrapped denied (not errOutExists)", err)
-	}
-
-	folder := baseState("in.csv", "out.csv")
-	if _, err := force(RejectExistingOut(folder)); err != nil {
-		t.Fatalf("folder mode without store: got %v", err)
-	}
-
-	noStore := bucketState("new-strain.csv", "created-strain.csv")
-	if _, err := force(RejectExistingOut(noStore)); !errors.Is(err, errNoStore) {
-		t.Fatalf("bucket mode without store: got %v want %v", err, errNoStore)
-	}
-}
-
-func TestBucketPipelineStopsOnExistingOut(t *testing.T) {
-	inKey := "dictybase/import/data/phenoannotation/2026-12-rdodson/new-strain.csv"
-	outKey := "dictybase/export/data/phenoannotation/2026-12-rdodson/created-strain.csv"
-	wantOut := []byte("already-created\n")
-	store := &stubObjectStore{
-		objects: map[string][]byte{
-			inKey: []byte(
-				strings.Join(recordHeader, ",") +
-					"\n,wasA-,DDPHENO:0000151,,,,37010470," + testCuratorA + "\n",
-			),
-			outKey: slices.Clone(wantOut),
-		},
-	}
-	st := bucketState("new-strain.csv", "created-strain.csv")
-	st.Store = store
-
-	_, err := force(F.Pipe5(
-		st,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(Valid),
-		IOE.Chain(EnsureStore),
-		IOE.Chain(RejectExistingOut),
-		IOE.Bind(stateL.Rows.Set, ReadInput),
-	))
-	if !errors.Is(err, errOutExists) {
-		t.Fatalf("pipeline on existing out: got %v want %v", err, errOutExists)
-	}
-	if len(store.putKeys) != 0 {
-		t.Fatalf("expected 0 PutObject calls, got %v", store.putKeys)
-	}
-	if !slices.Equal(store.objects[outKey], wantOut) {
-		t.Fatalf("existing output was modified: %q", string(store.objects[outKey]))
 	}
 }
 
@@ -474,10 +410,15 @@ func TestReadInputValidation(t *testing.T) {
 		content string
 		wantErr string
 	}{
+		{
+			"bad phenotype",
+			hdr + "\n,wasA-,invalid,,,,37010470," + testCuratorA + "\n",
+			"invalid pheno_id",
+		},
 		{"empty file", "", errNoHeader.Error()},
 		{"wrong header", "a,b,c\n1,2,3\n", errBadHeader.Error()},
 		{"no data rows", hdr + "\n", errEmptyInput.Error()},
-		{"wrong column count", hdr + "\n,wasA-,DDPHENO:0000001\n", "wrong number of fields"},
+		{"wrong column count", hdr + "\n,wasA-,DDPHENO:0000001\n", "column count mismatch"},
 		{
 			"non-empty strain_id",
 			hdr + "\nDBS0000001,wasA-,DDPHENO:0000001,,,,37010470," + testCuratorA + "\n",
@@ -503,7 +444,7 @@ func TestReadInputValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(dir, strings.ReplaceAll(tc.name, " ", "_")+".csv")
 			check(t, os.WriteFile(path, []byte(tc.content), 0o600))
-			_, err := force(ReadInput(baseState(path, filepath.Join(dir, "out.csv"))))
+			_, err := force(ReadInput(baseState(path)))
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("got %v, want substring %q", err, tc.wantErr)
 			}
@@ -511,14 +452,14 @@ func TestReadInputValidation(t *testing.T) {
 	}
 }
 
-func TestBuildSpecsAndResolveRows(t *testing.T) {
+func TestBuildSpecs(t *testing.T) {
 	rows := []Record{
 		{Descriptor: "cpnC-", PMID: "38378453", AssignedBy: testCuratorA},
 		{Descriptor: "wasA-", PMID: "37010470", AssignedBy: testCuratorB},
 		{Descriptor: "cpnC-", PMID: "38378453", AssignedBy: testCuratorA},
 		{Descriptor: "cpnC-", PMID: "99999999", AssignedBy: testCuratorA},
 	}
-	st, err := E.UnwrapError(BuildSpecs(stateL.Rows.Set(rows)(baseState("in.csv", "out.csv"))))
+	st, err := E.UnwrapError(BuildSpecs(stateL.Rows.Set(rows)(baseState("in.csv"))))
 	check(t, err)
 	if len(st.Specs) != 2 ||
 		st.Specs[0].Descriptor != "cpnC-" ||
@@ -526,24 +467,14 @@ func TestBuildSpecsAndResolveRows(t *testing.T) {
 		st.Specs[1].Descriptor != "wasA-" {
 		t.Fatalf("unexpected specs: %+v", st.Specs)
 	}
-	st.Created = []Created{
-		{Descriptor: "cpnC-", StrainID: "DBS0000001"},
-		{Descriptor: "wasA-", StrainID: "DBS0000002"},
+	if len(st.Specs[0].Rows) != 3 || len(st.Specs[1].Rows) != 1 {
+		t.Fatal("incorrect grouping")
 	}
-	st, err = E.UnwrapError(ResolveRows(st))
-	check(t, err)
-	want := []string{"DBS0000001", "DBS0000002", "DBS0000001", "DBS0000001"}
-	for i, w := range want {
-		if st.Resolved[i].StrainID != w {
-			t.Fatalf("row %d: got %q want %q", i, st.Resolved[i].StrainID, w)
-		}
-	}
-
 	conflict := []Record{
 		{Descriptor: "cpnC-", PMID: "38378453", AssignedBy: testCuratorA},
 		{Descriptor: "cpnC-", PMID: "38378453", AssignedBy: testCuratorB},
 	}
-	_, err = E.UnwrapError(BuildSpecs(stateL.Rows.Set(conflict)(baseState("in.csv", "out.csv"))))
+	_, err = E.UnwrapError(BuildSpecs(stateL.Rows.Set(conflict)(baseState("in.csv"))))
 	if err == nil || !strings.Contains(err.Error(), "conflicting assigned_by") {
 		t.Fatalf("expected conflicting curator error, got %v", err)
 	}
@@ -582,7 +513,7 @@ func TestCreateStrainsErrorsAndCancellation(t *testing.T) {
 		{Data: &pb.Strain_Data{Id: ""}},
 		{Data: &pb.Strain_Data{Id: "INVALID"}},
 	} {
-		st := baseState("in.csv", "out.csv")
+		st := baseState("in.csv")
 		st.Client = &stubStockClient{
 			handler: func(_ context.Context, _ *pb.NewStrain, _ int) (*pb.Strain, error) {
 				return resp, nil
@@ -605,7 +536,7 @@ func TestCreateStrainsErrorsAndCancellation(t *testing.T) {
 			return &pb.Strain{Data: &pb.Strain_Data{Id: fmt.Sprintf("DBS%07d", call)}}, nil
 		},
 	}
-	st := baseState("in.csv", "out.csv")
+	st := baseState("in.csv")
 	st.Context = ctx
 	st.Client = client
 	st.Specs = []Spec{
@@ -625,7 +556,7 @@ func TestCreateWithDialClosesConn(t *testing.T) {
 	srv := &fakeStockServer{}
 	host, port := startFakeGRPCServer(t, srv, grpc.StatsHandler(tracker))
 
-	st := baseState("in.csv", "out.csv")
+	st := baseState("in.csv")
 	st.Options.StockHost = host
 	st.Options.StockPort = port
 	st.Specs = []Spec{
@@ -643,6 +574,15 @@ func TestCreateWithDialClosesConn(t *testing.T) {
 	}
 }
 
+func serviceEnv(host, port string) []string {
+	return A.From(
+		"STOCK_API_SERVICE_HOST="+host,
+		"STOCK_API_SERVICE_PORT="+port,
+		"ANNOTATION_API_SERVICE_HOST="+host,
+		"ANNOTATION_API_SERVICE_PORT="+port,
+	)
+}
+
 func TestProcess(t *testing.T) {
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)
@@ -650,41 +590,86 @@ func TestProcess(t *testing.T) {
 	host, port := startFakeGRPCServer(t, srv)
 
 	inPath := filepath.Join(dir, "new-strain.csv")
-	outPath := filepath.Join(dir, "out", "created-strain.csv")
 	writeProcessFixture(t, inPath)
 	orig, err := os.ReadFile(inPath)
 	check(t, err)
 
 	msg := invokeEnv(
 		t,
-		[]string{"STOCK_API_SERVICE_HOST=" + host, "STOCK_API_SERVICE_PORT=" + port},
+		serviceEnv(host, port),
 		bin,
 		0,
 		"create-strains",
 		"--input", inPath,
-		"--out", outPath,
 	)
 	requireLines(
 		t,
 		msg,
-		`created strain_id=DBS0000001 descriptor="cpnC-"`,
-		`created strain_id=DBS0000002 descriptor="[act15]:GFP:trafE(1-19,44-445)"`,
+		`"strain_id":"DBS0000001","descriptor":"cpnC-"`,
+		`"strain_id":"DBS0000002"`,
+		`"strains":2,"rows":3,"created":3,"skipped":0,"obsolete":0`,
 	)
-	if !strings.Contains(msg, "rows=3 created=2 out="+outPath) {
-		t.Fatalf("unexpected summary: %q", msg)
+	if strings.Count(msg, "\n") != 3 {
+		t.Fatalf("unexpected logs: %s", msg)
 	}
 	after, err := os.ReadFile(inPath)
 	check(t, err)
 	if !slices.Equal(orig, after) {
 		t.Fatal("input CSV was modified")
 	}
-	got := readCSV(t, outPath)
-	if len(got) != 4 || !slices.Equal(got[0], recordHeader) ||
-		got[1][0] != "DBS0000001" || got[2][0] != "DBS0000002" || got[3][0] != "DBS0000001" {
-		t.Fatalf("unexpected resolved CSV: %v", got)
+	if len(srv.annotations) != 3 {
+		t.Fatalf("got %d annotations", len(srv.annotations))
+	}
+	first := srv.annotations[0].GetData().GetAttributes()
+	if first.GetEntryId() != "DBS0000001" || first.GetPhenotype() != "DDPHENO_0000149" ||
+		first.GetNote() != "note 1" ||
+		srv.annotations[1].GetData().GetAttributes().GetEntryId() != "DBS0000001" ||
+		srv.annotations[2].GetData().GetAttributes().GetEntryId() != "DBS0000002" {
+		t.Fatal(srv.annotations)
 	}
 	if len(srv.requests) != 2 {
 		t.Fatalf("expected 2 CreateStrain RPCs, got %d", len(srv.requests))
+	}
+}
+
+func TestProcessLogging(t *testing.T) {
+	dir := t.TempDir()
+	bin := buildBinary(t, dir)
+	input := filepath.Join(dir, "new-strain.csv")
+	logPath := filepath.Join(dir, "batch.log")
+	writeProcessFixture(t, input)
+	srv := new(fakeStockServer)
+	srv.mixedOutcomes = true
+	host, port := startFakeGRPCServer(t, srv)
+	env := serviceEnv(host, port)
+	alias := filepath.Join(dir, "alias")
+	check(t, os.Link(input, alias))
+	requireLines(
+		t,
+		invokeEnv(t, env, bin, 1, "create-strains", "--input", input, "--log-file", alias),
+		"must differ",
+	)
+	msg := invokeEnv(t, env, bin, 0, "create-strains", "--input", input, "--log-file", logPath)
+	data, err := os.ReadFile(logPath)
+	check(t, err)
+	requireLines(t, msg, `"created":1,"skipped":1,"obsolete":1`)
+	if string(data) != msg || strings.Count(msg, "\n") != 3 {
+		t.Fatalf("file %q stderr %q", data, msg)
+	}
+	host, port = startFakeGRPCServer(t, new(fakeStockServer))
+	quiet := invokeEnv(
+		t,
+		serviceEnv(host, port),
+		bin,
+		0,
+		"create-strains",
+		"--input",
+		input,
+		"--log-level",
+		"warn",
+	)
+	if quiet != "" {
+		t.Fatalf("unexpected output: %s", quiet)
 	}
 }
 
@@ -724,22 +709,27 @@ func TestProcessStopsOnRPCFailure(t *testing.T) {
 	writeProcessFixture(t, inPath)
 	failSrv := &fakeStockServer{failOn: 2}
 	fHost, fPort := startFakeGRPCServer(t, failSrv)
-	failOut := filepath.Join(dir, "fail-out.csv")
 	failMsg := invokeEnv(
 		t,
-		nil,
+		serviceEnv(fHost, fPort),
 		bin,
 		1,
 		"create-strains",
-		"--input", inPath,
-		"--out", failOut,
-		"--stock-grpc-host", fHost,
-		"--stock-grpc-port", fPort,
+		"--input",
+		inPath,
+		"--log-format",
+		"text",
 	)
-	if _, statErr := os.Stat(failOut); !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatalf("output must not be written on RPC failure: %v", statErr)
+	requireLines(t, failMsg, "strain_id=DBS0000001", "descriptor=cpnC-")
+	srv := new(fakeStockServer)
+	srv.failAnnotation = true
+	host, port := startFakeGRPCServer(t, srv)
+	msg := invokeEnv(t, serviceEnv(host, port), bin, 1, "create-strains", "--input", inPath)
+	requireLines(t, msg, "DBS0000001", "annotation failed")
+	if len(srv.requests) != 1 || len(srv.annotations) != 1 ||
+		strings.Contains(msg, "batch complete") {
+		t.Fatal(msg)
 	}
-	requireLines(t, failMsg, `created strain_id=DBS0000001 descriptor="cpnC-"`)
 }
 
 func requireLines(t *testing.T, out string, lines ...string) {
@@ -751,48 +741,23 @@ func requireLines(t *testing.T, out string, lines ...string) {
 	}
 }
 
-func TestReadInputRejectsAliasedOutput(t *testing.T) {
-	dir := t.TempDir()
-	t.Chdir(dir)
-	in := filepath.Join(dir, "new-strain.csv")
-	writeCSVFixture(t, in, [][]string{
-		recordHeader,
-		{"", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCuratorA},
-	})
-	symlink := filepath.Join(dir, "link.csv")
-	check(t, os.Symlink(in, symlink))
-	hardlink := filepath.Join(dir, "hard.csv")
-	check(t, os.Link(in, hardlink))
-	cases := []struct {
-		name string
-		out  string
-	}{
-		{"relative alias of absolute input", "new-strain.csv"},
-		{"symlink to input", symlink},
-		{"hard link to input", hardlink},
+func TestFlagValidation(t *testing.T) {
+	bin := buildBinary(t, t.TempDir())
+	env := serviceEnv("localhost", "9560")
+	for _, tc := range []struct{ flag, value, want string }{
+		{"--annotation-grpc-host", " ", "cannot be blank"},
+		{"--stock-grpc-port", "65536", "expected port"},
+		{"--log-level", "trace", "expected debug"},
+		{"--log-format", "csv", "expected json"},
+		{"--input-source", "remote", "expected folder"},
+		{"--species", " ", "cannot be blank"},
+		{"--batch", "../a", "invalid batch"},
+	} {
+		msg := invokeEnv(t, env, bin, 1, "create-strains", tc.flag, tc.value)
+		requireLines(t, msg, tc.want)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			st := baseState(in, tc.out)
-			_, err := E.UnwrapError(Valid(st))
-			check(t, err)
-			if _, err := force(ReadInput(st)); !errors.Is(err, errSamePath) {
-				t.Fatalf("got %v want %v", err, errSamePath)
-			}
-		})
-	}
-	outDir := filepath.Join(dir, "outdir")
-	check(t, os.Mkdir(outDir, 0o755))
-	if _, err := force(ReadInput(baseState(in, outDir))); !errors.Is(err, errOutIsDir) {
-		t.Fatalf("directory out: got %v want %v", err, errOutIsDir)
-	}
-	other := filepath.Join(dir, "other.csv")
-	check(t, os.WriteFile(other, []byte("x"), 0o600))
-	for _, out := range []string{other, filepath.Join(dir, "missing.csv")} {
-		if _, err := force(ReadInput(baseState(in, out))); err != nil {
-			t.Fatalf("out %s: unexpected error %v", out, err)
-		}
-	}
+	msg := invokeEnv(t, serviceEnv(" ", "9560"), bin, 1, "create-strains")
+	requireLines(t, msg, "cannot be blank")
 }
 
 func TestProcessRejectsBeforeRPC(t *testing.T) {
@@ -800,15 +765,13 @@ func TestProcessRejectsBeforeRPC(t *testing.T) {
 	bin := buildBinary(t, dir)
 	srv := &fakeStockServer{}
 	host, port := startFakeGRPCServer(t, srv)
-	env := []string{"STOCK_API_SERVICE_HOST=" + host, "STOCK_API_SERVICE_PORT=" + port}
+	env := serviceEnv(host, port)
 
 	good := filepath.Join(dir, "good.csv")
 	writeCSVFixture(t, good, [][]string{
 		recordHeader,
 		{"", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCuratorA},
 	})
-	link := filepath.Join(dir, "link.csv")
-	check(t, os.Symlink(good, link))
 	malformed := filepath.Join(dir, "malformed.csv")
 	writeCSVFixture(t, malformed, [][]string{
 		recordHeader,
@@ -825,15 +788,13 @@ func TestProcessRejectsBeforeRPC(t *testing.T) {
 	check(t, err)
 
 	cases := []struct {
-		name, in, out, want string
+		name, in, want string
 	}{
-		{"malformed row", malformed, filepath.Join(dir, "o1.csv"), "invalid pmid"},
-		{"conflicting curators", conflict, filepath.Join(dir, "o2.csv"), "conflicting assigned_by"},
-		{"symlinked out", good, link, errSamePath.Error()},
-		{"directory out", good, dir, errOutIsDir.Error()},
+		{"malformed row", malformed, "invalid pmid"},
+		{"conflicting curators", conflict, "conflicting assigned_by"},
 	}
 	for _, tc := range cases {
-		msg := invokeEnv(t, env, bin, 1, "create-strains", "--input", tc.in, "--out", tc.out)
+		msg := invokeEnv(t, env, bin, 1, "create-strains", "--input", tc.in)
 		if !strings.Contains(msg, tc.want) {
 			t.Fatalf("%s: unexpected message %q", tc.name, msg)
 		}

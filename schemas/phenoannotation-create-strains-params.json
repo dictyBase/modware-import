@@ -13,7 +13,7 @@
     },
     "BATCH": {
       "type": "string",
-      "description": "Batch folder name under the input and output prefixes, for example 2026-12-rdodson",
+      "description": "Batch folder name under the input prefix, for example 2026-12-rdodson",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
     },
     "ENV": {
@@ -41,27 +41,10 @@
       "description": "Input key prefix inside the S3 bucket",
       "default": "import/data/phenoannotation"
     },
-    "S3_OUT_PATH": {
-      "type": "string",
-      "description": "Output key prefix inside the S3 bucket",
-      "default": "export/data/phenoannotation"
-    },
     "INPUT": {
       "type": "string",
       "description": "Input CSV file name (bare name: no slash, not . or ..) under S3_BUCKET_PATH/BATCH",
       "default": "new-strain.csv",
-      "pattern": "^[^/]+$",
-      "not": {
-        "enum": [
-          ".",
-          ".."
-        ]
-      }
-    },
-    "OUT": {
-      "type": "string",
-      "description": "Output CSV file name (bare name: no slash, not . or ..) under S3_OUT_PATH/BATCH",
-      "default": "created-strain.csv",
       "pattern": "^[^/]+$",
       "not": {
         "enum": [
