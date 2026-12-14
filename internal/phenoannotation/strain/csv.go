@@ -107,7 +107,9 @@ func (row scannedRow) authorError(author string) error {
 	return fmt.Errorf("row %d: invalid assigned_by %q", row.LineNum, author)
 }
 
-func classify(row scannedRow) E.Either[error, Record] {
+// classifyRow checks each row for errors and returns either a list of errors or a
+// list of valid records.
+func classifyRow(row scannedRow) E.Either[error, Record] {
 	return F.Pipe4(
 		row.RowError,
 		E.FromPredicate(Str.IsEmpty, row.fieldError),
@@ -135,7 +137,7 @@ func ReadInput(s State) IOE.IOEither[error, []Record] {
 		IOE.ChainEitherK(liveState),
 		IOE.Chain(queryValidatedRows),
 		IOE.ChainEitherK(requireDataRows),
-		IOE.Map[error](A.PartitionMap(classify)),
+		IOE.Map[error](A.PartitionMap(classifyRow)),
 		IOE.ChainEitherK(joinRowErrors),
 		IOE.MapLeft[[]Record](F.Bind1st(inputReadError, stateInput.Get(s))),
 	)
