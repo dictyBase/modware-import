@@ -154,7 +154,8 @@ func openS3Reader(key string, s State) IOE.IOEither[error, io.ReadCloser] {
 	)
 }
 
-func openCSVDB(ctx context.Context, data io.Reader) IOE.IOEither[error, *sql.DB] {
+// OpenCSVDB imports a CSV stream into the records table.
+func OpenCSVDB(ctx context.Context, data io.Reader) IOE.IOEither[error, *sql.DB] {
 	return IOE.TryCatchError(func() (*sql.DB, error) {
 		return filesql.NewBuilder().
 			AddReader(data, csvTableName, filesql.FileTypeCSV).
@@ -188,7 +189,7 @@ func ReadCSV(
 func queryReader(ctx context.Context, data io.ReadCloser) IOE.IOEither[error, []Record] {
 	return F.Pipe1(
 		F.Bind1st(queryCSVRecords, ctx),
-		IOE.WithResource[[]Record](openCSVDB(ctx, data), IOEF.Close[*sql.DB]),
+		IOE.WithResource[[]Record](OpenCSVDB(ctx, data), IOEF.Close[*sql.DB]),
 	)
 }
 
@@ -202,7 +203,7 @@ func makeCSVTarget(localPath, s3Key string) csvTarget {
 
 func badStrainErr(loc rowLocation, r Record) error {
 	return fmt.Errorf(
-		"%srow %d: invalid strain_id %q",
+		"%s row %d: invalid strain_id %q",
 		rowLocationL.file.Get(loc),
 		rowLocationL.line.Get(loc),
 		recordL.StrainID.Get(r),
@@ -211,7 +212,7 @@ func badStrainErr(loc rowLocation, r Record) error {
 
 func badPhenoErr(loc rowLocation, r Record) error {
 	return fmt.Errorf(
-		"%srow %d: invalid pheno_id %q",
+		"%s row %d: invalid pheno_id %q",
 		rowLocationL.file.Get(loc),
 		rowLocationL.line.Get(loc),
 		recordL.PhenoID.Get(r),
@@ -220,7 +221,7 @@ func badPhenoErr(loc rowLocation, r Record) error {
 
 func badAssayErr(loc rowLocation, r Record) error {
 	return fmt.Errorf(
-		"%srow %d: invalid assay_id %q",
+		"%s row %d: invalid assay_id %q",
 		rowLocationL.file.Get(loc),
 		rowLocationL.line.Get(loc),
 		recordL.AssayID.Get(r),
@@ -229,7 +230,7 @@ func badAssayErr(loc rowLocation, r Record) error {
 
 func badEnvErr(loc rowLocation, r Record) error {
 	return fmt.Errorf(
-		"%srow %d: invalid env_id %q",
+		"%s row %d: invalid env_id %q",
 		rowLocationL.file.Get(loc),
 		rowLocationL.line.Get(loc),
 		recordL.EnvID.Get(r),
@@ -238,7 +239,7 @@ func badEnvErr(loc rowLocation, r Record) error {
 
 func badPMIDErr(loc rowLocation, r Record) error {
 	return fmt.Errorf(
-		"%srow %d: invalid pmid %q",
+		"%s row %d: invalid pmid %q",
 		rowLocationL.file.Get(loc),
 		rowLocationL.line.Get(loc),
 		recordL.PMID.Get(r),
@@ -247,7 +248,7 @@ func badPMIDErr(loc rowLocation, r Record) error {
 
 func badAuthorErr(loc rowLocation, r Record) error {
 	return fmt.Errorf(
-		"%srow %d: invalid assigned_by %q",
+		"%s row %d: invalid assigned_by %q",
 		rowLocationL.file.Get(loc),
 		rowLocationL.line.Get(loc),
 		recordL.AssignedBy.Get(r),
@@ -257,20 +258,11 @@ func badAuthorErr(loc rowLocation, r Record) error {
 type csvFile string
 
 func (file csvFile) validateRecord(idx int, r Record) E.Either[error, Record] {
-	loc := makeRowLocation(string(file)+" ", idx+csvFirstDataRow)
+	loc := makeRowLocation(string(file), idx+csvFirstDataRow)
 	return F.Pipe2(
 		r,
 		E.FromPredicate(validRecordStrain, F.Bind1st(badStrainErr, loc)),
 		E.Chain(F.Bind1st(validateFields, loc)),
-	)
-}
-
-// ValidateFields checks annotation fields before the stock service assigns an ID.
-func ValidateFields(idx int, r Record) E.Either[error, Record] {
-	return F.Pipe2(
-		idx+csvFirstDataRow,
-		F.Bind1st(makeRowLocation, ""),
-		F.Bind2nd(validateFields, r),
 	)
 }
 

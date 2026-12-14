@@ -408,6 +408,32 @@ func TestEnsureStoreAndMissingStore(t *testing.T) {
 	}
 }
 
+func TestPhenotypeDigits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "input.csv")
+	header := strings.Join(recordHeader, ",") + "\n"
+	data := header + ",a,DDPHENO:1,,,hello,1," + testCuratorA + "\n,b,DDPHENO:123456789,,,,2," + testCuratorA + "\n"
+	check(t, os.WriteFile(path, []byte(data), 0o600))
+	rows, err := force(ReadInput(baseState(path)))
+	check(t, err)
+	if len(rows) != 2 || rows[0].Note != "hello" || rows[1].PhenoID != "DDPHENO:123456789" {
+		t.Fatal(rows)
+	}
+	data = header + ",a,DDPHENO:,,,,1,x\n,b,DDPHENO:abc,,,,1,x\n,c,DDPHENO:1,,,,0,x\n,d,DDPHENO:2,,,,1,x\n"
+	check(t, os.WriteFile(path, []byte(data), 0o600))
+	_, err = force(ReadInput(baseState(path)))
+	if err == nil {
+		t.Fatal("expected invalid rows")
+	}
+	requireLines(
+		t,
+		err.Error(),
+		"row 2: invalid pheno_id",
+		"row 3: invalid pheno_id",
+		"row 4: invalid pmid",
+		"row 5: invalid assigned_by",
+	)
+}
+
 func TestReadInputValidation(t *testing.T) {
 	dir := t.TempDir()
 	hdr := strings.Join(recordHeader, ",")
