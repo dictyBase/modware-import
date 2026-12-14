@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
-	"net/mail"
 	"strings"
 
 	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
@@ -23,24 +22,10 @@ import (
 const csvFirstDataRow = 2
 
 var (
-	nonblank   = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
-	validEmail = F.Flow2(
-		E.Eitherize1(mail.ParseAddress),
-		E.IsRight[error, *mail.Address],
-	)
+	nonblank  = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
 	liveState = E.FromError(contextError)
 
-	requiredOptions = F.Pipe6(
-		F.Flow2(stateInput.Get, nonblank),
-		P.And(F.Flow2(stateAnnoHost.Get, nonblank)),
-		P.And(F.Flow2(stateAnnoPort.Get, nonblank)),
-		P.And(F.Flow2(stateHost.Get, nonblank)),
-		P.And(F.Flow2(statePort.Get, nonblank)),
-		P.And(F.Flow2(stateDepositor.Get, nonblank)),
-		P.And(F.Flow2(stateSpecies.Get, nonblank)),
-	)
-	validDepositor = F.Flow2(stateDepositor.Get, validEmail)
-	recordHeader   = A.From(
+	recordHeader = A.From(
 		"strain_id", "descriptor", "pheno_id", "assay_id", "env_id",
 		"note", "pmid", "assigned_by",
 	)
@@ -51,19 +36,6 @@ var (
 )
 
 func contextError(s State) error { return stateL.Context.Get(s).Err() }
-
-// Valid checks options before any file or network access.
-func Valid(s State) E.Either[error, State] {
-	return F.Pipe6(
-		s,
-		E.FromPredicate(requiredOptions, F.Constant1[State](errSpec)),
-		E.Chain(E.FromPredicate(validSource, F.Constant1[State](errBadSource))),
-		E.Chain(E.FromPredicate(validS3IfBucket, F.Constant1[State](errS3Spec))),
-		E.Chain(E.FromPredicate(bareNamesIfBucket, F.Constant1[State](errBucketName))),
-		E.Chain(E.FromPredicate(validBatchIfBucket, F.Constant1[State](errBadBatch))),
-		E.Chain(E.FromPredicate(validDepositor, F.Constant1[State](errBadDepositor))),
-	)
-}
 
 func readHeaderRow(data []byte) E.Either[error, []string] {
 	reader := bytes.NewReader(data)

@@ -14,24 +14,13 @@ import (
 
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.4 lens --dir . --filename gen_lens.go
 
-const (
-	sourceFolder = "folder"
-	sourceBucket = "bucket"
-)
+const sourceBucket = "bucket"
 
 var (
-	errSpec = errors.New(
-		"input, service hosts and ports, depositor, and species must not be blank",
+	errS3Spec = errors.New(
+		"--s3-server-port, --access-key, and --secret-key are required in bucket mode",
 	)
-	errBadSource = errors.New("--input-source must be folder or bucket")
-	errS3Spec    = errors.New(
-		"--s3-bucket, --s3-bucket-path, --s3-server, --s3-server-port, " +
-			"--access-key, and --secret-key must not be blank in bucket mode",
-	)
-	errBadBatch = errors.New(
-		"--batch must be one folder name of letters, digits, '.', '_', or '-' in bucket mode",
-	)
-	errBadDepositor = errors.New("--depositor must be a valid email address")
+	errMissingBatch = errors.New("--batch is required in bucket mode")
 	errNoHeader     = errors.New("missing CSV header")
 	errBadHeader    = errors.New("unexpected CSV header")
 	errEmptyInput   = errors.New("input CSV has no data rows")

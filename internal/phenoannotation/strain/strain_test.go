@@ -20,6 +20,7 @@ import (
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
+	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
@@ -59,7 +60,7 @@ func baseState(input string) State {
 	s.Logger = slog.Default()
 	s.Options.AnnoHost = "127.0.0.1"
 	s.Options.AnnoPort = "9561"
-	s.Options.InputSource = sourceFolder
+	s.Options.InputSource = "folder"
 	s.Options.StockHost = "127.0.0.1"
 	s.Options.StockPort = "9560"
 	s.Options.Depositor = testDepositor
@@ -276,29 +277,17 @@ func invokeEnv(t *testing.T, env []string, bin string, want int, args ...string)
 	return string(buf)
 }
 
-func TestValidOptions(t *testing.T) {
-	ok := baseState("in.csv")
-	if E.IsLeft(Valid(ok)) {
-		t.Fatal("valid options rejected")
-	}
+func TestBucketRequirements(t *testing.T) {
 	bucket := bucketState("new-strain.csv")
-	_, err := E.UnwrapError(Valid(bucket))
-	check(t, err)
-
 	cases := []struct {
 		name string
 		st   State
 		want error
 	}{
-		{"blank input", stateInput.Set("  ")(ok), errSpec},
-		{"blank host", stateHost.Set("\t")(ok), errSpec},
-		{"blank port", statePort.Set(" ")(ok), errSpec},
-		{"blank depositor", stateDepositor.Set("")(ok), errSpec},
-		{"blank species", stateSpecies.Set("   ")(ok), errSpec},
-		{"bad depositor", stateDepositor.Set("bad")(ok), errBadDepositor},
-		{"bad source", stateInputSource.Set("ftp")(ok), errBadSource},
-		{"missing S3 options", stateInputSource.Set(sourceBucket)(ok), errS3Spec},
-		{"missing S3 input path", stateS3BucketPath.Set("")(bucket), errS3Spec},
+		{"missing port", F.Pipe1(bucket, stateS3Port.Set("")), errS3Spec},
+		{"missing access key", F.Pipe1(bucket, stateAccessKey.Set("")), errS3Spec},
+		{"missing secret key", F.Pipe1(bucket, stateSecretKey.Set("")), errS3Spec},
+		{"missing batch", F.Pipe1(bucket, stateBatch.Set("")), errMissingBatch},
 		{
 			"input with dir",
 			bucketState("pheno_normalize/new-strain.csv"),
@@ -307,29 +296,9 @@ func TestValidOptions(t *testing.T) {
 		{"dotdot input", bucketState(".."), errBucketName},
 	}
 	for _, tc := range cases {
-		if _, err := E.UnwrapError(Valid(tc.st)); !errors.Is(err, tc.want) {
+		if _, err := force(EnsureStore(tc.st)); !errors.Is(err, tc.want) {
 			t.Fatalf("%s: got %v want %v", tc.name, err, tc.want)
 		}
-	}
-}
-
-func TestValidBatch(t *testing.T) {
-	bucket := bucketState("new-strain.csv")
-	for _, batch := range []string{"", ".", "..", "a/b", "../x", " x", "x y"} {
-		if _, err := E.UnwrapError(Valid(stateBatch.Set(batch)(bucket))); !errors.Is(
-			err,
-			errBadBatch,
-		) {
-			t.Fatalf("batch %q: got %v want %v", batch, err, errBadBatch)
-		}
-	}
-	if _, err := E.UnwrapError(Valid(stateBatch.Set("2026-12-rdodson")(bucket))); err != nil {
-		t.Fatalf("valid batch rejected: %v", err)
-	}
-	folder := baseState("in.csv")
-	folder.Options.Batch = ""
-	if _, err := E.UnwrapError(Valid(folder)); err != nil {
-		t.Fatalf("folder mode with blank batch rejected: %v", err)
 	}
 }
 
@@ -359,9 +328,7 @@ func TestBucketModeRead(t *testing.T) {
 	st.Context = context.WithValue(context.Background(), ctxKey{}, "run-ctx")
 	st.Store = store
 
-	_, err := E.UnwrapError(Valid(st))
-	check(t, err)
-	st, err = force(EnsureStore(st))
+	st, err := force(EnsureStore(st))
 	check(t, err)
 	rows, err := force(ReadInput(st))
 	check(t, err)
@@ -751,6 +718,9 @@ func TestFlagValidation(t *testing.T) {
 		{"--log-format", "csv", "expected json"},
 		{"--input-source", "remote", "expected folder"},
 		{"--species", " ", "cannot be blank"},
+		{"--input", " ", "cannot be blank"},
+		{"--depositor", "bad", "missing '@'"},
+		{"--s3-bucket-path", " ", "cannot be blank"},
 		{"--batch", "../a", "invalid batch"},
 	} {
 		msg := invokeEnv(t, env, bin, 1, "create-strains", tc.flag, tc.value)

@@ -2,7 +2,6 @@ package strain
 
 import (
 	"path"
-	"regexp"
 
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
@@ -13,27 +12,16 @@ import (
 )
 
 var (
-	isFolderSource = F.Flow2(stateInputSource.Get, predord.StrEq(sourceFolder))
 	isBucketSource = F.Flow2(stateInputSource.Get, predord.StrEq(sourceBucket))
-	validSource    = F.Pipe1(isFolderSource, P.Or(isBucketSource))
 	hasStore       = F.Flow2(stateL.Store.Get, P.IsNonZero[ObjectStore]())
 	needsMinio     = F.Pipe1(isBucketSource, P.And(P.Not(hasStore)))
 
-	requiredS3Options = F.Pipe5(
-		F.Flow2(stateS3Bucket.Get, nonblank),
-		P.And(F.Flow2(stateS3BucketPath.Get, nonblank)),
-		P.And(F.Flow2(stateS3Server.Get, nonblank)),
-		P.And(F.Flow2(stateS3Port.Get, nonblank)),
+	requiredS3Options = F.Pipe2(
+		F.Flow2(stateS3Port.Get, nonblank),
 		P.And(F.Flow2(stateAccessKey.Get, nonblank)),
 		P.And(F.Flow2(stateSecretKey.Get, nonblank)),
 	)
-	validS3IfBucket = F.Pipe1(P.Not(isBucketSource), P.Or(requiredS3Options))
-
-	batchName          = regexp.MustCompile(`^[[:alnum:]][\w.-]*$`)
-	validBatchIfBucket = F.Pipe1(
-		P.Not(isBucketSource),
-		P.Or(F.Flow2(stateBatch.Get, batchName.MatchString)),
-	)
+	hasBatch = F.Flow2(stateBatch.Get, nonblank)
 
 	isDotName = F.Pipe1(predord.StrEq("."), P.Or(predord.StrEq("..")))
 	// bareName holds when the name has no directory part, so that S3 keys are
@@ -42,12 +30,18 @@ var (
 		F.Flow2(path.Dir, predord.StrEq(".")),
 		P.And(P.Not(isDotName)),
 	)
-	bareNamesIfBucket = F.Pipe1(
-		P.Not(isBucketSource),
-		P.Or(F.Flow2(stateInput.Get, bareName)),
-	)
+	hasBareInput = F.Flow2(stateInput.Get, bareName)
 	requireStore = E.FromPredicate(hasStore, F.Constant1[State](errNoStore))
 )
+
+// Only bucket mode requires credentials, a batch, and a bare input name.
+func validateBucket(s State) E.Either[error, State] {
+	return F.Pipe3(s,
+		E.FromPredicate(requiredS3Options, F.Constant1[State](errS3Spec)),
+		E.Chain(E.FromPredicate(hasBatch, F.Constant1[State](errMissingBatch))),
+		E.Chain(E.FromPredicate(hasBareInput, F.Constant1[State](errBucketName))),
+	)
+}
 
 func inputKey(s State) string {
 	return path.Join(stateS3BucketPath.Get(s), stateBatch.Get(s), stateInput.Get(s))
@@ -72,10 +66,19 @@ func attachMinioStore(s State) IOE.IOEither[error, State] {
 // EnsureStore initializes the MinIO ObjectStore when --input-source is bucket
 // and no store was injected. In folder mode it returns the state unchanged.
 func EnsureStore(s State) IOE.IOEither[error, State] {
-	return F.Pipe3(
+	return F.Pipe4(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
+		IOE.ChainEitherK(
+			F.Pipe1(
+				isBucketSource,
+				P.Fold(
+					E.Of[error, State],
+					validateBucket,
+				),
+			),
+		),
 		IOE.Chain(F.Pipe1(needsMinio, P.Fold(IOE.Of[error, State], attachMinioStore))),
 	)
 }

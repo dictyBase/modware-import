@@ -27,6 +27,4 @@ var (
 	stateAnnoPort     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoPort))
 	stateHost         = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockHost))
 	statePort         = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockPort))
-	stateDepositor    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Depositor))
-	stateSpecies      = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Species))
 )
