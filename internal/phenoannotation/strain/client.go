@@ -64,7 +64,7 @@ func callCreateStrain(
 			ctx := stateL.Context.Get(s)
 			return stateL.Client.Get(s).CreateStrain(ctx, req)
 		}),
-		IOE.Map[error](func(resp  *pb.Strain) string  {
+		IOE.Map[error](func(resp *pb.Strain) string {
 			return resp.GetData().GetId()
 		}),
 	)
