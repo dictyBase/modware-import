@@ -58,9 +58,11 @@ var (
 		predarrays.IsNonEmpty[scannedRow](),
 		F.Constant1[[]scannedRow](errEmptyInput),
 	)
-	nonblank   = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
-	liveState  = E.FromError(contextError)
-	validEmail = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
+	nonblank      = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
+	liveState     = E.FromError(contextError)
+	validEmail    = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
+	hasNoSQLError = F.Flow2(scannedRowError.Get, Str.IsEmpty)
+	hasValidEmail = F.Flow2(scannedRowAssignedBy.Get, validEmail)
 )
 
 func contextError(s State) error { return stateL.Context.Get(s).Err() }
@@ -99,23 +101,30 @@ func queryValidatedRows(s State) IOE.IOEither[error, []scannedRow] {
 	)
 }
 
-func (row scannedRow) fieldError(reason string) error {
-	return fmt.Errorf("row %d: %s", row.LineNum, reason)
+func sqlValidationError(row scannedRow) error {
+	return fmt.Errorf(
+		"row %d: %s",
+		scannedRowLineNum.Get(row),
+		scannedRowError.Get(row),
+	)
 }
 
-func (row scannedRow) authorError(author string) error {
-	return fmt.Errorf("row %d: invalid assigned_by %q", row.LineNum, author)
+func emailValidationError(row scannedRow) error {
+	return fmt.Errorf(
+		"row %d: invalid assigned_by %q",
+		scannedRowLineNum.Get(row),
+		scannedRowAssignedBy.Get(row),
+	)
 }
 
-// classifyRow checks each row for errors and returns either a list of errors or a
-// list of valid records.
+// classifyRow returns a validation error or the valid record.
 func classifyRow(row scannedRow) E.Either[error, Record] {
-	return F.Pipe4(
-		row.RowError,
-		E.FromPredicate(Str.IsEmpty, row.fieldError),
-		E.Map[error](F.Constant1[string](row.AssignedBy)),
-		E.Chain(E.FromPredicate(validEmail, row.authorError)),
-		E.Map[error](F.Constant1[string](row.Record)))
+	return F.Pipe3(
+		row,
+		E.FromPredicate(hasNoSQLError, sqlValidationError),
+		E.Chain(E.FromPredicate(hasValidEmail, emailValidationError)),
+		E.Map[error](scannedRowRecord.Get),
+	)
 }
 
 func joinRowErrors(parts PR.Pair[[]error, []Record]) E.Either[error, []Record] {
