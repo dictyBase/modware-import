@@ -60,7 +60,7 @@ func RunCreateStrains(ctx context.Context, c *cli.Command) error {
 				strain.CreateStrains,
 			),
 		),
-		IOE.ChainFirstIOK[error](strain.LogSummary),
+		IOE.ChainFirstConsumer[error](strain.LogSummary),
 		ioeutils.ToEither[error, strain.State],
 		E.ToError[strain.State],
 	)

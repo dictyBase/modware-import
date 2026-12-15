@@ -12,7 +12,6 @@ import (
 	E "github.com/IBM/fp-go/v2/either"
 	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
-	IO "github.com/IBM/fp-go/v2/io"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
@@ -85,7 +84,7 @@ func (s State) createOne(group PR.Pair[string, []Record]) IOE.IOEither[error, Cr
 		IOE.BindTo[error](F.Flow2(createdL.StrainID.Set, En.Read(Created{}))),
 		IOE.LetTo[error](createdL.Descriptor.Set, desc),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
-		IOE.TapIOK[error](IO.FromConsumer(s.logCreated)),
+		IOE.ChainFirstConsumer[error](s.logCreated),
 		IOE.Bind(createdL.Report.Set, F.Bind1st(s.annotate, group)),
 	)
 }
@@ -130,18 +129,16 @@ func (s State) annotate(
 }
 
 // LogSummary reports totals only after every strain has completed.
-func LogSummary(s State) IO.IO[State] {
-	return F.Pipe8(
+func LogSummary(s State) {
+	summary := F.Pipe5(
 		s,
 		stateL.Created.Get,
 		A.Chain(createdL.Report.Get),
 		phenoL.Report.Set,
 		En.Read(phenotype.State{}),
 		phenotype.Summarize,
-		IO.Of[phenotype.Summary],
-		IO.ChainConsumer(s.logCounts),
-		IO.Map(F.Constant1[IO.Void](s)),
 	)
+	s.logCounts(summary)
 }
 
 func (s State) logCounts(summary phenotype.Summary) {
