@@ -58,35 +58,32 @@ func newStrainRequest(s State, group PR.Pair[string, []Record]) *pb.NewStrain {
 func callCreateStrain(
 	s State,
 	req *pb.NewStrain,
-) IOE.IOEither[error, *pb.Strain] {
-	return IOE.TryCatchError(func() (*pb.Strain, error) {
-		ctx := stateL.Context.Get(s)
-		return stateL.Client.Get(s).CreateStrain(ctx, req)
-	})
+) IOE.IOEither[error, string] {
+	return F.Pipe1(
+		IOE.TryCatchError(func() (*pb.Strain, error) {
+			ctx := stateL.Context.Get(s)
+			return stateL.Client.Get(s).CreateStrain(ctx, req)
+		}),
+		IOE.Map[error](func(resp  *pb.Strain) string  {
+			return resp.GetData().GetId()
+		}),
+	)
 }
 
 func createSpecError(desc string, err error) error {
 	return fmt.Errorf("create strain %q: %w", desc, err)
 }
 
-func toCreated(desc string, resp *pb.Strain) Created {
-	id := resp.GetData().GetId()
-	return F.Pipe2(
-		Created{},
-		createdL.Descriptor.Set(desc),
-		createdL.StrainID.Set(id),
-	)
-}
-
 func (s State) createOne(group PR.Pair[string, []Record]) IOE.IOEither[error, Created] {
 	desc := PR.Head(group)
-	return F.Pipe8(
+	return F.Pipe9(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
 		IOE.Map[error](F.Bind2nd(newStrainRequest, group)),
 		IOE.Chain(F.Bind1st(callCreateStrain, s)),
-		IOE.Map[error](F.Bind1st(toCreated, desc)),
+		IOE.BindTo[error](F.Flow2(createdL.StrainID.Set, En.Read(Created{}))),
+		IOE.LetTo[error](createdL.Descriptor.Set, desc),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
 		IOE.TapIOK[error](IO.FromConsumer(s.logCreated)),
 		IOE.Bind(createdL.Report.Set, F.Bind1st(s.annotate, group)),
