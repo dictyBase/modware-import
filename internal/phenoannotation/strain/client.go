@@ -45,26 +45,25 @@ func groupPublications(rows []Record) []string {
 	return F.Pipe2(rows, A.Map(recordL.PMID.Get), A.Uniq(F.Identity[string]))
 }
 
+// fp-go:allow-struct-literal protobuf request message has no fp-go lenses
 func newStrainRequest(s State, group PR.Pair[string, []Record]) *pb.NewStrain {
 	opts := stateL.Options.Get(s)
 	rows := PR.Tail(group)
 	curator := groupCurator(rows)
-	attrs := new(pb.NewStrainAttributes)
-	attrs.CreatedBy = curator
-	attrs.UpdatedBy = curator
-	attrs.Depositor = optionsL.Depositor.Get(opts)
-	attrs.Label = PR.Head(group)
-	attrs.Species = optionsL.Species.Get(opts)
-	attrs.Publications = groupPublications(rows)
-	attrs.DictyStrainProperty = optionsL.StrainProperty.Get(opts)
-
-	data := new(pb.NewStrain_Data)
-	data.Type = strainResourceType
-	data.Attributes = attrs
-
-	req := new(pb.NewStrain)
-	req.Data = data
-	return req
+	return &pb.NewStrain{
+		Data: &pb.NewStrain_Data{
+			Type: strainResourceType,
+			Attributes: &pb.NewStrainAttributes{
+				CreatedBy:           curator,
+				UpdatedBy:           curator,
+				Depositor:           optionsL.Depositor.Get(opts),
+				Label:               PR.Head(group),
+				Species:             optionsL.Species.Get(opts),
+				Publications:        groupPublications(rows),
+				DictyStrainProperty: optionsL.StrainProperty.Get(opts),
+			},
+		},
+	}
 }
 
 func callCreateStrain(

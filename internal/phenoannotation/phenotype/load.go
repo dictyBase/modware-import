@@ -58,23 +58,22 @@ func toProtoTermID(id string) string {
 	return strings.ReplaceAll(id, ":", "_")
 }
 
+// fp-go:allow-struct-literal protobuf request message has no fp-go lenses
 func newPhenotypeRequest(r Record) *annopb.NewPhenotype {
-	attrs := new(annopb.NewPhenotypeAttributes)
-	attrs.EntryId = recordL.StrainID.Get(r)
-	attrs.Phenotype = toProtoTermID(recordL.PhenoID.Get(r))
-	attrs.PubmedId = recordL.PMID.Get(r)
-	attrs.Environment = toProtoTermID(recordL.EnvID.Get(r))
-	attrs.Assay = toProtoTermID(recordL.AssayID.Get(r))
-	attrs.Note = recordL.Note.Get(r)
-	attrs.CreatedBy = recordL.AssignedBy.Get(r)
-
-	data := new(annopb.NewPhenotype_Data)
-	data.Type = phenotypeResourceType
-	data.Attributes = attrs
-
-	req := new(annopb.NewPhenotype)
-	req.Data = data
-	return req
+	return &annopb.NewPhenotype{
+		Data: &annopb.NewPhenotype_Data{
+			Type: phenotypeResourceType,
+			Attributes: &annopb.NewPhenotypeAttributes{
+				EntryId:     recordL.StrainID.Get(r),
+				Phenotype:   toProtoTermID(recordL.PhenoID.Get(r)),
+				PubmedId:    recordL.PMID.Get(r),
+				Environment: toProtoTermID(recordL.EnvID.Get(r)),
+				Assay:       toProtoTermID(recordL.AssayID.Get(r)),
+				Note:        recordL.Note.Get(r),
+				CreatedBy:   recordL.AssignedBy.Get(r),
+			},
+		},
+	}
 }
 
 func groupRank(grp *annopb.TaggedAnnotationGroup) int64 {

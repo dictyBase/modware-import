@@ -26,10 +26,9 @@ var (
 	isAlreadyExists = F.Flow2(status.Code, F.Bind1st(grpcCodeEq.Equals, codes.AlreadyExists))
 )
 
+// fp-go:allow-struct-literal protobuf request message has no fp-go lenses
 func stockIDRequest(id string) *stockpb.StockId {
-	req := new(stockpb.StockId)
-	req.Id = id
-	return req
+	return &stockpb.StockId{Id: id}
 }
 
 func makeStrainCheck(id string, found bool) StrainCheck {
