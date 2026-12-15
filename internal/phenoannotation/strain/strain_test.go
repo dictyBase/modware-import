@@ -540,18 +540,15 @@ func TestReadInputValidation(t *testing.T) { //nolint:funlen
 }
 
 func TestNewStrainRequestAndValidation(t *testing.T) {
-	opts := Options{
-		Depositor:      testDepositor,
-		Species:        testSpecies,
-		StrainProperty: "REMI-seq",
-	}
+	st := baseState("in.csv")
+	st.Options.StrainProperty = "REMI-seq"
 	desc := "[act15]:GFP:trafE(1-19,44-445)"
 	group := PR.MakePair(desc, []Record{
 		{Descriptor: desc, PMID: "37070811", AssignedBy: testCuratorA},
 		{Descriptor: desc, PMID: "12345678", AssignedBy: testCuratorA},
 		{Descriptor: desc, PMID: "37070811", AssignedBy: testCuratorA},
 	})
-	req := newStrainRequest(opts, group)
+	req := newStrainRequest(st, group)
 	check(t, req.Validate())
 	attrs := req.GetData().GetAttributes()
 	if req.GetData().GetType() != strainResourceType ||

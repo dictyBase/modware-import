@@ -45,7 +45,8 @@ func groupPublications(rows []Record) []string {
 	return F.Pipe2(rows, A.Map(recordL.PMID.Get), A.Uniq(F.Identity[string]))
 }
 
-func newStrainRequest(opts Options, group PR.Pair[string, []Record]) *pb.NewStrain {
+func newStrainRequest(s State, group PR.Pair[string, []Record]) *pb.NewStrain {
+	opts := stateL.Options.Get(s)
 	rows := PR.Tail(group)
 	curator := groupCurator(rows)
 	attrs := new(pb.NewStrainAttributes)
@@ -101,22 +102,14 @@ func toCreated(desc, id string) Created {
 	)
 }
 
-func requestStrain(group PR.Pair[string, []Record], s State) IOE.IOEither[error, *pb.Strain] {
-	return F.Pipe3(
-		s,
-		stateL.Options.Get,
-		F.Bind2nd(newStrainRequest, group),
-		F.Bind1st(callCreateStrain, s),
-	)
-}
-
 func (s State) createOne(group PR.Pair[string, []Record]) IOE.IOEither[error, Created] {
 	desc := PR.Head(group)
-	return F.Pipe8(
+	return F.Pipe9(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Bind1st(requestStrain, group)),
+		IOE.Map[error](F.Bind2nd(newStrainRequest, group)),
+		IOE.Chain(F.Bind1st(callCreateStrain, s)),
 		IOE.ChainEitherK(validateStrainID),
 		IOE.Map[error](F.Bind1st(toCreated, desc)),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
