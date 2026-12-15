@@ -10,223 +10,12 @@ import (
 	__lens_option "github.com/IBM/fp-go/v2/optics/lens/option"
 	__prism "github.com/IBM/fp-go/v2/optics/prism"
 	__option "github.com/IBM/fp-go/v2/option"
+	R "github.com/IBM/fp-go/v2/record"
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	phenotype "github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 	slog "log/slog"
 )
-
-// SpecLenses provides [lenses] for accessing fields of [Spec]
-//
-// [lenses]: __lens.Lens
-type SpecLenses struct {
-	// mandatory fields
-	Descriptor   __lens.Lens[Spec, string]
-	CreatedBy    __lens.Lens[Spec, string]
-	Publications __lens.Lens[Spec, []string]
-	Rows         __lens.Lens[Spec, []Record]
-	// optional fields
-	DescriptorO __lens_option.LensO[Spec, string]
-	CreatedByO  __lens_option.LensO[Spec, string]
-}
-
-// SpecRefLenses provides [lenses] for accessing fields of [Spec] via a reference to [Spec]
-//
-// [lenses]: __lens.Lens
-type SpecRefLenses struct {
-	// mandatory fields
-	Descriptor   __lens.Lens[*Spec, string]
-	CreatedBy    __lens.Lens[*Spec, string]
-	Publications __lens.Lens[*Spec, []string]
-	Rows         __lens.Lens[*Spec, []Record]
-	// optional fields
-	DescriptorO __lens_option.LensO[*Spec, string]
-	CreatedByO  __lens_option.LensO[*Spec, string]
-}
-
-// SpecPrisms provides [prisms] for accessing fields of [Spec]
-//
-// [prisms]: __prism.Prism
-type SpecPrisms struct {
-	Descriptor   __prism.Prism[Spec, string]
-	CreatedBy    __prism.Prism[Spec, string]
-	Publications __prism.Prism[Spec, []string]
-	Rows         __prism.Prism[Spec, []Record]
-}
-
-// SpecRefPrisms provides [prisms] for accessing fields of [Spec] via a reference to [Spec]
-//
-// [prisms]: __prism.Prism
-type SpecRefPrisms struct {
-	Descriptor   __prism.Prism[*Spec, string]
-	CreatedBy    __prism.Prism[*Spec, string]
-	Publications __prism.Prism[*Spec, []string]
-	Rows         __prism.Prism[*Spec, []Record]
-}
-
-// MakeSpecLenses creates a new [SpecLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeSpecLenses() SpecLenses {
-	// mandatory lenses
-	lensDescriptor := __lens.MakeLensWithName(
-		func(s Spec) string { return s.Descriptor },
-		func(s Spec, v string) Spec { s.Descriptor = v; return s },
-		"Spec.Descriptor",
-	)
-	lensCreatedBy := __lens.MakeLensWithName(
-		func(s Spec) string { return s.CreatedBy },
-		func(s Spec, v string) Spec { s.CreatedBy = v; return s },
-		"Spec.CreatedBy",
-	)
-	lensPublications := __lens.MakeLensWithName(
-		func(s Spec) []string { return s.Publications },
-		func(s Spec, v []string) Spec { s.Publications = v; return s },
-		"Spec.Publications",
-	)
-	lensRows := __lens.MakeLensWithName(
-		func(s Spec) []Record { return s.Rows },
-		func(s Spec, v []Record) Spec { s.Rows = v; return s },
-		"Spec.Rows",
-	)
-	// optional lenses
-	lensDescriptorO := __lens_option.FromIso[Spec](__iso_option.FromZero[string]())(lensDescriptor)
-	lensCreatedByO := __lens_option.FromIso[Spec](__iso_option.FromZero[string]())(lensCreatedBy)
-	return SpecLenses{
-		// mandatory lenses
-		Descriptor:   lensDescriptor,
-		CreatedBy:    lensCreatedBy,
-		Publications: lensPublications,
-		Rows:         lensRows,
-		// optional lenses
-		DescriptorO: lensDescriptorO,
-		CreatedByO:  lensCreatedByO,
-	}
-}
-
-// MakeSpecRefLenses creates a new [SpecRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakeSpecRefLenses() SpecRefLenses {
-	// mandatory lenses
-	lensDescriptor := __lens.MakeLensStrictWithName(
-		func(s *Spec) string { return s.Descriptor },
-		func(s *Spec, v string) *Spec { s.Descriptor = v; return s },
-		"(*Spec).Descriptor",
-	)
-	lensCreatedBy := __lens.MakeLensStrictWithName(
-		func(s *Spec) string { return s.CreatedBy },
-		func(s *Spec, v string) *Spec { s.CreatedBy = v; return s },
-		"(*Spec).CreatedBy",
-	)
-	lensPublications := __lens.MakeLensRefWithName(
-		func(s *Spec) []string { return s.Publications },
-		func(s *Spec, v []string) *Spec { s.Publications = v; return s },
-		"(*Spec).Publications",
-	)
-	lensRows := __lens.MakeLensRefWithName(
-		func(s *Spec) []Record { return s.Rows },
-		func(s *Spec, v []Record) *Spec { s.Rows = v; return s },
-		"(*Spec).Rows",
-	)
-	// optional lenses
-	lensDescriptorO := __lens_option.FromIso[*Spec](__iso_option.FromZero[string]())(lensDescriptor)
-	lensCreatedByO := __lens_option.FromIso[*Spec](__iso_option.FromZero[string]())(lensCreatedBy)
-	return SpecRefLenses{
-		// mandatory lenses
-		Descriptor:   lensDescriptor,
-		CreatedBy:    lensCreatedBy,
-		Publications: lensPublications,
-		Rows:         lensRows,
-		// optional lenses
-		DescriptorO: lensDescriptorO,
-		CreatedByO:  lensCreatedByO,
-	}
-}
-
-// MakeSpecPrisms creates a new [SpecPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeSpecPrisms() SpecPrisms {
-	_fromNonZeroDescriptor := __option.FromNonZero[string]()
-	_prismDescriptor := __prism.MakePrismWithName(
-		func(s Spec) __option.Option[string] { return _fromNonZeroDescriptor(s.Descriptor) },
-		func(v string) Spec {
-			return Spec{Descriptor: v}
-		},
-		"Spec.Descriptor",
-	)
-	_fromNonZeroCreatedBy := __option.FromNonZero[string]()
-	_prismCreatedBy := __prism.MakePrismWithName(
-		func(s Spec) __option.Option[string] { return _fromNonZeroCreatedBy(s.CreatedBy) },
-		func(v string) Spec {
-			return Spec{CreatedBy: v}
-		},
-		"Spec.CreatedBy",
-	)
-	_prismPublications := __prism.MakePrismWithName(
-		func(s Spec) __option.Option[[]string] { return __option.Some(s.Publications) },
-		func(v []string) Spec {
-			return Spec{Publications: v}
-		},
-		"Spec.Publications",
-	)
-	_prismRows := __prism.MakePrismWithName(
-		func(s Spec) __option.Option[[]Record] { return __option.Some(s.Rows) },
-		func(v []Record) Spec {
-			return Spec{Rows: v}
-		},
-		"Spec.Rows",
-	)
-	return SpecPrisms{
-		Descriptor:   _prismDescriptor,
-		CreatedBy:    _prismCreatedBy,
-		Publications: _prismPublications,
-		Rows:         _prismRows,
-	}
-}
-
-// MakeSpecRefPrisms creates a new [SpecRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakeSpecRefPrisms() SpecRefPrisms {
-	_fromNonZeroDescriptor := __option.FromNonZero[string]()
-	_prismDescriptor := __prism.MakePrismWithName(
-		func(s *Spec) __option.Option[string] { return _fromNonZeroDescriptor(s.Descriptor) },
-		func(v string) *Spec {
-			return &Spec{Descriptor: v}
-		},
-		"Spec.Descriptor",
-	)
-	_fromNonZeroCreatedBy := __option.FromNonZero[string]()
-	_prismCreatedBy := __prism.MakePrismWithName(
-		func(s *Spec) __option.Option[string] { return _fromNonZeroCreatedBy(s.CreatedBy) },
-		func(v string) *Spec {
-			return &Spec{CreatedBy: v}
-		},
-		"Spec.CreatedBy",
-	)
-	_prismPublications := __prism.MakePrismWithName(
-		func(s *Spec) __option.Option[[]string] { return __option.Some(s.Publications) },
-		func(v []string) *Spec {
-			return &Spec{Publications: v}
-		},
-		"Spec.Publications",
-	)
-	_prismRows := __prism.MakePrismWithName(
-		func(s *Spec) __option.Option[[]Record] { return __option.Some(s.Rows) },
-		func(v []Record) *Spec {
-			return &Spec{Rows: v}
-		},
-		"Spec.Rows",
-	)
-	return SpecRefPrisms{
-		Descriptor:   _prismDescriptor,
-		CreatedBy:    _prismCreatedBy,
-		Publications: _prismPublications,
-		Rows:         _prismRows,
-	}
-}
 
 // CreatedLenses provides [lenses] for accessing fields of [Created]
 //
@@ -1125,8 +914,7 @@ type StateLenses struct {
 	Options __lens.Lens[State, Options]
 	Store   __lens.Lens[State, ObjectStore]
 	Client  __lens.Lens[State, pb.StockServiceClient]
-	Rows    __lens.Lens[State, []Record]
-	Specs   __lens.Lens[State, []Spec]
+	Groups  __lens.Lens[State, R.Record[string, []Record]]
 	Created __lens.Lens[State, []Created]
 	Anno    __lens.Lens[State, anno.TaggedAnnotationServiceClient]
 	Logger  __lens.Lens[State, *slog.Logger]
@@ -1145,8 +933,7 @@ type StateRefLenses struct {
 	Options __lens.Lens[*State, Options]
 	Store   __lens.Lens[*State, ObjectStore]
 	Client  __lens.Lens[*State, pb.StockServiceClient]
-	Rows    __lens.Lens[*State, []Record]
-	Specs   __lens.Lens[*State, []Spec]
+	Groups  __lens.Lens[*State, R.Record[string, []Record]]
 	Created __lens.Lens[*State, []Created]
 	Anno    __lens.Lens[*State, anno.TaggedAnnotationServiceClient]
 	Logger  __lens.Lens[*State, *slog.Logger]
@@ -1164,8 +951,7 @@ type StatePrisms struct {
 	Options __prism.Prism[State, Options]
 	Store   __prism.Prism[State, ObjectStore]
 	Client  __prism.Prism[State, pb.StockServiceClient]
-	Rows    __prism.Prism[State, []Record]
-	Specs   __prism.Prism[State, []Spec]
+	Groups  __prism.Prism[State, R.Record[string, []Record]]
 	Created __prism.Prism[State, []Created]
 	Anno    __prism.Prism[State, anno.TaggedAnnotationServiceClient]
 	Logger  __prism.Prism[State, *slog.Logger]
@@ -1179,8 +965,7 @@ type StateRefPrisms struct {
 	Options __prism.Prism[*State, Options]
 	Store   __prism.Prism[*State, ObjectStore]
 	Client  __prism.Prism[*State, pb.StockServiceClient]
-	Rows    __prism.Prism[*State, []Record]
-	Specs   __prism.Prism[*State, []Spec]
+	Groups  __prism.Prism[*State, R.Record[string, []Record]]
 	Created __prism.Prism[*State, []Created]
 	Anno    __prism.Prism[*State, anno.TaggedAnnotationServiceClient]
 	Logger  __prism.Prism[*State, *slog.Logger]
@@ -1211,15 +996,10 @@ func MakeStateLenses() StateLenses {
 		func(s State, v pb.StockServiceClient) State { s.Client = v; return s },
 		"State.Client",
 	)
-	lensRows := __lens.MakeLensWithName(
-		func(s State) []Record { return s.Rows },
-		func(s State, v []Record) State { s.Rows = v; return s },
-		"State.Rows",
-	)
-	lensSpecs := __lens.MakeLensWithName(
-		func(s State) []Spec { return s.Specs },
-		func(s State, v []Spec) State { s.Specs = v; return s },
-		"State.Specs",
+	lensGroups := __lens.MakeLensWithName(
+		func(s State) R.Record[string, []Record] { return s.Groups },
+		func(s State, v R.Record[string, []Record]) State { s.Groups = v; return s },
+		"State.Groups",
 	)
 	lensCreated := __lens.MakeLensWithName(
 		func(s State) []Created { return s.Created },
@@ -1246,8 +1026,7 @@ func MakeStateLenses() StateLenses {
 		Options: lensOptions,
 		Store:   lensStore,
 		Client:  lensClient,
-		Rows:    lensRows,
-		Specs:   lensSpecs,
+		Groups:  lensGroups,
 		Created: lensCreated,
 		Anno:    lensAnno,
 		Logger:  lensLogger,
@@ -1283,15 +1062,10 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State, v pb.StockServiceClient) *State { s.Client = v; return s },
 		"(*State).Client",
 	)
-	lensRows := __lens.MakeLensRefWithName(
-		func(s *State) []Record { return s.Rows },
-		func(s *State, v []Record) *State { s.Rows = v; return s },
-		"(*State).Rows",
-	)
-	lensSpecs := __lens.MakeLensRefWithName(
-		func(s *State) []Spec { return s.Specs },
-		func(s *State, v []Spec) *State { s.Specs = v; return s },
-		"(*State).Specs",
+	lensGroups := __lens.MakeLensRefWithName(
+		func(s *State) R.Record[string, []Record] { return s.Groups },
+		func(s *State, v R.Record[string, []Record]) *State { s.Groups = v; return s },
+		"(*State).Groups",
 	)
 	lensCreated := __lens.MakeLensRefWithName(
 		func(s *State) []Created { return s.Created },
@@ -1318,8 +1092,7 @@ func MakeStateRefLenses() StateRefLenses {
 		Options: lensOptions,
 		Store:   lensStore,
 		Client:  lensClient,
-		Rows:    lensRows,
-		Specs:   lensSpecs,
+		Groups:  lensGroups,
 		Created: lensCreated,
 		Anno:    lensAnno,
 		Logger:  lensLogger,
@@ -1364,19 +1137,12 @@ func MakeStatePrisms() StatePrisms {
 		},
 		"State.Client",
 	)
-	_prismRows := __prism.MakePrismWithName(
-		func(s State) __option.Option[[]Record] { return __option.Some(s.Rows) },
-		func(v []Record) State {
-			return State{Rows: v}
+	_prismGroups := __prism.MakePrismWithName(
+		func(s State) __option.Option[R.Record[string, []Record]] { return __option.Some(s.Groups) },
+		func(v R.Record[string, []Record]) State {
+			return State{Groups: v}
 		},
-		"State.Rows",
-	)
-	_prismSpecs := __prism.MakePrismWithName(
-		func(s State) __option.Option[[]Spec] { return __option.Some(s.Specs) },
-		func(v []Spec) State {
-			return State{Specs: v}
-		},
-		"State.Specs",
+		"State.Groups",
 	)
 	_prismCreated := __prism.MakePrismWithName(
 		func(s State) __option.Option[[]Created] { return __option.Some(s.Created) },
@@ -1405,8 +1171,7 @@ func MakeStatePrisms() StatePrisms {
 		Options: _prismOptions,
 		Store:   _prismStore,
 		Client:  _prismClient,
-		Rows:    _prismRows,
-		Specs:   _prismSpecs,
+		Groups:  _prismGroups,
 		Created: _prismCreated,
 		Anno:    _prismAnno,
 		Logger:  _prismLogger,
@@ -1447,19 +1212,12 @@ func MakeStateRefPrisms() StateRefPrisms {
 		},
 		"State.Client",
 	)
-	_prismRows := __prism.MakePrismWithName(
-		func(s *State) __option.Option[[]Record] { return __option.Some(s.Rows) },
-		func(v []Record) *State {
-			return &State{Rows: v}
+	_prismGroups := __prism.MakePrismWithName(
+		func(s *State) __option.Option[R.Record[string, []Record]] { return __option.Some(s.Groups) },
+		func(v R.Record[string, []Record]) *State {
+			return &State{Groups: v}
 		},
-		"State.Rows",
-	)
-	_prismSpecs := __prism.MakePrismWithName(
-		func(s *State) __option.Option[[]Spec] { return __option.Some(s.Specs) },
-		func(v []Spec) *State {
-			return &State{Specs: v}
-		},
-		"State.Specs",
+		"State.Groups",
 	)
 	_prismCreated := __prism.MakePrismWithName(
 		func(s *State) __option.Option[[]Created] { return __option.Some(s.Created) },
@@ -1488,8 +1246,7 @@ func MakeStateRefPrisms() StateRefPrisms {
 		Options: _prismOptions,
 		Store:   _prismStore,
 		Client:  _prismClient,
-		Rows:    _prismRows,
-		Specs:   _prismSpecs,
+		Groups:  _prismGroups,
 		Created: _prismCreated,
 		Anno:    _prismAnno,
 		Logger:  _prismLogger,

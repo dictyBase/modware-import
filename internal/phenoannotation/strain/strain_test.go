@@ -24,6 +24,8 @@ import (
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
+	PR "github.com/IBM/fp-go/v2/pair"
+	R "github.com/IBM/fp-go/v2/record"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -361,10 +363,10 @@ func TestBucketModeRead(t *testing.T) {
 	ensured, err := force(EnsureStore(st))
 	check(t, err)
 	st.Store = ensured
-	rows, err := force(ReadInput(st))
+	groups, err := force(ReadInput(st))
 	check(t, err)
-	if len(rows) != 1 || rows[0].Descriptor != "wasA-" {
-		t.Fatalf("unexpected bucket rows: %+v", rows)
+	if len(groups) != 1 || len(groups["wasA-"]) != 1 || groups["wasA-"][0].Descriptor != "wasA-" {
+		t.Fatalf("unexpected bucket groups: %+v", groups)
 	}
 	if store.closed != 1 {
 		t.Fatal("input stream was not closed")
@@ -414,10 +416,11 @@ func TestPhenotypeDigits(t *testing.T) {
 	header := strings.Join(recordHeader, ",") + "\n"
 	data := header + ",a,DDPHENO:1,,,hello,1," + testCuratorA + "\n,b,DDPHENO:123456789,,,,2," + testCuratorA + "\n"
 	check(t, os.WriteFile(path, []byte(data), 0o600))
-	rows, err := force(ReadInput(baseState(path)))
+	groups, err := force(ReadInput(baseState(path)))
 	check(t, err)
-	if len(rows) != 2 || rows[0].Note != "hello" || rows[1].PhenoID != "DDPHENO:123456789" {
-		t.Fatal(rows)
+	if len(groups) != 2 || groups["a"][0].Note != "hello" ||
+		groups["b"][0].PhenoID != "DDPHENO:123456789" {
+		t.Fatal(groups)
 	}
 	data = header + ",a,DDPHENO:,,,,1,x\n,b,DDPHENO:abc,,,,1,x\n,c,DDPHENO:1,,,,0,x\n,d,DDPHENO:2,,,,1,x\n"
 	check(t, os.WriteFile(path, []byte(data), 0o600))
@@ -428,7 +431,7 @@ func TestPhenotypeDigits(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "4 invalid row(s)") {
 		t.Fatalf("expected 4 invalid row(s) error, got %v", err)
 	}
-	if strings.Contains(err.Error(), "row 2:") {
+	if strings.Contains(err.Error(), "invalid pheno_id") {
 		t.Fatalf("row errors must only be emitted via logger, got %v", err)
 	}
 	lines := strings.Split(strings.TrimSpace(logBuf.String()), "\n")
@@ -439,55 +442,69 @@ func TestPhenotypeDigits(t *testing.T) {
 		t,
 		logBuf.String(),
 		`"level":"ERROR"`,
-		"row 2: invalid pheno_id",
-		"row 3: invalid pheno_id",
-		"row 4: invalid pmid",
-		"row 5: invalid assigned_by",
+		"invalid pheno_id DDPHENO:",
+		"invalid pheno_id DDPHENO:abc",
+		"invalid pmid 0",
+		"invalid assigned_by",
 	)
 }
 
-func TestReadInputValidation(t *testing.T) {
+func TestReadInputValidation(t *testing.T) { //nolint:funlen
 	dir := t.TempDir()
 	hdr := strings.Join(recordHeader, ",")
 	cases := []struct {
-		name    string
-		content string
-		wantErr string
-		wantLog string
+		name      string
+		content   string
+		wantErr   string
+		wantLog   string
+		wantLines int
 	}{
 		{
 			"bad phenotype",
 			hdr + "\n,wasA-,invalid,,,,37010470," + testCuratorA + "\n",
 			"1 invalid row(s)",
 			"invalid pheno_id",
+			1,
 		},
-		{"empty file", "", "empty CSV data", ""},
-		{"wrong header", "a,b,c\n1,2,3\n", "no such column", ""},
-		{"no data rows", hdr + "\n", errEmptyInput.Error(), ""},
-		{"wrong column count", hdr + "\n,wasA-,DDPHENO:0000001\n", "column count mismatch", ""},
+		{"empty file", "", "empty CSV data", "", 0},
+		{"wrong header", "a,b,c\n1,2,3\n", "no such column", "", 0},
+		{"no data rows", hdr + "\n", errEmptyInput.Error(), "", 0},
+		{"wrong column count", hdr + "\n,wasA-,DDPHENO:0000001\n", "column count mismatch", "", 0},
 		{
 			"non-empty strain_id",
 			hdr + "\nDBS0000001,wasA-,DDPHENO:0000001,,,,37010470," + testCuratorA + "\n",
 			"1 invalid row(s)",
-			"row 2: strain_id must be empty",
+			"strain_id must be empty",
+			1,
 		},
 		{
 			"blank descriptor",
 			hdr + "\n,   ,DDPHENO:0000001,,,,37010470," + testCuratorA + "\n",
 			"1 invalid row(s)",
-			"row 2: missing descriptor",
+			"missing descriptor",
+			1,
 		},
 		{
 			"invalid pmid",
 			hdr + "\n,wasA-,DDPHENO:0000001,,,,0," + testCuratorA + "\n",
 			"1 invalid row(s)",
-			"row 2: invalid pmid",
+			"invalid pmid",
+			1,
 		},
 		{
 			"invalid curator",
 			hdr + "\n,wasA-,DDPHENO:0000001,,,,37010470,not-email\n",
 			"1 invalid row(s)",
-			"row 2: invalid assigned_by",
+			"invalid assigned_by",
+			1,
+		},
+		{
+			"conflicting curators",
+			hdr + "\n,cpnC-,DDPHENO:0000001,,,,38378453," + testCuratorA +
+				"\n,cpnC-,DDPHENO:0000002,,,,38378453," + testCuratorB + "\n",
+			"2 invalid row(s)",
+			"conflicting assigned_by values:",
+			2,
 		},
 	}
 	for _, tc := range cases {
@@ -508,40 +525,17 @@ func TestReadInputValidation(t *testing.T) {
 					t.Fatalf("row error leaked into returned error: %v", err)
 				}
 				lines := strings.Split(strings.TrimSpace(logBuf.String()), "\n")
-				if len(lines) != 1 || !strings.Contains(lines[0], `"level":"ERROR"`) ||
+				if len(lines) != tc.wantLines || !strings.Contains(lines[0], `"level":"ERROR"`) ||
 					!strings.Contains(lines[0], tc.wantLog) {
-					t.Fatalf("got log %q, want one ERROR line with %q", logBuf.String(), tc.wantLog)
+					t.Fatalf(
+						"got log %q, want %d ERROR line(s) with %q",
+						logBuf.String(),
+						tc.wantLines,
+						tc.wantLog,
+					)
 				}
 			}
 		})
-	}
-}
-
-func TestBuildSpecs(t *testing.T) {
-	rows := []Record{
-		{Descriptor: "cpnC-", PMID: "38378453", AssignedBy: testCuratorA},
-		{Descriptor: "wasA-", PMID: "37010470", AssignedBy: testCuratorB},
-		{Descriptor: "cpnC-", PMID: "38378453", AssignedBy: testCuratorA},
-		{Descriptor: "cpnC-", PMID: "99999999", AssignedBy: testCuratorA},
-	}
-	st, err := E.UnwrapError(BuildSpecs(stateL.Rows.Set(rows)(baseState("in.csv"))))
-	check(t, err)
-	if len(st.Specs) != 2 ||
-		st.Specs[0].Descriptor != "cpnC-" ||
-		!slices.Equal(st.Specs[0].Publications, []string{"38378453", "99999999"}) ||
-		st.Specs[1].Descriptor != "wasA-" {
-		t.Fatalf("unexpected specs: %+v", st.Specs)
-	}
-	if len(st.Specs[0].Rows) != 3 || len(st.Specs[1].Rows) != 1 {
-		t.Fatal("incorrect grouping")
-	}
-	conflict := []Record{
-		{Descriptor: "cpnC-", PMID: "38378453", AssignedBy: testCuratorA},
-		{Descriptor: "cpnC-", PMID: "38378453", AssignedBy: testCuratorB},
-	}
-	_, err = E.UnwrapError(BuildSpecs(stateL.Rows.Set(conflict)(baseState("in.csv"))))
-	if err == nil || !strings.Contains(err.Error(), "conflicting assigned_by") {
-		t.Fatalf("expected conflicting curator error, got %v", err)
 	}
 }
 
@@ -551,21 +545,22 @@ func TestNewStrainRequestAndValidation(t *testing.T) {
 		Species:        testSpecies,
 		StrainProperty: "REMI-seq",
 	}
-	spec := Spec{
-		Descriptor:   "[act15]:GFP:trafE(1-19,44-445)",
-		CreatedBy:    testCuratorA,
-		Publications: []string{"37070811", "12345678"},
-	}
-	req := newStrainRequest(opts, spec)
+	desc := "[act15]:GFP:trafE(1-19,44-445)"
+	group := PR.MakePair(desc, []Record{
+		{Descriptor: desc, PMID: "37070811", AssignedBy: testCuratorA},
+		{Descriptor: desc, PMID: "12345678", AssignedBy: testCuratorA},
+		{Descriptor: desc, PMID: "37070811", AssignedBy: testCuratorA},
+	})
+	req := newStrainRequest(opts, group)
 	check(t, req.Validate())
 	attrs := req.GetData().GetAttributes()
 	if req.GetData().GetType() != strainResourceType ||
 		attrs.GetCreatedBy() != testCuratorA ||
 		attrs.GetUpdatedBy() != testCuratorA ||
 		attrs.GetDepositor() != testDepositor ||
-		attrs.GetLabel() != spec.Descriptor ||
+		attrs.GetLabel() != desc ||
 		attrs.GetSpecies() != testSpecies ||
-		!slices.Equal(attrs.GetPublications(), spec.Publications) ||
+		!slices.Equal(attrs.GetPublications(), []string{"37070811", "12345678"}) ||
 		attrs.GetDictyStrainProperty() != "REMI-seq" {
 		t.Fatalf("unexpected request: %+v", req)
 	}
@@ -584,8 +579,8 @@ func TestCreateStrainsErrorsAndCancellation(t *testing.T) {
 				return resp, nil
 			},
 		}
-		st.Specs = []Spec{
-			{Descriptor: "wasA-", CreatedBy: testCuratorA, Publications: []string{"1"}},
+		st.Groups = R.Record[string, []Record]{
+			"wasA-": {{Descriptor: "wasA-", AssignedBy: testCuratorA, PMID: "1"}},
 		}
 		if _, err := force(CreateStrains(st)); !errors.Is(err, errBadResponse) {
 			t.Fatalf("case %d: got %v want %v", i, err, errBadResponse)
@@ -604,9 +599,9 @@ func TestCreateStrainsErrorsAndCancellation(t *testing.T) {
 	st := baseState("in.csv")
 	st.Context = ctx
 	st.Client = client
-	st.Specs = []Spec{
-		{Descriptor: "first-", CreatedBy: testCuratorA, Publications: []string{"1"}},
-		{Descriptor: "second-", CreatedBy: testCuratorA, Publications: []string{"2"}},
+	st.Groups = R.Record[string, []Record]{
+		"first-":  {{Descriptor: "first-", AssignedBy: testCuratorA, PMID: "1"}},
+		"second-": {{Descriptor: "second-", AssignedBy: testCuratorA, PMID: "2"}},
 	}
 	if _, err := force(CreateStrains(st)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v want context.Canceled", err)
@@ -624,8 +619,10 @@ func TestCreateWithDialClosesConn(t *testing.T) {
 	st := baseState("in.csv")
 	st.Options.StockHost = host
 	st.Options.StockPort = port
-	st.Specs = []Spec{
-		{Descriptor: "wasA-", CreatedBy: testCuratorA, Publications: []string{"37010470"}},
+	st.Options.AnnoHost = host
+	st.Options.AnnoPort = port
+	st.Groups = R.Record[string, []Record]{
+		"wasA-": {{Descriptor: "wasA-", AssignedBy: testCuratorA, PMID: "37010470"}},
 	}
 	created, err := force(CreateWithDial(st))
 	check(t, err)

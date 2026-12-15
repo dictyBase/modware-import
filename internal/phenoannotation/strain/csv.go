@@ -22,31 +22,40 @@ import (
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	P "github.com/IBM/fp-go/v2/predicate"
+	R "github.com/IBM/fp-go/v2/record"
 	Str "github.com/IBM/fp-go/v2/string"
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
 )
 
 const validationSQL = `
 WITH source AS (
- SELECT rowid + 1 AS line_num,
+ SELECT
  CAST(coalesce(strain_id,'') AS TEXT) AS strain_id,
  CAST(coalesce(descriptor,'') AS TEXT) AS descriptor,
  CAST(coalesce(pheno_id,'') AS TEXT) AS pheno_id,
  assay_id, env_id, note,
  CAST(coalesce(pmid,'') AS TEXT) AS pmid, assigned_by
  FROM records
+),
+curator_conflicts AS (
+ SELECT descriptor, replace(group_concat(DISTINCT assigned_by), ',', ', ') AS curators
+ FROM source
+ WHERE descriptor NOT REGEXP '^[[:space:]\p{Z}]*$'
+ GROUP BY descriptor
+ HAVING COUNT(DISTINCT assigned_by) > 1
 )
 SELECT source.*, CASE
- WHEN strain_id <> '' THEN 'strain_id must be empty'
- WHEN descriptor REGEXP '^[[:space:]\p{Z}]*$' THEN 'missing descriptor'
- WHEN pheno_id NOT REGEXP '^DDPHENO:[0-9]+$' THEN 'invalid pheno_id ' || pheno_id
- WHEN pmid NOT REGEXP '^0*[1-9][0-9]*$' THEN 'invalid pmid ' || pmid
+ WHEN source.strain_id <> '' THEN 'strain_id must be empty'
+ WHEN source.descriptor REGEXP '^[[:space:]\p{Z}]*$' THEN 'missing descriptor'
+ WHEN source.pheno_id NOT REGEXP '^DDPHENO:[0-9]+$' THEN 'invalid pheno_id ' || source.pheno_id
+ WHEN source.pmid NOT REGEXP '^0*[1-9][0-9]*$' THEN 'invalid pmid ' || source.pmid
+ WHEN curator_conflicts.curators IS NOT NULL THEN 'conflicting assigned_by values: ' || curator_conflicts.curators
  ELSE '' END AS row_error
-FROM source ORDER BY line_num`
+FROM source
+LEFT JOIN curator_conflicts ON source.descriptor = curator_conflicts.descriptor`
 
 type scannedRow struct {
 	Record
-	LineNum  int
 	RowError string
 }
 
@@ -59,13 +68,17 @@ var (
 		predarrays.IsNonEmpty[scannedRow](),
 		F.Constant1[[]scannedRow](errEmptyInput),
 	)
-	nonblank         = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
-	liveState        = E.FromError(contextError)
-	validEmail       = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
-	hasNoSQLError    = F.Flow2(scannedRowError.Get, Str.IsEmpty)
-	hasValidEmail    = F.Flow2(scannedRowAssignedBy.Get, validEmail)
-	hasNoRowErrors   = F.Flow2(PR.Head[[]error, []Record], A.IsEmpty[error])
-	invalidRowsError = F.Flow2(A.Size[error], ER.OnSome[int]("%d invalid row(s)"))
+	nonblank          = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
+	liveState         = E.FromError(contextError)
+	validEmail        = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
+	hasNoSQLError     = F.Flow2(scannedRowError.Get, Str.IsEmpty)
+	hasValidEmail     = F.Flow2(scannedRowAssignedBy.Get, validEmail)
+	hasNoRowErrors    = F.Flow2(PR.Head[[]error, []Record], A.IsEmpty[error])
+	invalidRowsError  = F.Flow2(A.Size[error], ER.OnSome[int]("%d invalid row(s)"))
+	groupByDescriptor = F.Pipe1(
+		descriptorEntry,
+		R.FromArrayMap[Record, string](A.Semigroup[Record]()),
+	)
 )
 
 func contextError(s State) error { return stateL.Context.Get(s).Err() }
@@ -104,19 +117,31 @@ func queryValidatedRows(s State) IOE.IOEither[error, []scannedRow] {
 	)
 }
 
+// fp-go:allow-trivial-delegate builds a descriptor-keyed entry for FromArrayMap
+func descriptorEntry(r Record) R.Entry[string, []Record] {
+	return PR.MakePair(recordL.Descriptor.Get(r), A.Of(r))
+}
+
 func sqlValidationError(row scannedRow) error {
+	rec := scannedRowRecord.Get(row)
 	return fmt.Errorf(
-		"row %d: %s",
-		scannedRowLineNum.Get(row),
+		"%s (descriptor=%q, pheno_id=%q, pmid=%q, assigned_by=%q)",
 		scannedRowError.Get(row),
+		recordL.Descriptor.Get(rec),
+		recordL.PhenoID.Get(rec),
+		recordL.PMID.Get(rec),
+		recordL.AssignedBy.Get(rec),
 	)
 }
 
 func emailValidationError(row scannedRow) error {
+	rec := scannedRowRecord.Get(row)
 	return fmt.Errorf(
-		"row %d: invalid assigned_by %q",
-		scannedRowLineNum.Get(row),
-		scannedRowAssignedBy.Get(row),
+		"invalid assigned_by %q (descriptor=%q, pheno_id=%q, pmid=%q)",
+		recordL.AssignedBy.Get(rec),
+		recordL.Descriptor.Get(rec),
+		recordL.PhenoID.Get(rec),
+		recordL.PMID.Get(rec),
 	)
 }
 
@@ -157,9 +182,10 @@ func inputReadError(path string, err error) error {
 	return fmt.Errorf("input %s: %w", path, err)
 }
 
-// ReadInput validates every row before the first stock request.
-func ReadInput(s State) IOE.IOEither[error, []Record] {
-	return F.Pipe7(
+// ReadInput validates every row and groups valid records by descriptor before
+// the first stock request.
+func ReadInput(s State) IOE.IOEither[error, R.Record[string, []Record]] {
+	return F.Pipe8(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
@@ -167,7 +193,8 @@ func ReadInput(s State) IOE.IOEither[error, []Record] {
 		IOE.ChainEitherK(requireDataRows),
 		IOE.Map[error](A.PartitionMap(classifyRow)),
 		IOE.Chain(s.checkRowErrors),
-		IOE.MapLeft[[]Record](
+		IOE.Map[error](groupByDescriptor),
+		IOE.MapLeft[R.Record[string, []Record]](
 			F.Bind1st(
 				inputReadError,
 				stateInput.Get(s),

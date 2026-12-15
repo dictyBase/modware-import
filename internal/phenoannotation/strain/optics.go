@@ -9,7 +9,6 @@ import (
 // Generated lenses for each record, and composed lenses from State.
 var (
 	recordL  = phenotype.MakeRecordLenses()
-	specL    = MakeSpecLenses()
 	createdL = MakeCreatedLenses()
 	optionsL = MakeOptionsLenses()
 	stateL   = MakeStateLenses()
@@ -35,10 +34,6 @@ var (
 	scannedRowError = L.MakeLens(
 		func(r scannedRow) string { return r.RowError },
 		func(r scannedRow, v string) scannedRow { r.RowError = v; return r },
-	)
-	scannedRowLineNum = L.MakeLens(
-		func(r scannedRow) int { return r.LineNum },
-		func(r scannedRow, v int) scannedRow { r.LineNum = v; return r },
 	)
 	scannedRowAssignedBy = F.Pipe1(scannedRowRecord, L.Compose[scannedRow](recordL.AssignedBy))
 )

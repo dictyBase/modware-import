@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 
+	R "github.com/IBM/fp-go/v2/record"
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
@@ -34,15 +35,6 @@ type ObjectStore = objstore.Store
 
 // Record shares the normalized CSV schema with the phenotype loader.
 type Record = phenotype.Record
-
-// Spec holds one deduplicated strain creation request.
-// fp-go:Lens
-type Spec struct {
-	Descriptor   string
-	CreatedBy    string
-	Publications []string
-	Rows         []Record
-}
 
 // Created pairs a descriptor with its newly generated DBS strain ID.
 // fp-go:Lens
@@ -80,8 +72,7 @@ type State struct {
 	Options Options
 	Store   ObjectStore
 	Client  pb.StockServiceClient
-	Rows    []Record
-	Specs   []Spec
+	Groups  R.Record[string, []Record]
 	Created []Created
 	Anno    anno.TaggedAnnotationServiceClient
 	Logger  *slog.Logger

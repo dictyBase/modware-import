@@ -16,7 +16,9 @@ import (
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
+	PR "github.com/IBM/fp-go/v2/pair"
 	P "github.com/IBM/fp-go/v2/predicate"
+	R "github.com/IBM/fp-go/v2/record"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
 )
@@ -29,14 +31,29 @@ var (
 	summaryL = phenotype.MakeSummaryLenses()
 )
 
-func newStrainRequest(opts Options, spec Spec) *pb.NewStrain {
+func groupCurator(rows []Record) string {
+	return F.Pipe3(
+		rows,
+		A.Head[Record],
+		O.Map(recordL.AssignedBy.Get),
+		O.GetOrElse(F.Constant("")),
+	)
+}
+
+func groupPublications(rows []Record) []string {
+	return F.Pipe2(rows, A.Map(recordL.PMID.Get), A.Uniq(F.Identity[string]))
+}
+
+func newStrainRequest(opts Options, group PR.Pair[string, []Record]) *pb.NewStrain {
+	rows := PR.Tail(group)
+	curator := groupCurator(rows)
 	attrs := new(pb.NewStrainAttributes)
-	attrs.CreatedBy = specL.CreatedBy.Get(spec)
-	attrs.UpdatedBy = specL.CreatedBy.Get(spec)
+	attrs.CreatedBy = curator
+	attrs.UpdatedBy = curator
 	attrs.Depositor = optionsL.Depositor.Get(opts)
-	attrs.Label = specL.Descriptor.Get(spec)
+	attrs.Label = PR.Head(group)
 	attrs.Species = optionsL.Species.Get(opts)
-	attrs.Publications = specL.Publications.Get(spec)
+	attrs.Publications = groupPublications(rows)
 	attrs.DictyStrainProperty = optionsL.StrainProperty.Get(opts)
 
 	data := new(pb.NewStrain_Data)
@@ -83,27 +100,27 @@ func toCreated(desc, id string) Created {
 	)
 }
 
-func requestStrain(spec Spec, s State) IOE.IOEither[error, *pb.Strain] {
+func requestStrain(group PR.Pair[string, []Record], s State) IOE.IOEither[error, *pb.Strain] {
 	return F.Pipe3(
 		s,
 		stateL.Options.Get,
-		F.Bind2nd(newStrainRequest, spec),
+		F.Bind2nd(newStrainRequest, group),
 		F.Bind1st(callCreateStrain, s),
 	)
 }
 
-func (s State) createOne(spec Spec) IOE.IOEither[error, Created] {
-	desc := specL.Descriptor.Get(spec)
+func (s State) createOne(group PR.Pair[string, []Record]) IOE.IOEither[error, Created] {
+	desc := PR.Head(group)
 	return F.Pipe8(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Bind1st(requestStrain, spec)),
+		IOE.Chain(F.Bind1st(requestStrain, group)),
 		IOE.ChainEitherK(validateStrainID),
 		IOE.Map[error](F.Bind1st(toCreated, desc)),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
 		IOE.TapIOK[error](IO.FromConsumer(s.logCreated)),
-		IOE.Bind(createdL.Report.Set, F.Bind1st(s.annotate, spec)),
+		IOE.Bind(createdL.Report.Set, F.Bind1st(s.annotate, group)),
 	)
 }
 
@@ -127,10 +144,13 @@ func phenotypeWriter(loader phenotype.State) IOE.Kleisli[error, Record, phenotyp
 	return loader.CreatePhenotype
 }
 
-func (s State) annotate(spec Spec, c Created) IOE.IOEither[error, []phenotype.Planned] {
+func (s State) annotate(
+	group PR.Pair[string, []Record],
+	c Created,
+) IOE.IOEither[error, []phenotype.Planned] {
 	return F.Pipe3(
-		spec,
-		specL.Rows.Get,
+		group,
+		PR.Tail[string, []Record],
 		A.Map(F.Pipe2(c, createdL.StrainID.Get, recordL.StrainID.Set)),
 		phenotype.TraverseSeq(
 			F.Pipe3(
@@ -170,11 +190,12 @@ func (s State) logCounts(summary phenotype.Summary) {
 		)
 }
 
-// CreateStrains creates each deduplicated strain sequentially in order.
+// CreateStrains creates each deduplicated strain sequentially.
 func CreateStrains(s State) IOE.IOEither[error, []Created] {
-	return F.Pipe2(
+	return F.Pipe3(
 		s,
-		stateL.Specs.Get,
+		stateL.Groups.Get,
+		R.Collect(PR.MakePair[string, []Record]),
 		phenotype.TraverseSeq(s.createOne),
 	)
 }
