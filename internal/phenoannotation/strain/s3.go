@@ -48,25 +48,18 @@ func inputKey(s State) string {
 	return path.Join(stateS3BucketPath.Get(s), stateBatch.Get(s), stateInput.Get(s))
 }
 
-func attachMinioStore(s State) IOE.IOEither[error, State] {
-	return F.Pipe2(
-		s,
-		IOE.Of[error, State],
-		IOE.ApS(
-			stateL.Store.Set,
-			objstore.Dial(
-				stateS3Server.Get(s),
-				stateS3Port.Get(s),
-				stateAccessKey.Get(s),
-				stateSecretKey.Get(s),
-			),
-		),
+func dialMinioStore(s State) IOE.IOEither[error, ObjectStore] {
+	return objstore.Dial(
+		stateS3Server.Get(s),
+		stateS3Port.Get(s),
+		stateAccessKey.Get(s),
+		stateSecretKey.Get(s),
 	)
 }
 
-// EnsureStore initializes the MinIO ObjectStore when --input-source is bucket
-// and no store was injected. In folder mode it returns the state unchanged.
-func EnsureStore(s State) IOE.IOEither[error, State] {
+// EnsureStore returns the MinIO ObjectStore when --input-source is bucket
+// and no store was injected. Otherwise it returns the existing store.
+func EnsureStore(s State) IOE.IOEither[error, ObjectStore] {
 	return F.Pipe4(
 		s,
 		IOE.Of[error, State],
@@ -80,7 +73,15 @@ func EnsureStore(s State) IOE.IOEither[error, State] {
 				),
 			),
 		),
-		IOE.Chain(F.Pipe1(needsMinio, P.Fold(IOE.Of[error, State], attachMinioStore))),
+		IOE.Chain(
+			F.Pipe1(
+				needsMinio,
+				P.Fold(
+					F.Flow2(stateL.Store.Get, IOE.Of[error, ObjectStore]),
+					dialMinioStore,
+				),
+			),
+		),
 	)
 }
 

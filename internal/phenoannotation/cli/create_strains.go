@@ -42,15 +42,20 @@ func toStrainOptions(c *cli.Command) strain.Options {
 
 // RunCreateStrains validates the batch before it creates strains and annotations.
 func RunCreateStrains(ctx context.Context, c *cli.Command) error {
-	return F.Pipe9(
+	return F.Pipe11(
 		strain.State{},
 		IOE.Of[error, strain.State],
 		IOE.LetTo[error](strainStateL.Context.Set, ctx),
 		IOE.LetTo[error](strainStateL.Options.Set, toStrainOptions(c)),
-		IOE.Chain(strain.EnsureStore),
+		IOE.Bind(
+			strainStateL.Logger.Set,
+			F.Constant1[strain.State](setupLogger(c)),
+		),
+		IOE.Bind(strainStateL.Store.Set, strain.EnsureStore),
 		IOE.Bind(strainStateL.Rows.Set, strain.ReadInput),
 		IOE.ChainEitherK(strain.BuildSpecs),
-		IOE.Chain(F.Bind1st(createWithLogger, c)),
+		IOE.Bind(strainStateL.Created.Set, strain.CreateWithDial),
+		IOE.ChainFirstIOK[error](strain.LogSummary),
 		ioeutils.ToEither[error, strain.State],
 		E.ToError[strain.State],
 	)

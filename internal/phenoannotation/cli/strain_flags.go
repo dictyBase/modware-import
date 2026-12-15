@@ -10,12 +10,10 @@ import (
 	"strings"
 
 	A "github.com/IBM/fp-go/v2/array"
-	En "github.com/IBM/fp-go/v2/endomorphism"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
 	PR "github.com/IBM/fp-go/v2/pair"
-	"github.com/dictyBase/modware-import/internal/phenoannotation/strain"
 
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
@@ -109,7 +107,6 @@ func ValidateLevel(value string) error {
 
 type logConfig struct {
 	command *cli.Command
-	state   strain.State
 }
 
 func (cfg logConfig) logger(writer io.Writer) *slog.Logger {
@@ -130,24 +127,17 @@ func (cfg logConfig) logger(writer io.Writer) *slog.Logger {
 	return F.Pipe1(handler(writer, &opts), slog.New)
 }
 
+// loggerFrom builds the logger for one writer output.
+func (cfg logConfig) loggerFrom(writer io.Writer) IOE.IOEither[error, *slog.Logger] {
+	return F.Pipe2(writer, cfg.logger, IOE.Of[error, *slog.Logger])
+}
+
 func jsonHandler(w io.Writer, opts *slog.HandlerOptions) slog.Handler {
 	return slog.NewJSONHandler(w, opts)
 }
 
 func textHandler(w io.Writer, opts *slog.HandlerOptions) slog.Handler {
 	return slog.NewTextHandler(w, opts)
-}
-
-func (cfg logConfig) execute(writer io.Writer) IOE.IOEither[error, strain.State] {
-	return F.Pipe6(
-		writer,
-		cfg.logger,
-		strainStateL.Logger.Set,
-		En.Read(cfg.state),
-		IOE.Of[error, strain.State],
-		IOE.Bind(strainStateL.Created.Set, strain.CreateWithDial),
-		IOE.ChainFirstIOK[error](strain.LogSummary),
-	)
 }
 
 func teeLog(file *os.File) io.Writer { return io.MultiWriter(os.Stderr, file) }
@@ -179,34 +169,37 @@ func checkAlias(file *os.File, source os.FileInfo) IOE.IOEither[error, os.FileIn
 	)
 }
 
-func (cfg logConfig) withFile(file *os.File) IOE.IOEither[error, strain.State] {
+func (cfg logConfig) withFile(file *os.File) IOE.IOEither[error, *slog.Logger] {
 	return F.Pipe4(
 		file,
 		IOE.Of[error, *os.File],
 		IOE.ChainFirst(cfg.checkLogTarget),
 		IOE.Map[error](teeLog),
-		IOE.Chain(cfg.execute),
+		IOE.Chain(cfg.loggerFrom),
 	)
 }
 
-func (cfg logConfig) openFile(path string) IOE.IOEither[error, strain.State] {
+func (cfg logConfig) openFile(path string) IOE.IOEither[error, *slog.Logger] {
 	acquire := IOE.TryCatchError(func() (*os.File, error) {
 		return os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
 	})
-	return F.Pipe1(cfg.withFile, IOEF.Write[strain.State](acquire))
+	// The process exits right after the run, so the file stays open for the
+	// lifetime of the logger instead of a scoped resource.
+	return F.Pipe1(acquire, IOE.Chain(cfg.withFile))
 }
 
-func createWithLogger(c *cli.Command, s strain.State) IOE.IOEither[error, strain.State] {
+// setupLogger builds the whole logger instance from the command flags:
+// --log-file with its alias checks, the tee writer, --log-format, and --log-level.
+func setupLogger(c *cli.Command) IOE.IOEither[error, *slog.Logger] {
 	var cfg logConfig
 	cfg.command = c
-	cfg.state = s
 	return F.Pipe2(
 		"log-file",
 		c.String,
 		F.Pipe1(
 			S.IsNonEmpty,
 			P.Fold(
-				F.Constant1[string](cfg.execute(os.Stderr)),
+				F.Constant1[string](cfg.loggerFrom(os.Stderr)),
 				cfg.openFile,
 			),
 		),

@@ -358,8 +358,9 @@ func TestBucketModeRead(t *testing.T) {
 	st.Context = context.WithValue(context.Background(), ctxKey{}, "run-ctx")
 	st.Store = store
 
-	st, err := force(EnsureStore(st))
+	ensured, err := force(EnsureStore(st))
 	check(t, err)
+	st.Store = ensured
 	rows, err := force(ReadInput(st))
 	check(t, err)
 	if len(rows) != 1 || rows[0].Descriptor != "wasA-" {
@@ -391,15 +392,15 @@ func TestEnsureStoreAndMissingStore(t *testing.T) {
 		t.Fatalf("EnsureStore on cancelled context: got %v", err)
 	}
 
-	st, err := force(EnsureStore(bucketState("new-strain.csv")))
+	gotStore, err := force(EnsureStore(bucketState("new-strain.csv")))
 	check(t, err)
-	if st.Store == nil {
-		t.Fatal("EnsureStore did not attach store")
+	if gotStore == nil {
+		t.Fatal("EnsureStore did not return store")
 	}
-	folder, err := force(EnsureStore(baseState("in.csv")))
+	folderStore, err := force(EnsureStore(baseState("in.csv")))
 	check(t, err)
-	if folder.Store != nil {
-		t.Fatalf("folder mode attached store %T", folder.Store)
+	if folderStore != nil {
+		t.Fatalf("folder mode returned store %T", folderStore)
 	}
 
 	noStore := bucketState("new-strain.csv")
