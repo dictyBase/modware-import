@@ -3,13 +3,14 @@ package strain
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"io"
 	"net/mail"
 	"strings"
 
 	A "github.com/IBM/fp-go/v2/array"
+	ER "github.com/IBM/fp-go/v2/errors"
+	IO "github.com/IBM/fp-go/v2/io"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	PR "github.com/IBM/fp-go/v2/pair"
 	"github.com/uptrace/bun"
@@ -58,11 +59,13 @@ var (
 		predarrays.IsNonEmpty[scannedRow](),
 		F.Constant1[[]scannedRow](errEmptyInput),
 	)
-	nonblank      = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
-	liveState     = E.FromError(contextError)
-	validEmail    = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
-	hasNoSQLError = F.Flow2(scannedRowError.Get, Str.IsEmpty)
-	hasValidEmail = F.Flow2(scannedRowAssignedBy.Get, validEmail)
+	nonblank         = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
+	liveState        = E.FromError(contextError)
+	validEmail       = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
+	hasNoSQLError    = F.Flow2(scannedRowError.Get, Str.IsEmpty)
+	hasValidEmail    = F.Flow2(scannedRowAssignedBy.Get, validEmail)
+	hasNoRowErrors   = F.Flow2(PR.Head[[]error, []Record], A.IsEmpty[error])
+	invalidRowsError = F.Flow2(A.Size[error], ER.OnSome[int]("%d invalid row(s)"))
 )
 
 func contextError(s State) error { return stateL.Context.Get(s).Err() }
@@ -127,11 +130,27 @@ func classifyRow(row scannedRow) E.Either[error, Record] {
 	)
 }
 
-func joinRowErrors(parts PR.Pair[[]error, []Record]) E.Either[error, []Record] {
-	failures := PR.Head(parts)
-	records := PR.Tail(parts)
-	err := errors.Join(failures...)
-	return E.TryCatchError(records, err)
+func (s State) logRowError(err error) {
+	s.logger().Error(err.Error(), "input", stateInput.Get(s))
+}
+
+func (s State) logAllRowsErrors(failures []error) IOE.IOEither[[]error, []IO.Void] {
+	return F.Pipe2(
+		failures,
+		IO.TraverseArraySeq(IO.FromConsumer(s.logRowError)),
+		IOE.FromIO[[]error, []IO.Void],
+	)
+}
+
+func (s State) checkRowErrors(parts PR.Pair[[]error, []Record]) IOE.IOEither[error, []Record] {
+	return F.Pipe5(
+		parts,
+		E.FromPredicate(hasNoRowErrors, PR.Head[[]error, []Record]),
+		E.Map[[]error](PR.Tail[[]error, []Record]),
+		IOE.FromEither[[]error, []Record],
+		IOE.TapLeft[[]Record](s.logAllRowsErrors),
+		IOE.MapLeft[[]Record](invalidRowsError),
+	)
 }
 
 func inputReadError(path string, err error) error {
@@ -147,7 +166,12 @@ func ReadInput(s State) IOE.IOEither[error, []Record] {
 		IOE.Chain(queryValidatedRows),
 		IOE.ChainEitherK(requireDataRows),
 		IOE.Map[error](A.PartitionMap(classifyRow)),
-		IOE.ChainEitherK(joinRowErrors),
-		IOE.MapLeft[[]Record](F.Bind1st(inputReadError, stateInput.Get(s))),
+		IOE.Chain(s.checkRowErrors),
+		IOE.MapLeft[[]Record](
+			F.Bind1st(
+				inputReadError,
+				stateInput.Get(s),
+			),
+		),
 	)
 }

@@ -420,13 +420,24 @@ func TestPhenotypeDigits(t *testing.T) {
 	}
 	data = header + ",a,DDPHENO:,,,,1,x\n,b,DDPHENO:abc,,,,1,x\n,c,DDPHENO:1,,,,0,x\n,d,DDPHENO:2,,,,1,x\n"
 	check(t, os.WriteFile(path, []byte(data), 0o600))
-	_, err = force(ReadInput(baseState(path)))
-	if err == nil {
-		t.Fatal("expected invalid rows")
+	var logBuf bytes.Buffer
+	st := baseState(path)
+	st.Logger = slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelError}))
+	_, err = force(ReadInput(st))
+	if err == nil || !strings.Contains(err.Error(), "4 invalid row(s)") {
+		t.Fatalf("expected 4 invalid row(s) error, got %v", err)
+	}
+	if strings.Contains(err.Error(), "row 2:") {
+		t.Fatalf("row errors must only be emitted via logger, got %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(logBuf.String()), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("expected 4 error log lines, got %d:\n%s", len(lines), logBuf.String())
 	}
 	requireLines(
 		t,
-		err.Error(),
+		logBuf.String(),
+		`"level":"ERROR"`,
 		"row 2: invalid pheno_id",
 		"row 3: invalid pheno_id",
 		"row 4: invalid pmid",
@@ -441,34 +452,40 @@ func TestReadInputValidation(t *testing.T) {
 		name    string
 		content string
 		wantErr string
+		wantLog string
 	}{
 		{
 			"bad phenotype",
 			hdr + "\n,wasA-,invalid,,,,37010470," + testCuratorA + "\n",
+			"1 invalid row(s)",
 			"invalid pheno_id",
 		},
-		{"empty file", "", "empty CSV data"},
-		{"wrong header", "a,b,c\n1,2,3\n", "no such column"},
-		{"no data rows", hdr + "\n", errEmptyInput.Error()},
-		{"wrong column count", hdr + "\n,wasA-,DDPHENO:0000001\n", "column count mismatch"},
+		{"empty file", "", "empty CSV data", ""},
+		{"wrong header", "a,b,c\n1,2,3\n", "no such column", ""},
+		{"no data rows", hdr + "\n", errEmptyInput.Error(), ""},
+		{"wrong column count", hdr + "\n,wasA-,DDPHENO:0000001\n", "column count mismatch", ""},
 		{
 			"non-empty strain_id",
 			hdr + "\nDBS0000001,wasA-,DDPHENO:0000001,,,,37010470," + testCuratorA + "\n",
+			"1 invalid row(s)",
 			"row 2: strain_id must be empty",
 		},
 		{
 			"blank descriptor",
 			hdr + "\n,   ,DDPHENO:0000001,,,,37010470," + testCuratorA + "\n",
+			"1 invalid row(s)",
 			"row 2: missing descriptor",
 		},
 		{
 			"invalid pmid",
 			hdr + "\n,wasA-,DDPHENO:0000001,,,,0," + testCuratorA + "\n",
+			"1 invalid row(s)",
 			"row 2: invalid pmid",
 		},
 		{
 			"invalid curator",
 			hdr + "\n,wasA-,DDPHENO:0000001,,,,37010470,not-email\n",
+			"1 invalid row(s)",
 			"row 2: invalid assigned_by",
 		},
 	}
@@ -476,9 +493,24 @@ func TestReadInputValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(dir, strings.ReplaceAll(tc.name, " ", "_")+".csv")
 			check(t, os.WriteFile(path, []byte(tc.content), 0o600))
-			_, err := force(ReadInput(baseState(path)))
+			var logBuf bytes.Buffer
+			st := baseState(path)
+			st.Logger = slog.New(
+				slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelError}),
+			)
+			_, err := force(ReadInput(st))
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("got %v, want substring %q", err, tc.wantErr)
+			}
+			if tc.wantLog != "" {
+				if strings.Contains(err.Error(), tc.wantLog) {
+					t.Fatalf("row error leaked into returned error: %v", err)
+				}
+				lines := strings.Split(strings.TrimSpace(logBuf.String()), "\n")
+				if len(lines) != 1 || !strings.Contains(lines[0], `"level":"ERROR"`) ||
+					!strings.Contains(lines[0], tc.wantLog) {
+					t.Fatalf("got log %q, want one ERROR line with %q", logBuf.String(), tc.wantLog)
+				}
 			}
 		})
 	}

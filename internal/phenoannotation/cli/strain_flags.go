@@ -203,6 +203,12 @@ func createWithLogger(c *cli.Command, s strain.State) IOE.IOEither[error, strain
 	return F.Pipe2(
 		"log-file",
 		c.String,
-		F.Pipe1(S.IsNonEmpty, P.Fold(F.Constant1[string](cfg.execute(os.Stderr)), cfg.openFile)),
+		F.Pipe1(
+			S.IsNonEmpty,
+			P.Fold(
+				F.Constant1[string](cfg.execute(os.Stderr)),
+				cfg.openFile,
+			),
+		),
 	)
 }
