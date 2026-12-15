@@ -14,6 +14,7 @@ import (
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	phenotype "github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
+	grpc "google.golang.org/grpc"
 	slog "log/slog"
 )
 
@@ -910,18 +911,22 @@ func MakeOptionsRefPrisms() OptionsRefPrisms {
 // [lenses]: __lens.Lens
 type StateLenses struct {
 	// mandatory fields
-	Context __lens.Lens[State, context.Context]
-	Options __lens.Lens[State, Options]
-	Store   __lens.Lens[State, ObjectStore]
-	Client  __lens.Lens[State, pb.StockServiceClient]
-	Groups  __lens.Lens[State, R.Record[string, []Record]]
-	Created __lens.Lens[State, []Created]
-	Anno    __lens.Lens[State, anno.TaggedAnnotationServiceClient]
-	Logger  __lens.Lens[State, *slog.Logger]
+	Context   __lens.Lens[State, context.Context]
+	Options   __lens.Lens[State, Options]
+	Store     __lens.Lens[State, ObjectStore]
+	StockConn __lens.Lens[State, *grpc.ClientConn]
+	AnnoConn  __lens.Lens[State, *grpc.ClientConn]
+	Client    __lens.Lens[State, pb.StockServiceClient]
+	Groups    __lens.Lens[State, R.Record[string, []Record]]
+	Created   __lens.Lens[State, []Created]
+	Anno      __lens.Lens[State, anno.TaggedAnnotationServiceClient]
+	Logger    __lens.Lens[State, *slog.Logger]
 	// optional fields
-	ContextO __lens_option.LensO[State, context.Context]
-	OptionsO __lens_option.LensO[State, Options]
-	LoggerO  __lens_option.LensO[State, *slog.Logger]
+	ContextO   __lens_option.LensO[State, context.Context]
+	OptionsO   __lens_option.LensO[State, Options]
+	StockConnO __lens_option.LensO[State, *grpc.ClientConn]
+	AnnoConnO  __lens_option.LensO[State, *grpc.ClientConn]
+	LoggerO    __lens_option.LensO[State, *slog.Logger]
 }
 
 // StateRefLenses provides [lenses] for accessing fields of [State] via a reference to [State]
@@ -929,46 +934,54 @@ type StateLenses struct {
 // [lenses]: __lens.Lens
 type StateRefLenses struct {
 	// mandatory fields
-	Context __lens.Lens[*State, context.Context]
-	Options __lens.Lens[*State, Options]
-	Store   __lens.Lens[*State, ObjectStore]
-	Client  __lens.Lens[*State, pb.StockServiceClient]
-	Groups  __lens.Lens[*State, R.Record[string, []Record]]
-	Created __lens.Lens[*State, []Created]
-	Anno    __lens.Lens[*State, anno.TaggedAnnotationServiceClient]
-	Logger  __lens.Lens[*State, *slog.Logger]
+	Context   __lens.Lens[*State, context.Context]
+	Options   __lens.Lens[*State, Options]
+	Store     __lens.Lens[*State, ObjectStore]
+	StockConn __lens.Lens[*State, *grpc.ClientConn]
+	AnnoConn  __lens.Lens[*State, *grpc.ClientConn]
+	Client    __lens.Lens[*State, pb.StockServiceClient]
+	Groups    __lens.Lens[*State, R.Record[string, []Record]]
+	Created   __lens.Lens[*State, []Created]
+	Anno      __lens.Lens[*State, anno.TaggedAnnotationServiceClient]
+	Logger    __lens.Lens[*State, *slog.Logger]
 	// optional fields
-	ContextO __lens_option.LensO[*State, context.Context]
-	OptionsO __lens_option.LensO[*State, Options]
-	LoggerO  __lens_option.LensO[*State, *slog.Logger]
+	ContextO   __lens_option.LensO[*State, context.Context]
+	OptionsO   __lens_option.LensO[*State, Options]
+	StockConnO __lens_option.LensO[*State, *grpc.ClientConn]
+	AnnoConnO  __lens_option.LensO[*State, *grpc.ClientConn]
+	LoggerO    __lens_option.LensO[*State, *slog.Logger]
 }
 
 // StatePrisms provides [prisms] for accessing fields of [State]
 //
 // [prisms]: __prism.Prism
 type StatePrisms struct {
-	Context __prism.Prism[State, context.Context]
-	Options __prism.Prism[State, Options]
-	Store   __prism.Prism[State, ObjectStore]
-	Client  __prism.Prism[State, pb.StockServiceClient]
-	Groups  __prism.Prism[State, R.Record[string, []Record]]
-	Created __prism.Prism[State, []Created]
-	Anno    __prism.Prism[State, anno.TaggedAnnotationServiceClient]
-	Logger  __prism.Prism[State, *slog.Logger]
+	Context   __prism.Prism[State, context.Context]
+	Options   __prism.Prism[State, Options]
+	Store     __prism.Prism[State, ObjectStore]
+	StockConn __prism.Prism[State, *grpc.ClientConn]
+	AnnoConn  __prism.Prism[State, *grpc.ClientConn]
+	Client    __prism.Prism[State, pb.StockServiceClient]
+	Groups    __prism.Prism[State, R.Record[string, []Record]]
+	Created   __prism.Prism[State, []Created]
+	Anno      __prism.Prism[State, anno.TaggedAnnotationServiceClient]
+	Logger    __prism.Prism[State, *slog.Logger]
 }
 
 // StateRefPrisms provides [prisms] for accessing fields of [State] via a reference to [State]
 //
 // [prisms]: __prism.Prism
 type StateRefPrisms struct {
-	Context __prism.Prism[*State, context.Context]
-	Options __prism.Prism[*State, Options]
-	Store   __prism.Prism[*State, ObjectStore]
-	Client  __prism.Prism[*State, pb.StockServiceClient]
-	Groups  __prism.Prism[*State, R.Record[string, []Record]]
-	Created __prism.Prism[*State, []Created]
-	Anno    __prism.Prism[*State, anno.TaggedAnnotationServiceClient]
-	Logger  __prism.Prism[*State, *slog.Logger]
+	Context   __prism.Prism[*State, context.Context]
+	Options   __prism.Prism[*State, Options]
+	Store     __prism.Prism[*State, ObjectStore]
+	StockConn __prism.Prism[*State, *grpc.ClientConn]
+	AnnoConn  __prism.Prism[*State, *grpc.ClientConn]
+	Client    __prism.Prism[*State, pb.StockServiceClient]
+	Groups    __prism.Prism[*State, R.Record[string, []Record]]
+	Created   __prism.Prism[*State, []Created]
+	Anno      __prism.Prism[*State, anno.TaggedAnnotationServiceClient]
+	Logger    __prism.Prism[*State, *slog.Logger]
 }
 
 // MakeStateLenses creates a new [StateLenses] with [lenses] for all fields
@@ -990,6 +1003,16 @@ func MakeStateLenses() StateLenses {
 		func(s State) ObjectStore { return s.Store },
 		func(s State, v ObjectStore) State { s.Store = v; return s },
 		"State.Store",
+	)
+	lensStockConn := __lens.MakeLensWithName(
+		func(s State) *grpc.ClientConn { return s.StockConn },
+		func(s State, v *grpc.ClientConn) State { s.StockConn = v; return s },
+		"State.StockConn",
+	)
+	lensAnnoConn := __lens.MakeLensWithName(
+		func(s State) *grpc.ClientConn { return s.AnnoConn },
+		func(s State, v *grpc.ClientConn) State { s.AnnoConn = v; return s },
+		"State.AnnoConn",
 	)
 	lensClient := __lens.MakeLensWithName(
 		func(s State) pb.StockServiceClient { return s.Client },
@@ -1019,21 +1042,27 @@ func MakeStateLenses() StateLenses {
 	// optional lenses
 	lensContextO := __lens_option.FromIso[State](__iso_option.FromZero[context.Context]())(lensContext)
 	lensOptionsO := __lens_option.FromIso[State](__iso_option.FromZero[Options]())(lensOptions)
+	lensStockConnO := __lens_option.FromIso[State](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
+	lensAnnoConnO := __lens_option.FromIso[State](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
 	lensLoggerO := __lens_option.FromIso[State](__iso_option.FromZero[*slog.Logger]())(lensLogger)
 	return StateLenses{
 		// mandatory lenses
-		Context: lensContext,
-		Options: lensOptions,
-		Store:   lensStore,
-		Client:  lensClient,
-		Groups:  lensGroups,
-		Created: lensCreated,
-		Anno:    lensAnno,
-		Logger:  lensLogger,
+		Context:   lensContext,
+		Options:   lensOptions,
+		Store:     lensStore,
+		StockConn: lensStockConn,
+		AnnoConn:  lensAnnoConn,
+		Client:    lensClient,
+		Groups:    lensGroups,
+		Created:   lensCreated,
+		Anno:      lensAnno,
+		Logger:    lensLogger,
 		// optional lenses
-		ContextO: lensContextO,
-		OptionsO: lensOptionsO,
-		LoggerO:  lensLoggerO,
+		ContextO:   lensContextO,
+		OptionsO:   lensOptionsO,
+		StockConnO: lensStockConnO,
+		AnnoConnO:  lensAnnoConnO,
+		LoggerO:    lensLoggerO,
 	}
 }
 
@@ -1056,6 +1085,16 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State) ObjectStore { return s.Store },
 		func(s *State, v ObjectStore) *State { s.Store = v; return s },
 		"(*State).Store",
+	)
+	lensStockConn := __lens.MakeLensStrictWithName(
+		func(s *State) *grpc.ClientConn { return s.StockConn },
+		func(s *State, v *grpc.ClientConn) *State { s.StockConn = v; return s },
+		"(*State).StockConn",
+	)
+	lensAnnoConn := __lens.MakeLensStrictWithName(
+		func(s *State) *grpc.ClientConn { return s.AnnoConn },
+		func(s *State, v *grpc.ClientConn) *State { s.AnnoConn = v; return s },
+		"(*State).AnnoConn",
 	)
 	lensClient := __lens.MakeLensRefWithName(
 		func(s *State) pb.StockServiceClient { return s.Client },
@@ -1085,21 +1124,27 @@ func MakeStateRefLenses() StateRefLenses {
 	// optional lenses
 	lensContextO := __lens_option.FromIso[*State](__iso_option.FromZero[context.Context]())(lensContext)
 	lensOptionsO := __lens_option.FromIso[*State](__iso_option.FromZero[Options]())(lensOptions)
+	lensStockConnO := __lens_option.FromIso[*State](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
+	lensAnnoConnO := __lens_option.FromIso[*State](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
 	lensLoggerO := __lens_option.FromIso[*State](__iso_option.FromZero[*slog.Logger]())(lensLogger)
 	return StateRefLenses{
 		// mandatory lenses
-		Context: lensContext,
-		Options: lensOptions,
-		Store:   lensStore,
-		Client:  lensClient,
-		Groups:  lensGroups,
-		Created: lensCreated,
-		Anno:    lensAnno,
-		Logger:  lensLogger,
+		Context:   lensContext,
+		Options:   lensOptions,
+		Store:     lensStore,
+		StockConn: lensStockConn,
+		AnnoConn:  lensAnnoConn,
+		Client:    lensClient,
+		Groups:    lensGroups,
+		Created:   lensCreated,
+		Anno:      lensAnno,
+		Logger:    lensLogger,
 		// optional lenses
-		ContextO: lensContextO,
-		OptionsO: lensOptionsO,
-		LoggerO:  lensLoggerO,
+		ContextO:   lensContextO,
+		OptionsO:   lensOptionsO,
+		StockConnO: lensStockConnO,
+		AnnoConnO:  lensAnnoConnO,
+		LoggerO:    lensLoggerO,
 	}
 }
 
@@ -1129,6 +1174,22 @@ func MakeStatePrisms() StatePrisms {
 			return State{Store: v}
 		},
 		"State.Store",
+	)
+	_fromNonZeroStockConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismStockConn := __prism.MakePrismWithName(
+		func(s State) __option.Option[*grpc.ClientConn] { return _fromNonZeroStockConn(s.StockConn) },
+		func(v *grpc.ClientConn) State {
+			return State{StockConn: v}
+		},
+		"State.StockConn",
+	)
+	_fromNonZeroAnnoConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismAnnoConn := __prism.MakePrismWithName(
+		func(s State) __option.Option[*grpc.ClientConn] { return _fromNonZeroAnnoConn(s.AnnoConn) },
+		func(v *grpc.ClientConn) State {
+			return State{AnnoConn: v}
+		},
+		"State.AnnoConn",
 	)
 	_prismClient := __prism.MakePrismWithName(
 		func(s State) __option.Option[pb.StockServiceClient] { return __option.Some(s.Client) },
@@ -1167,14 +1228,16 @@ func MakeStatePrisms() StatePrisms {
 		"State.Logger",
 	)
 	return StatePrisms{
-		Context: _prismContext,
-		Options: _prismOptions,
-		Store:   _prismStore,
-		Client:  _prismClient,
-		Groups:  _prismGroups,
-		Created: _prismCreated,
-		Anno:    _prismAnno,
-		Logger:  _prismLogger,
+		Context:   _prismContext,
+		Options:   _prismOptions,
+		Store:     _prismStore,
+		StockConn: _prismStockConn,
+		AnnoConn:  _prismAnnoConn,
+		Client:    _prismClient,
+		Groups:    _prismGroups,
+		Created:   _prismCreated,
+		Anno:      _prismAnno,
+		Logger:    _prismLogger,
 	}
 }
 
@@ -1204,6 +1267,22 @@ func MakeStateRefPrisms() StateRefPrisms {
 			return &State{Store: v}
 		},
 		"State.Store",
+	)
+	_fromNonZeroStockConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismStockConn := __prism.MakePrismWithName(
+		func(s *State) __option.Option[*grpc.ClientConn] { return _fromNonZeroStockConn(s.StockConn) },
+		func(v *grpc.ClientConn) *State {
+			return &State{StockConn: v}
+		},
+		"State.StockConn",
+	)
+	_fromNonZeroAnnoConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismAnnoConn := __prism.MakePrismWithName(
+		func(s *State) __option.Option[*grpc.ClientConn] { return _fromNonZeroAnnoConn(s.AnnoConn) },
+		func(v *grpc.ClientConn) *State {
+			return &State{AnnoConn: v}
+		},
+		"State.AnnoConn",
 	)
 	_prismClient := __prism.MakePrismWithName(
 		func(s *State) __option.Option[pb.StockServiceClient] { return __option.Some(s.Client) },
@@ -1242,13 +1321,15 @@ func MakeStateRefPrisms() StateRefPrisms {
 		"State.Logger",
 	)
 	return StateRefPrisms{
-		Context: _prismContext,
-		Options: _prismOptions,
-		Store:   _prismStore,
-		Client:  _prismClient,
-		Groups:  _prismGroups,
-		Created: _prismCreated,
-		Anno:    _prismAnno,
-		Logger:  _prismLogger,
+		Context:   _prismContext,
+		Options:   _prismOptions,
+		Store:     _prismStore,
+		StockConn: _prismStockConn,
+		AnnoConn:  _prismAnnoConn,
+		Client:    _prismClient,
+		Groups:    _prismGroups,
+		Created:   _prismCreated,
+		Anno:      _prismAnno,
+		Logger:    _prismLogger,
 	}
 }

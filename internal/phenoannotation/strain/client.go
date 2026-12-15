@@ -1,6 +1,7 @@
 package strain
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -140,26 +141,26 @@ func (s State) logCreated(c Created) {
 			"descriptor", createdL.Descriptor.Get(c))
 }
 
-func phenotypeWriter(loader phenotype.State) IOE.Kleisli[error, Record, phenotype.Planned] {
-	return loader.CreatePhenotype
+func toPhenotypeState(s State) phenotype.State {
+	ctx := stateL.Context.Get(s)
+	annoSvc := stateL.Anno.Get(s)
+	return F.Pipe2(
+		phenotype.State{},
+		phenoL.Context.Set(ctx),
+		phenoL.Anno.Set(annoSvc),
+	)
 }
 
 func (s State) annotate(
 	group PR.Pair[string, []Record],
 	c Created,
 ) IOE.IOEither[error, []phenotype.Planned] {
+	phenoState := toPhenotypeState(s)
 	return F.Pipe3(
 		group,
 		PR.Tail[string, []Record],
 		A.Map(F.Pipe2(c, createdL.StrainID.Get, recordL.StrainID.Set)),
-		phenotype.TraverseSeq(
-			F.Pipe3(
-				phenotype.State{},
-				F.Pipe2(s, stateL.Context.Get, phenoL.Context.Set),
-				F.Pipe2(s, stateL.Anno.Get, phenoL.Anno.Set),
-				phenotypeWriter,
-			),
-		),
+		phenotype.TraverseSeq(phenoState.CreatePhenotype),
 	)
 }
 
@@ -200,47 +201,125 @@ func CreateStrains(s State) IOE.IOEither[error, []Created] {
 	)
 }
 
-func (s State) withAnnotation(conn *grpc.ClientConn) IOE.IOEither[error, []Created] {
-	return F.Pipe4(
-		grpc.ClientConnInterface(conn),
-		anno.NewTaggedAnnotationServiceClient,
-		stateL.Anno.Set,
-		En.Read(s),
-		CreateStrains,
-	)
+func toConnInterface(conn *grpc.ClientConn) grpc.ClientConnInterface {
+	return conn
 }
 
-func annotationWriter(s State) IOE.Kleisli[error, *grpc.ClientConn, []Created] {
-	return s.withAnnotation
-}
-
-func (s State) createWithConn(conn *grpc.ClientConn) IOE.IOEither[error, []Created] {
-	return F.Pipe5(
-		grpc.ClientConnInterface(conn),
+func stockClient(s State) pb.StockServiceClient {
+	return F.Pipe3(
+		s,
+		stateL.StockConn.Get,
+		toConnInterface,
 		pb.NewStockServiceClient,
-		stateL.Client.Set,
-		En.Read(s),
-		annotationWriter,
-		IOE.WithResource[[]Created](
-			phenotype.DialGRPC("annotation", stateAnnoHost.Get(s), stateAnnoPort.Get(s)),
-			IOEF.Close[*grpc.ClientConn],
-		),
 	)
 }
 
-// CreateWithDial opens a managed gRPC connection, creates all deduplicated
-// strains sequentially, and closes the connection with IOEF.Close.
-func CreateWithDial(s State) IOE.IOEither[error, []Created] {
+func annoClient(s State) anno.TaggedAnnotationServiceClient {
+	return F.Pipe3(
+		s,
+		stateL.AnnoConn.Get,
+		toConnInterface,
+		anno.NewTaggedAnnotationServiceClient,
+	)
+}
+
+func connectStock(s State) IOE.IOEither[error, State] {
+	host := stateHost.Get(s)
+	port := statePort.Get(s)
+	dial := phenotype.DialGRPC("stock", host, port)
 	return F.Pipe3(
 		s,
 		IOE.Of[error, State],
-		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Constant1[State](F.Pipe1(
-			s.createWithConn,
-			IOE.WithResource[[]Created](
-				phenotype.DialGRPC("stock", stateHost.Get(s), statePort.Get(s)),
-				IOEF.Close[*grpc.ClientConn],
-			),
-		))),
+		IOE.Bind(stateL.StockConn.Set, F.Constant1[State](dial)),
+		IOE.Let[error](stateL.Client.Set, stockClient),
 	)
+}
+
+func joinCloseError(firstErr, secondErr error) error {
+	return errors.Join(firstErr, secondErr)
+}
+
+func abortConnect(s State, err error) IOE.IOEither[error, State] {
+	return F.Pipe3(
+		s,
+		Close,
+		IOE.MapLeft[State](F.Bind1st(joinCloseError, err)),
+		IOE.Chain(F.Constant1[State](IOE.Left[State](err))),
+	)
+}
+
+func connectAnnotation(s State) IOE.IOEither[error, State] {
+	host := stateAnnoHost.Get(s)
+	port := stateAnnoPort.Get(s)
+	dial := phenotype.DialGRPC("annotation", host, port)
+	return F.Pipe4(
+		s,
+		IOE.Of[error, State],
+		IOE.Bind(stateL.AnnoConn.Set, F.Constant1[State](dial)),
+		IOE.Let[error](stateL.Anno.Set, annoClient),
+		IOE.OrElse(F.Bind1st(abortConnect, s)),
+	)
+}
+
+// Connect opens both the stock and annotation gRPC connections and attaches
+// them and their service clients to State.
+func Connect(s State) IOE.IOEither[error, State] {
+	return F.Pipe4(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(liveState),
+		IOE.Chain(connectStock),
+		IOE.Chain(connectAnnotation),
+	)
+}
+
+func closeConn(conn *grpc.ClientConn) IOE.IOEither[error, struct{}] {
+	return F.Pipe3(
+		conn,
+		O.FromPredicate(P.IsNonZero[*grpc.ClientConn]()),
+		O.Map(IOEF.Close[*grpc.ClientConn]),
+		O.GetOrElse(F.Constant(IOE.Of[error](struct{}{}))),
+	)
+}
+
+func closeStockConn(s State) IOE.IOEither[error, struct{}] {
+	return F.Pipe2(s, stateL.StockConn.Get, closeConn)
+}
+
+func closeAnnoConn(s State) IOE.IOEither[error, struct{}] {
+	return F.Pipe2(s, stateL.AnnoConn.Get, closeConn)
+}
+
+func closeAnnoAfterErr(s State, firstErr error) IOE.IOEither[error, State] {
+	return F.Pipe3(
+		s,
+		closeAnnoConn,
+		IOE.MapLeft[struct{}](F.Bind1st(joinCloseError, firstErr)),
+		IOE.Chain(F.Constant1[struct{}](IOE.Left[State](firstErr))),
+	)
+}
+
+// Close closes any open stock and annotation gRPC connections on State.
+func Close(s State) IOE.IOEither[error, State] {
+	return F.Pipe4(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainFirst(closeStockConn),
+		IOE.OrElse(F.Bind1st(closeAnnoAfterErr, s)),
+		IOE.ChainFirst(closeAnnoConn),
+	)
+}
+
+func releaseConnections[A any](s State, _ E.Either[error, A]) IOE.IOEither[error, State] {
+	return Close(s)
+}
+
+// WithConnections opens both gRPC connections, runs action with the connected
+// State, and closes both connections whether action succeeds or fails.
+func WithConnections[A any](
+	action IOE.Kleisli[error, State, A],
+	s State,
+) IOE.IOEither[error, A] {
+	acquire := Connect(s)
+	return IOE.Bracket(acquire, action, releaseConnections[A])
 }

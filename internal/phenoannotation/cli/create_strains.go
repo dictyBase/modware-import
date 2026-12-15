@@ -53,7 +53,13 @@ func RunCreateStrains(ctx context.Context, c *cli.Command) error {
 		),
 		IOE.Bind(strainStateL.Store.Set, strain.EnsureStore),
 		IOE.Bind(strainStateL.Groups.Set, strain.ReadInput),
-		IOE.Bind(strainStateL.Created.Set, strain.CreateWithDial),
+		IOE.Bind(
+			strainStateL.Created.Set,
+			F.Bind1st(
+				strain.WithConnections[[]strain.Created],
+				strain.CreateStrains,
+			),
+		),
 		IOE.ChainFirstIOK[error](strain.LogSummary),
 		ioeutils.ToEither[error, strain.State],
 		E.ToError[strain.State],

@@ -611,29 +611,59 @@ func TestCreateStrainsErrorsAndCancellation(t *testing.T) {
 	}
 }
 
-func TestCreateWithDialClosesConn(t *testing.T) {
-	tracker := newConnCloseTracker()
+func requireConnClosed(t *testing.T, label string, ch <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("%s gRPC connection was not closed", label)
+	}
+}
+
+func TestWithConnectionsClosesBothConns(t *testing.T) {
+	stockTracker := newConnCloseTracker()
+	annoTracker := newConnCloseTracker()
 	srv := &fakeStockServer{}
-	host, port := startFakeGRPCServer(t, srv, grpc.StatsHandler(tracker))
+	stockHost, stockPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(stockTracker))
+	annoHost, annoPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(annoTracker))
 
 	st := baseState("in.csv")
-	st.Options.StockHost = host
-	st.Options.StockPort = port
-	st.Options.AnnoHost = host
-	st.Options.AnnoPort = port
+	st.Options.StockHost = stockHost
+	st.Options.StockPort = stockPort
+	st.Options.AnnoHost = annoHost
+	st.Options.AnnoPort = annoPort
 	st.Groups = R.Record[string, []Record]{
 		"wasA-": {{Descriptor: "wasA-", AssignedBy: testCuratorA, PMID: "37010470"}},
 	}
-	created, err := force(CreateWithDial(st))
+	created, err := force(WithConnections(CreateStrains, st))
 	check(t, err)
 	if len(created) != 1 || created[0].StrainID != "DBS0000001" {
 		t.Fatalf("unexpected created: %+v", created)
 	}
-	select {
-	case <-tracker.closed:
-	case <-time.After(3 * time.Second):
-		t.Fatal("gRPC connection was not closed after CreateWithDial")
+	requireConnClosed(t, "stock", stockTracker.closed)
+	requireConnClosed(t, "annotation", annoTracker.closed)
+}
+
+func TestWithConnectionsClosesBothConnsOnError(t *testing.T) {
+	stockTracker := newConnCloseTracker()
+	annoTracker := newConnCloseTracker()
+	srv := &fakeStockServer{failAnnotation: true}
+	stockHost, stockPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(stockTracker))
+	annoHost, annoPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(annoTracker))
+
+	st := baseState("in.csv")
+	st.Options.StockHost = stockHost
+	st.Options.StockPort = stockPort
+	st.Options.AnnoHost = annoHost
+	st.Options.AnnoPort = annoPort
+	st.Groups = R.Record[string, []Record]{
+		"wasA-": {{Descriptor: "wasA-", AssignedBy: testCuratorA, PMID: "37010470"}},
 	}
+	if _, err := force(WithConnections(CreateStrains, st)); err == nil {
+		t.Fatal("expected error from CreateStrains")
+	}
+	requireConnClosed(t, "stock", stockTracker.closed)
+	requireConnClosed(t, "annotation", annoTracker.closed)
 }
 
 func serviceEnv(host, port string) []string {

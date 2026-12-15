@@ -11,6 +11,7 @@ import (
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
+	"google.golang.org/grpc"
 )
 
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.4 lens --dir . --filename gen_lens.go
@@ -68,12 +69,14 @@ type Options struct {
 // State carries the options, dependencies, and results of one run.
 // fp-go:Lens
 type State struct {
-	Context context.Context
-	Options Options
-	Store   ObjectStore
-	Client  pb.StockServiceClient
-	Groups  R.Record[string, []Record]
-	Created []Created
-	Anno    anno.TaggedAnnotationServiceClient
-	Logger  *slog.Logger
+	Context   context.Context
+	Options   Options
+	Store     ObjectStore
+	StockConn *grpc.ClientConn
+	AnnoConn  *grpc.ClientConn
+	Client    pb.StockServiceClient
+	Groups    R.Record[string, []Record]
+	Created   []Created
+	Anno      anno.TaggedAnnotationServiceClient
+	Logger    *slog.Logger
 }
