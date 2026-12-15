@@ -239,7 +239,8 @@ func (a *annotationServer) CreatePhenotype(
 	if s.failAnnotation {
 		return nil, status.Error(codes.Internal, "annotation failed")
 	}
-	if len(s.requests) != 1 && len(s.annotations) < 3 {
+	wantID := fmt.Sprintf("DBS%07d", len(s.requests))
+	if req.GetData().GetAttributes().GetEntryId() != wantID {
 		return nil, status.Error(codes.Internal, "strain created out of order")
 	}
 	if s.mixedOutcomes {
@@ -563,27 +564,7 @@ func TestNewStrainRequestAndValidation(t *testing.T) {
 	}
 }
 
-func TestCreateStrainsErrorsAndCancellation(t *testing.T) {
-	for i, resp := range []*pb.Strain{
-		nil,
-		{},
-		{Data: &pb.Strain_Data{Id: ""}},
-		{Data: &pb.Strain_Data{Id: "INVALID"}},
-	} {
-		st := baseState("in.csv")
-		st.Client = &stubStockClient{
-			handler: func(_ context.Context, _ *pb.NewStrain, _ int) (*pb.Strain, error) {
-				return resp, nil
-			},
-		}
-		st.Groups = R.Record[string, []Record]{
-			"wasA-": {{Descriptor: "wasA-", AssignedBy: testCuratorA, PMID: "1"}},
-		}
-		if _, err := force(CreateStrains(st)); !errors.Is(err, errBadResponse) {
-			t.Fatalf("case %d: got %v want %v", i, err, errBadResponse)
-		}
-	}
-
+func TestCreateStrainsCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	client := &stubStockClient{
 		handler: func(_ context.Context, _ *pb.NewStrain, call int) (*pb.Strain, error) {

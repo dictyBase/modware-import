@@ -24,7 +24,6 @@ var (
 	)
 	errMissingBatch = errors.New("--batch is required in bucket mode")
 	errEmptyInput   = errors.New("input CSV has no data rows")
-	errBadResponse  = errors.New("stock service returned an invalid strain ID")
 	errNoStore      = errors.New("bucket mode has no S3/MinIO object store")
 	errBucketName   = errors.New(
 		"--input must be a bare file name in bucket mode",

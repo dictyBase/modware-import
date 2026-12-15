@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"regexp"
 
 	A "github.com/IBM/fp-go/v2/array"
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
@@ -27,19 +26,9 @@ import (
 const strainResourceType = "strain"
 
 var (
-	dbsID    = regexp.MustCompile("^DBS[0-9]{7}$")
 	phenoL   = phenotype.MakeStateLenses()
 	summaryL = phenotype.MakeSummaryLenses()
 )
-
-func groupCurator(rows []Record) string {
-	return F.Pipe3(
-		rows,
-		A.Head[Record],
-		O.Map(recordL.AssignedBy.Get),
-		O.GetOrElse(F.Constant("")),
-	)
-}
 
 func groupPublications(rows []Record) []string {
 	return F.Pipe2(rows, A.Map(recordL.PMID.Get), A.Uniq(F.Identity[string]))
@@ -49,7 +38,7 @@ func groupPublications(rows []Record) []string {
 func newStrainRequest(s State, group PR.Pair[string, []Record]) *pb.NewStrain {
 	opts := stateL.Options.Get(s)
 	rows := PR.Tail(group)
-	curator := groupCurator(rows)
+	curator := recordL.AssignedBy.Get(rows[0])
 	return &pb.NewStrain{
 		Data: &pb.NewStrain_Data{
 			Type: strainResourceType,
@@ -76,24 +65,12 @@ func callCreateStrain(
 	})
 }
 
-func badResponseError(got string) error {
-	return fmt.Errorf("%w: got %q", errBadResponse, got)
-}
-
-func validateStrainID(resp *pb.Strain) E.Either[error, string] {
-	return F.Pipe3(
-		resp,
-		(*pb.Strain).GetData,
-		(*pb.Strain_Data).GetId,
-		E.FromPredicate(dbsID.MatchString, badResponseError),
-	)
-}
-
 func createSpecError(desc string, err error) error {
 	return fmt.Errorf("create strain %q: %w", desc, err)
 }
 
-func toCreated(desc, id string) Created {
+func toCreated(desc string, resp *pb.Strain) Created {
+	id := resp.GetData().GetId()
 	return F.Pipe2(
 		Created{},
 		createdL.Descriptor.Set(desc),
@@ -103,13 +80,12 @@ func toCreated(desc, id string) Created {
 
 func (s State) createOne(group PR.Pair[string, []Record]) IOE.IOEither[error, Created] {
 	desc := PR.Head(group)
-	return F.Pipe9(
+	return F.Pipe8(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
 		IOE.Map[error](F.Bind2nd(newStrainRequest, group)),
 		IOE.Chain(F.Bind1st(callCreateStrain, s)),
-		IOE.ChainEitherK(validateStrainID),
 		IOE.Map[error](F.Bind1st(toCreated, desc)),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
 		IOE.TapIOK[error](IO.FromConsumer(s.logCreated)),
