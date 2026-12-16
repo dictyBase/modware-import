@@ -12,6 +12,7 @@ var (
 	phenoL   = phenotype.MakeStateLenses()
 	createdL = MakeCreatedLenses()
 	optionsL = MakeOptionsLenses()
+	statsL   = MakeStatsLenses()
 	stateL   = MakeStateLenses()
 
 	phenoStateL = L.MakeLens(
@@ -25,8 +26,16 @@ var (
 	StateStore = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Store))
 	// StateLogger focuses on the embedded *slog.Logger of State.
 	StateLogger = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Logger))
-	stateStock  = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Stock))
-	stateAnno   = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Anno))
+	// StateTotalStrains focuses on Stats.TotalStrains of State.
+	StateTotalStrains = F.Pipe1(stateL.Stats, L.Compose[State](statsL.TotalStrains))
+	// StateTotalPhenotypes focuses on Stats.TotalPhenotypes of State.
+	StateTotalPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.TotalPhenotypes))
+	// StateCreatedStrains focuses on Stats.CreatedStrains of State.
+	StateCreatedStrains = F.Pipe1(stateL.Stats, L.Compose[State](statsL.CreatedStrains))
+	// StateCreatedPhenotypes focuses on Stats.CreatedPhenotypes of State.
+	StateCreatedPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.CreatedPhenotypes))
+	stateStock             = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Stock))
+	stateAnno              = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Anno))
 
 	stateInput        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Input))
 	stateInputSource  = F.Pipe1(stateL.Options, L.Compose[State](optionsL.InputSource))

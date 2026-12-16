@@ -60,6 +60,15 @@ type Options struct {
 	StrainProperty string
 }
 
+// Stats holds planned and actual creation counts for one create-strains run.
+// fp-go:Lens
+type Stats struct {
+	TotalStrains      int
+	TotalPhenotypes   int
+	CreatedStrains    int
+	CreatedPhenotypes int
+}
+
 // State carries the options, dependencies, and results of one run.
 // fp-go:Lens
 type State struct {
@@ -68,4 +77,5 @@ type State struct {
 	StockConn *grpc.ClientConn
 	AnnoConn  *grpc.ClientConn
 	Groups    R.Record[string, []Record]
+	Stats     Stats
 }

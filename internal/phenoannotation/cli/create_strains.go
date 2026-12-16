@@ -7,12 +7,16 @@ import (
 	E "github.com/IBM/fp-go/v2/either"
 	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
+	IO "github.com/IBM/fp-go/v2/io"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	ioeutils "github.com/dictyBase/fp-go-loom/ioeitherutils"
 	cli "github.com/urfave/cli/v3"
 
 	"github.com/dictyBase/modware-import/internal/phenoannotation/strain"
 )
+
+const summaryTemplate = "Strains created: {{.Stats.CreatedStrains}} / {{.Stats.TotalStrains}}\n" +
+	"Phenotypes created: {{.Stats.CreatedPhenotypes}} / {{.Stats.TotalPhenotypes}}"
 
 var (
 	strainStateL   = strain.MakeStateLenses()
@@ -40,9 +44,19 @@ func toStrainOptions(c *cli.Command) strain.Options {
 	), En.Reduce[strain.Options])
 }
 
+func logStats(s strain.State) {
+	strain.StateLogger.Get(s).Info(
+		"create-strains summary",
+		"total_strains", strain.StateTotalStrains.Get(s),
+		"created_strains", strain.StateCreatedStrains.Get(s),
+		"total_phenotypes", strain.StateTotalPhenotypes.Get(s),
+		"created_phenotypes", strain.StateCreatedPhenotypes.Get(s),
+	)
+}
+
 // RunCreateStrains validates the batch before it creates strains and annotations.
 func RunCreateStrains(ctx context.Context, c *cli.Command) error {
-	return F.Pipe9(
+	return F.Pipe11(
 		strain.State{},
 		IOE.Of[error, strain.State],
 		IOE.LetTo[error](strain.StateContext.Set, ctx),
@@ -59,6 +73,8 @@ func RunCreateStrains(ctx context.Context, c *cli.Command) error {
 				strain.CreateStrains,
 			),
 		),
+		IOE.ChainFirstConsumer[error](logStats),
+		IOE.ChainFirstIOK[error](IO.PrintGo[strain.State](summaryTemplate)),
 		ioeutils.ToEither[error, strain.State],
 		E.ToError[strain.State],
 	)

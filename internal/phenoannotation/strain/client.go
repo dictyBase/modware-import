@@ -12,6 +12,7 @@ import (
 	E "github.com/IBM/fp-go/v2/either"
 	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
+	ID "github.com/IBM/fp-go/v2/identity"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
@@ -106,14 +107,55 @@ func (s State) logCreated(c Created) {
 			"descriptor", createdL.Descriptor.Get(c))
 }
 
-// CreateStrains creates each deduplicated strain sequentially.
-func CreateStrains(s State) IOE.IOEither[error, State] {
+func totalStrains(s State) int {
+	return F.Pipe2(
+		s,
+		stateL.Groups.Get,
+		R.Size[string, []Record],
+	)
+}
+
+func totalPhenotypes(s State) int {
 	return F.Pipe4(
 		s,
 		stateL.Groups.Get,
+		R.Values[string, []Record],
+		A.Flatten[Record],
+		A.Size[Record],
+	)
+}
+
+func (s State) countPlanned() State {
+	return F.Pipe2(
+		s,
+		ID.Let(StateTotalStrains.Set, totalStrains),
+		ID.Let(StateTotalPhenotypes.Set, totalPhenotypes),
+	)
+}
+
+func (s State) recordCreated(results [][]*anno.TaggedAnnotationGroup) State {
+	createdStrains := A.Size(results)
+	createdPhenos := F.Pipe2(
+		results,
+		A.Flatten[*anno.TaggedAnnotationGroup],
+		A.Size[*anno.TaggedAnnotationGroup],
+	)
+	return F.Pipe2(
+		s,
+		StateCreatedStrains.Set(createdStrains),
+		StateCreatedPhenotypes.Set(createdPhenos),
+	)
+}
+
+// CreateStrains creates each deduplicated strain sequentially and records stats.
+func CreateStrains(s State) IOE.IOEither[error, State] {
+	planned := s.countPlanned()
+	return F.Pipe4(
+		planned,
+		stateL.Groups.Get,
 		R.Collect(PR.MakePair[string, []Record]),
-		phenotype.TraverseSeq(s.createOne),
-		IOE.Map[error](F.Constant1[[][]*anno.TaggedAnnotationGroup](s)),
+		phenotype.TraverseSeq(planned.createOne),
+		IOE.Map[error](planned.recordCreated),
 	)
 }
 
