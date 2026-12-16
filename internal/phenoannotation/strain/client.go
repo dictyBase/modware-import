@@ -73,8 +73,16 @@ func createSpecError(desc string, err error) error {
 	return fmt.Errorf("create strain %q: %w", desc, err)
 }
 
+func attachStrainID(rows []Record, c Created) []Record {
+	id := createdL.StrainID.Get(c)
+	return F.Pipe1(rows, A.Map(recordL.StrainID.Set(id)))
+}
+
 func (s State) createOne(group PR.Pair[string, []Record]) IOE.IOEither[error, Created] {
 	desc := PR.Head(group)
+	rows := PR.Tail(group)
+	bindRow := F.Bind12of3(phenotype.CreatePhenotype)
+	write := bindRow(stateL.Context.Get(s), stateL.Anno.Get(s))
 	return F.Pipe9(
 		s,
 		IOE.Of[error, State],
@@ -85,7 +93,13 @@ func (s State) createOne(group PR.Pair[string, []Record]) IOE.IOEither[error, Cr
 		IOE.LetTo[error](createdL.Descriptor.Set, desc),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
 		IOE.ChainFirstConsumer[error](s.logCreated),
-		IOE.Bind(createdL.Report.Set, F.Bind1st(s.annotate, group)),
+		IOE.Bind(
+			createdL.Report.Set,
+			F.Flow2(
+				F.Bind1st(attachStrainID, rows),
+				phenotype.TraverseSeq(write),
+			),
+		),
 	)
 }
 
@@ -103,29 +117,6 @@ func (s State) logCreated(c Created) {
 	s.logger().
 		Info("created strain", "strain_id", createdL.StrainID.Get(c),
 			"descriptor", createdL.Descriptor.Get(c))
-}
-
-func toPhenotypeState(s State) phenotype.State {
-	ctx := stateL.Context.Get(s)
-	annoSvc := stateL.Anno.Get(s)
-	return F.Pipe2(
-		phenotype.State{},
-		phenoL.Context.Set(ctx),
-		phenoL.Anno.Set(annoSvc),
-	)
-}
-
-func (s State) annotate(
-	group PR.Pair[string, []Record],
-	c Created,
-) IOE.IOEither[error, []phenotype.Planned] {
-	phenoState := toPhenotypeState(s)
-	return F.Pipe3(
-		group,
-		PR.Tail[string, []Record],
-		A.Map(F.Pipe2(c, createdL.StrainID.Get, recordL.StrainID.Set)),
-		phenotype.TraverseSeq(phenoState.CreatePhenotype),
-	)
 }
 
 // LogSummary reports totals only after every strain has completed.

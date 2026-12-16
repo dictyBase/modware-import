@@ -1,11 +1,13 @@
 package phenotype
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"strings"
 
 	A "github.com/IBM/fp-go/v2/array"
+	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
 	IO "github.com/IBM/fp-go/v2/io"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
@@ -145,19 +147,22 @@ func recordCreated(r Record, grp *annopb.TaggedAnnotationGroup) IOE.IOEither[err
 	)
 }
 
-// CreatePhenotype writes one row without any output.
-func (s State) CreatePhenotype(r Record) IOE.IOEither[error, Planned] {
+// CreatePhenotype writes one row using ctx and anno without any output.
+func CreatePhenotype(
+	ctx context.Context,
+	anno annopb.TaggedAnnotationServiceClient,
+	r Record,
+) IOE.IOEither[error, Planned] {
 	return F.Pipe5(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(liveState),
+		ctx,
+		IOE.Of[error, context.Context],
+		IOE.ChainEitherK(E.FromError(context.Context.Err)),
 		IOE.Chain(
-			F.Constant1[State](IOE.TryCatchError(func() (*annopb.TaggedAnnotationGroup, error) {
-				return stateL.Anno.Get(s).CreatePhenotype(
-					stateL.Context.Get(s),
-					newPhenotypeRequest(r),
-				)
-			})),
+			F.Constant1[context.Context](
+				IOE.TryCatchError(func() (*annopb.TaggedAnnotationGroup, error) {
+					return anno.CreatePhenotype(ctx, newPhenotypeRequest(r))
+				}),
+			),
 		),
 		IOE.Chain(F.Bind1st(recordCreated, r)),
 		IOE.OrElse(F.Bind1st(recoverPhenoError, r)),
@@ -176,10 +181,12 @@ var logOutcome = F.Pipe1(isCreatedRow, P.Fold(
 // marking ALREADY_EXISTS responses as skipped, NOT_FOUND (obsolete term)
 // responses as obsolete-term, and stopping on cancel or any other RPC error.
 func LoadRows(s State) IOE.IOEither[error, []Planned] {
+	bindRow := F.Bind12of3(CreatePhenotype)
+	write := bindRow(stateL.Context.Get(s), stateL.Anno.Get(s))
 	return F.Pipe2(
 		s,
 		stateL.Rows.Get,
-		TraverseSeq(F.Flow2(s.CreatePhenotype, IOE.TapIOK[error](logOutcome))),
+		TraverseSeq(F.Flow2(write, IOE.TapIOK[error](logOutcome))),
 	)
 }
 
