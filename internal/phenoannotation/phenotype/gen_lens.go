@@ -13,6 +13,7 @@ import (
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	objstore "github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
+	slog "log/slog"
 )
 
 // rowLocationLenses provides [lenses] for accessing fields of [rowLocation]
@@ -1606,9 +1607,11 @@ type StateLenses struct {
 	Stock   __lens.Lens[State, stockpb.StockServiceClient]
 	Anno    __lens.Lens[State, annopb.TaggedAnnotationServiceClient]
 	Rows    __lens.Lens[State, []Record]
+	Logger  __lens.Lens[State, *slog.Logger]
 	// optional fields
 	ContextO __lens_option.LensO[State, context.Context]
 	OptionsO __lens_option.LensO[State, Options]
+	LoggerO  __lens_option.LensO[State, *slog.Logger]
 }
 
 // StateRefLenses provides [lenses] for accessing fields of [State] via a reference to [State]
@@ -1622,9 +1625,11 @@ type StateRefLenses struct {
 	Stock   __lens.Lens[*State, stockpb.StockServiceClient]
 	Anno    __lens.Lens[*State, annopb.TaggedAnnotationServiceClient]
 	Rows    __lens.Lens[*State, []Record]
+	Logger  __lens.Lens[*State, *slog.Logger]
 	// optional fields
 	ContextO __lens_option.LensO[*State, context.Context]
 	OptionsO __lens_option.LensO[*State, Options]
+	LoggerO  __lens_option.LensO[*State, *slog.Logger]
 }
 
 // StatePrisms provides [prisms] for accessing fields of [State]
@@ -1637,6 +1642,7 @@ type StatePrisms struct {
 	Stock   __prism.Prism[State, stockpb.StockServiceClient]
 	Anno    __prism.Prism[State, annopb.TaggedAnnotationServiceClient]
 	Rows    __prism.Prism[State, []Record]
+	Logger  __prism.Prism[State, *slog.Logger]
 }
 
 // StateRefPrisms provides [prisms] for accessing fields of [State] via a reference to [State]
@@ -1649,6 +1655,7 @@ type StateRefPrisms struct {
 	Stock   __prism.Prism[*State, stockpb.StockServiceClient]
 	Anno    __prism.Prism[*State, annopb.TaggedAnnotationServiceClient]
 	Rows    __prism.Prism[*State, []Record]
+	Logger  __prism.Prism[*State, *slog.Logger]
 }
 
 // MakeStateLenses creates a new [StateLenses] with [lenses] for all fields
@@ -1686,9 +1693,15 @@ func MakeStateLenses() StateLenses {
 		func(s State, v []Record) State { s.Rows = v; return s },
 		"State.Rows",
 	)
+	lensLogger := __lens.MakeLensWithName(
+		func(s State) *slog.Logger { return s.Logger },
+		func(s State, v *slog.Logger) State { s.Logger = v; return s },
+		"State.Logger",
+	)
 	// optional lenses
 	lensContextO := __lens_option.FromIso[State](__iso_option.FromZero[context.Context]())(lensContext)
 	lensOptionsO := __lens_option.FromIso[State](__iso_option.FromZero[Options]())(lensOptions)
+	lensLoggerO := __lens_option.FromIso[State](__iso_option.FromZero[*slog.Logger]())(lensLogger)
 	return StateLenses{
 		// mandatory lenses
 		Context: lensContext,
@@ -1697,9 +1710,11 @@ func MakeStateLenses() StateLenses {
 		Stock:   lensStock,
 		Anno:    lensAnno,
 		Rows:    lensRows,
+		Logger:  lensLogger,
 		// optional lenses
 		ContextO: lensContextO,
 		OptionsO: lensOptionsO,
+		LoggerO:  lensLoggerO,
 	}
 }
 
@@ -1738,9 +1753,15 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State, v []Record) *State { s.Rows = v; return s },
 		"(*State).Rows",
 	)
+	lensLogger := __lens.MakeLensStrictWithName(
+		func(s *State) *slog.Logger { return s.Logger },
+		func(s *State, v *slog.Logger) *State { s.Logger = v; return s },
+		"(*State).Logger",
+	)
 	// optional lenses
 	lensContextO := __lens_option.FromIso[*State](__iso_option.FromZero[context.Context]())(lensContext)
 	lensOptionsO := __lens_option.FromIso[*State](__iso_option.FromZero[Options]())(lensOptions)
+	lensLoggerO := __lens_option.FromIso[*State](__iso_option.FromZero[*slog.Logger]())(lensLogger)
 	return StateRefLenses{
 		// mandatory lenses
 		Context: lensContext,
@@ -1749,9 +1770,11 @@ func MakeStateRefLenses() StateRefLenses {
 		Stock:   lensStock,
 		Anno:    lensAnno,
 		Rows:    lensRows,
+		Logger:  lensLogger,
 		// optional lenses
 		ContextO: lensContextO,
 		OptionsO: lensOptionsO,
+		LoggerO:  lensLoggerO,
 	}
 }
 
@@ -1803,6 +1826,14 @@ func MakeStatePrisms() StatePrisms {
 		},
 		"State.Rows",
 	)
+	_fromNonZeroLogger := __option.FromNonZero[*slog.Logger]()
+	_prismLogger := __prism.MakePrismWithName(
+		func(s State) __option.Option[*slog.Logger] { return _fromNonZeroLogger(s.Logger) },
+		func(v *slog.Logger) State {
+			return State{Logger: v}
+		},
+		"State.Logger",
+	)
 	return StatePrisms{
 		Context: _prismContext,
 		Options: _prismOptions,
@@ -1810,6 +1841,7 @@ func MakeStatePrisms() StatePrisms {
 		Stock:   _prismStock,
 		Anno:    _prismAnno,
 		Rows:    _prismRows,
+		Logger:  _prismLogger,
 	}
 }
 
@@ -1861,6 +1893,14 @@ func MakeStateRefPrisms() StateRefPrisms {
 		},
 		"State.Rows",
 	)
+	_fromNonZeroLogger := __option.FromNonZero[*slog.Logger]()
+	_prismLogger := __prism.MakePrismWithName(
+		func(s *State) __option.Option[*slog.Logger] { return _fromNonZeroLogger(s.Logger) },
+		func(v *slog.Logger) *State {
+			return &State{Logger: v}
+		},
+		"State.Logger",
+	)
 	return StateRefPrisms{
 		Context: _prismContext,
 		Options: _prismOptions,
@@ -1868,5 +1908,6 @@ func MakeStateRefPrisms() StateRefPrisms {
 		Stock:   _prismStock,
 		Anno:    _prismAnno,
 		Rows:    _prismRows,
+		Logger:  _prismLogger,
 	}
 }

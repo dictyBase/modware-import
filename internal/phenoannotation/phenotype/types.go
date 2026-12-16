@@ -5,6 +5,7 @@ package phenotype
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
@@ -94,4 +95,5 @@ type State struct {
 	Stock   stockpb.StockServiceClient
 	Anno    annopb.TaggedAnnotationServiceClient
 	Rows    []Record
+	Logger  *slog.Logger
 }

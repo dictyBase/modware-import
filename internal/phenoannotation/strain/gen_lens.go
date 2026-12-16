@@ -11,7 +11,6 @@ import (
 	__option "github.com/IBM/fp-go/v2/option"
 	R "github.com/IBM/fp-go/v2/record"
 	grpc "google.golang.org/grpc"
-	slog "log/slog"
 )
 
 // CreatedLenses provides [lenses] for accessing fields of [Created]
@@ -879,12 +878,10 @@ type StateLenses struct {
 	StockConn __lens.Lens[State, *grpc.ClientConn]
 	AnnoConn  __lens.Lens[State, *grpc.ClientConn]
 	Groups    __lens.Lens[State, R.Record[string, []Record]]
-	Logger    __lens.Lens[State, *slog.Logger]
 	// optional fields
 	OptionsO   __lens_option.LensO[State, Options]
 	StockConnO __lens_option.LensO[State, *grpc.ClientConn]
 	AnnoConnO  __lens_option.LensO[State, *grpc.ClientConn]
-	LoggerO    __lens_option.LensO[State, *slog.Logger]
 }
 
 // StateRefLenses provides [lenses] for accessing fields of [State] via a reference to [State]
@@ -896,12 +893,10 @@ type StateRefLenses struct {
 	StockConn __lens.Lens[*State, *grpc.ClientConn]
 	AnnoConn  __lens.Lens[*State, *grpc.ClientConn]
 	Groups    __lens.Lens[*State, R.Record[string, []Record]]
-	Logger    __lens.Lens[*State, *slog.Logger]
 	// optional fields
 	OptionsO   __lens_option.LensO[*State, Options]
 	StockConnO __lens_option.LensO[*State, *grpc.ClientConn]
 	AnnoConnO  __lens_option.LensO[*State, *grpc.ClientConn]
-	LoggerO    __lens_option.LensO[*State, *slog.Logger]
 }
 
 // StatePrisms provides [prisms] for accessing fields of [State]
@@ -912,7 +907,6 @@ type StatePrisms struct {
 	StockConn __prism.Prism[State, *grpc.ClientConn]
 	AnnoConn  __prism.Prism[State, *grpc.ClientConn]
 	Groups    __prism.Prism[State, R.Record[string, []Record]]
-	Logger    __prism.Prism[State, *slog.Logger]
 }
 
 // StateRefPrisms provides [prisms] for accessing fields of [State] via a reference to [State]
@@ -923,7 +917,6 @@ type StateRefPrisms struct {
 	StockConn __prism.Prism[*State, *grpc.ClientConn]
 	AnnoConn  __prism.Prism[*State, *grpc.ClientConn]
 	Groups    __prism.Prism[*State, R.Record[string, []Record]]
-	Logger    __prism.Prism[*State, *slog.Logger]
 }
 
 // MakeStateLenses creates a new [StateLenses] with [lenses] for all fields
@@ -951,28 +944,20 @@ func MakeStateLenses() StateLenses {
 		func(s State, v R.Record[string, []Record]) State { s.Groups = v; return s },
 		"State.Groups",
 	)
-	lensLogger := __lens.MakeLensWithName(
-		func(s State) *slog.Logger { return s.Logger },
-		func(s State, v *slog.Logger) State { s.Logger = v; return s },
-		"State.Logger",
-	)
 	// optional lenses
 	lensOptionsO := __lens_option.FromIso[State](__iso_option.FromZero[Options]())(lensOptions)
 	lensStockConnO := __lens_option.FromIso[State](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
 	lensAnnoConnO := __lens_option.FromIso[State](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
-	lensLoggerO := __lens_option.FromIso[State](__iso_option.FromZero[*slog.Logger]())(lensLogger)
 	return StateLenses{
 		// mandatory lenses
 		Options:   lensOptions,
 		StockConn: lensStockConn,
 		AnnoConn:  lensAnnoConn,
 		Groups:    lensGroups,
-		Logger:    lensLogger,
 		// optional lenses
 		OptionsO:   lensOptionsO,
 		StockConnO: lensStockConnO,
 		AnnoConnO:  lensAnnoConnO,
-		LoggerO:    lensLoggerO,
 	}
 }
 
@@ -1001,28 +986,20 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State, v R.Record[string, []Record]) *State { s.Groups = v; return s },
 		"(*State).Groups",
 	)
-	lensLogger := __lens.MakeLensStrictWithName(
-		func(s *State) *slog.Logger { return s.Logger },
-		func(s *State, v *slog.Logger) *State { s.Logger = v; return s },
-		"(*State).Logger",
-	)
 	// optional lenses
 	lensOptionsO := __lens_option.FromIso[*State](__iso_option.FromZero[Options]())(lensOptions)
 	lensStockConnO := __lens_option.FromIso[*State](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
 	lensAnnoConnO := __lens_option.FromIso[*State](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
-	lensLoggerO := __lens_option.FromIso[*State](__iso_option.FromZero[*slog.Logger]())(lensLogger)
 	return StateRefLenses{
 		// mandatory lenses
 		Options:   lensOptions,
 		StockConn: lensStockConn,
 		AnnoConn:  lensAnnoConn,
 		Groups:    lensGroups,
-		Logger:    lensLogger,
 		// optional lenses
 		OptionsO:   lensOptionsO,
 		StockConnO: lensStockConnO,
 		AnnoConnO:  lensAnnoConnO,
-		LoggerO:    lensLoggerO,
 	}
 }
 
@@ -1061,20 +1038,11 @@ func MakeStatePrisms() StatePrisms {
 		},
 		"State.Groups",
 	)
-	_fromNonZeroLogger := __option.FromNonZero[*slog.Logger]()
-	_prismLogger := __prism.MakePrismWithName(
-		func(s State) __option.Option[*slog.Logger] { return _fromNonZeroLogger(s.Logger) },
-		func(v *slog.Logger) State {
-			return State{Logger: v}
-		},
-		"State.Logger",
-	)
 	return StatePrisms{
 		Options:   _prismOptions,
 		StockConn: _prismStockConn,
 		AnnoConn:  _prismAnnoConn,
 		Groups:    _prismGroups,
-		Logger:    _prismLogger,
 	}
 }
 
@@ -1113,19 +1081,10 @@ func MakeStateRefPrisms() StateRefPrisms {
 		},
 		"State.Groups",
 	)
-	_fromNonZeroLogger := __option.FromNonZero[*slog.Logger]()
-	_prismLogger := __prism.MakePrismWithName(
-		func(s *State) __option.Option[*slog.Logger] { return _fromNonZeroLogger(s.Logger) },
-		func(v *slog.Logger) *State {
-			return &State{Logger: v}
-		},
-		"State.Logger",
-	)
 	return StateRefPrisms{
 		Options:   _prismOptions,
 		StockConn: _prismStockConn,
 		AnnoConn:  _prismAnnoConn,
 		Groups:    _prismGroups,
-		Logger:    _prismLogger,
 	}
 }

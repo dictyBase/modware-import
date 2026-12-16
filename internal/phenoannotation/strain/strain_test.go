@@ -672,8 +672,9 @@ func TestProcess(t *testing.T) {
 		msg,
 		`"strain_id":"DBS0000001","descriptor":"cpnC-"`,
 		`"strain_id":"DBS0000002"`,
+		`"msg":"created phenotype"`,
 	)
-	if strings.Count(msg, "\n") != 2 {
+	if strings.Count(msg, "\n") != 5 {
 		t.Fatalf("unexpected logs: %s", msg)
 	}
 	after, err := os.ReadFile(inPath)
@@ -715,8 +716,14 @@ func TestProcessLogging(t *testing.T) {
 	msg := invokeEnv(t, env, bin, 0, "create-strains", "--input", input, "--log-file", logPath)
 	data, err := os.ReadFile(logPath)
 	check(t, err)
-	requireLines(t, msg, `"strain_id":"DBS0000001"`, `"strain_id":"DBS0000002"`)
-	if string(data) != msg || strings.Count(msg, "\n") != 2 {
+	requireLines(
+		t,
+		msg,
+		`"strain_id":"DBS0000001"`,
+		`"strain_id":"DBS0000002"`,
+		`"msg":"created phenotype"`,
+	)
+	if string(data) != msg || strings.Count(msg, "\n") != 5 {
 		t.Fatalf("file %q stderr %q", data, msg)
 	}
 	host, port = startFakeGRPCServer(t, new(fakeStockServer))

@@ -3,7 +3,6 @@ package strain
 
 import (
 	"errors"
-	"log/slog"
 
 	R "github.com/IBM/fp-go/v2/record"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
@@ -69,5 +68,4 @@ type State struct {
 	StockConn *grpc.ClientConn
 	AnnoConn  *grpc.ClientConn
 	Groups    R.Record[string, []Record]
-	Logger    *slog.Logger
 }

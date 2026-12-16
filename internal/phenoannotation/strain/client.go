@@ -93,7 +93,7 @@ func (s State) createOne(
 func (s State) logger() *slog.Logger {
 	return F.Pipe3(
 		s,
-		stateL.Logger.Get,
+		StateLogger.Get,
 		O.FromPredicate(P.IsNonZero[*slog.Logger]()),
 		O.GetOrElse(slog.Default),
 	)

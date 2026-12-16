@@ -23,8 +23,10 @@ var (
 	StateContext = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Context))
 	// StateStore focuses on the embedded ObjectStore of State.
 	StateStore = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Store))
-	stateStock = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Stock))
-	stateAnno  = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Anno))
+	// StateLogger focuses on the embedded *slog.Logger of State.
+	StateLogger = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Logger))
+	stateStock  = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Stock))
+	stateAnno   = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Anno))
 
 	stateInput        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Input))
 	stateInputSource  = F.Pipe1(stateL.Options, L.Compose[State](optionsL.InputSource))

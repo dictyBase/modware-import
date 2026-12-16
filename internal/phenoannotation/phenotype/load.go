@@ -2,12 +2,14 @@ package phenotype
 
 import (
 	"fmt"
+	"log/slog"
 	"net"
 	"strings"
 
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
+	O "github.com/IBM/fp-go/v2/option"
 	P "github.com/IBM/fp-go/v2/predicate"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
@@ -50,14 +52,37 @@ func (s State) callCreatePhenotype(
 	})
 }
 
+func (s State) logger() *slog.Logger {
+	return F.Pipe3(
+		s,
+		stateL.Logger.Get,
+		O.FromPredicate(P.IsNonZero[*slog.Logger]()),
+		O.GetOrElse(slog.Default),
+	)
+}
+
+func (s State) logCreated(r Record, grp *annopb.TaggedAnnotationGroup) {
+	s.logger().Info(
+		"created phenotype",
+		"group_id", grp.GetGroupId(),
+		"strain_id", recordL.StrainID.Get(r),
+		"pheno_id", recordL.PhenoID.Get(r),
+		"pmid", recordL.PMID.Get(r),
+		"assigned_by", recordL.AssignedBy.Get(r),
+	)
+}
+
 // CreatePhenotype writes one row using s.Context and s.Anno.
 func (s State) CreatePhenotype(r Record) IOE.IOEither[error, *annopb.TaggedAnnotationGroup] {
-	return F.Pipe4(
+	return F.Pipe5(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
 		IOE.Map[error](F.Bind2nd(newPhenotypeRequest, r)),
 		IOE.Chain(s.callCreatePhenotype),
+		IOE.ChainFirstConsumer[error](func(grp *annopb.TaggedAnnotationGroup) {
+			s.logCreated(r, grp)
+		}),
 	)
 }
 

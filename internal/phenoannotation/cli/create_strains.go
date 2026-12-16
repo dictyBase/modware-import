@@ -48,7 +48,7 @@ func RunCreateStrains(ctx context.Context, c *cli.Command) error {
 		IOE.LetTo[error](strain.StateContext.Set, ctx),
 		IOE.LetTo[error](strainStateL.Options.Set, toStrainOptions(c)),
 		IOE.Bind(
-			strainStateL.Logger.Set,
+			strain.StateLogger.Set,
 			F.Constant1[strain.State](setupLogger(c)),
 		),
 		IOE.Bind(strain.StateStore.Set, strain.EnsureStore),

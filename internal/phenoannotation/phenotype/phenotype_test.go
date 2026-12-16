@@ -635,8 +635,17 @@ func TestRunLoadsPhenotypes(t *testing.T) {
 	}
 
 	out := invokeEnv(t, env, bin, 0, args...)
-	if out != "" {
-		t.Fatalf("unexpected output: %q", out)
+	for _, want := range []string{
+		"created phenotype",
+		"group_id=grp-3",
+		"strain_id=DBS0000002",
+		"pheno_id=DDPHENO:0000151",
+		"pmid=37010470",
+		"assigned_by=" + testCurator,
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in output: %q", want, out)
+		}
 	}
 	if len(annoSrv.groups) != 3 {
 		t.Fatalf("groups = %d, want 3", len(annoSrv.groups))
