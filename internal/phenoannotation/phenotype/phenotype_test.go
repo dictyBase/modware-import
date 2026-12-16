@@ -432,7 +432,7 @@ func TestNewPhenotypeRequest(t *testing.T) {
 		PMID:       "38378453",
 		AssignedBy: testCurator,
 	}
-	req := newPhenotypeRequest(full)
+	req := newPhenotypeRequest(State{}, full)
 	check(t, protovalidate.Validate(req))
 	if req.GetData().GetType() != phenotypeResourceType {
 		t.Fatalf("type = %q, want %q", req.GetData().GetType(), phenotypeResourceType)
@@ -456,7 +456,7 @@ func TestNewPhenotypeRequest(t *testing.T) {
 		PMID:       "37010470",
 		AssignedBy: testCurator,
 	}
-	minReq := newPhenotypeRequest(minimal)
+	minReq := newPhenotypeRequest(State{}, minimal)
 	check(t, protovalidate.Validate(minReq))
 	minAttrs := minReq.GetData().GetAttributes()
 	if minAttrs.GetEnvironment() != "" || minAttrs.GetAssay() != "" || minAttrs.GetNote() != "" {
@@ -464,11 +464,8 @@ func TestNewPhenotypeRequest(t *testing.T) {
 	}
 }
 
-func TestLoadRowsMarksAlreadyExistsAsSkipped(t *testing.T) {
+func TestLoadRowsCreatesRows(t *testing.T) {
 	annoSrv := &fakeAnnoServer{
-		existing: map[string]bool{
-			fakePhenoKey("DBS0000001", "DDPHENO_0001068", "38378453"): true,
-		},
 		nextRank: map[string]int64{"DBS0000001": 1},
 	}
 	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
@@ -489,18 +486,12 @@ func TestLoadRowsMarksAlreadyExistsAsSkipped(t *testing.T) {
 
 	got, err := force(LoadRows(st))
 	check(t, err)
-	if len(got) != 2 {
-		t.Fatalf("len(report) = %d, want 2", len(got))
-	}
-	if got[0].Status != statusSkipped || got[0].Rank != 0 || got[0].GroupID != "" {
-		t.Fatalf("row 0 = %+v, want skipped", got[0])
-	}
-	if got[1].Status != statusCreated || got[1].Rank != 1 || got[1].GroupID != "grp-1" {
-		t.Fatalf("row 1 = %+v, want created rank 1 grp-1", got[1])
+	if len(got) != 2 || got[0].GetGroupId() != "grp-1" || got[1].GetGroupId() != "grp-2" {
+		t.Fatalf("unexpected groups: %+v", got)
 	}
 }
 
-func TestLoadRowsStopsOnNonDuplicateError(t *testing.T) {
+func TestLoadRowsStopsOnError(t *testing.T) {
 	annoSrv := &fakeAnnoServer{
 		failAt:  1,
 		failErr: status.Error(codes.Internal, "db down"),
@@ -522,8 +513,8 @@ func TestLoadRowsStopsOnNonDuplicateError(t *testing.T) {
 	}
 
 	_, err := force(LoadRows(st))
-	if err == nil || !strings.Contains(err.Error(), "load DBS0000001 DDPHENO:0001068") {
-		t.Fatalf("got %v, want error containing 'load DBS0000001 DDPHENO:0001068'", err)
+	if status.Code(err) != codes.Internal {
+		t.Fatalf("got %v, want codes.Internal", err)
 	}
 	if len(annoSrv.createReqs) != 1 {
 		t.Fatalf("createReqs = %d, want 1", len(annoSrv.createReqs))
@@ -540,13 +531,8 @@ func TestLoadDryRunSkipsDial(t *testing.T) {
 		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000151", PMID: "222"},
 	}
 
-	got, err := force(Load(st))
+	_, err := force(Load(st))
 	check(t, err)
-	if len(got.Report) != 2 ||
-		got.Report[0].Status != statusWouldCreate ||
-		got.Report[1].Status != statusWouldCreate {
-		t.Fatalf("unexpected dry-run report: %+v", got.Report)
-	}
 }
 
 func TestLoadRowsStopsOnCancel(t *testing.T) {
@@ -600,47 +586,20 @@ func invokeEnv(t *testing.T, env []string, bin string, want int, args ...string)
 	return string(buf)
 }
 
-func readCSV(t *testing.T, path string) [][]string {
-	t.Helper()
-	f, err := os.Open(path)
-	check(t, err)
-	records, err := csv.NewReader(f).ReadAll()
-	check(t, err)
-	check(t, f.Close())
-	return records
-}
-
-func newIdempotencyFixture(t *testing.T) (*fakeAnnoServer, string, string) {
+func newLoadFixture(t *testing.T) (*fakeAnnoServer, string, string) {
 	t.Helper()
 	stockSrv := &fakeStockServer{
 		known: map[string]bool{"DBS0000001": true, "DBS0000002": true},
 	}
-	annoSrv := &fakeAnnoServer{
-		existing: map[string]bool{
-			fakePhenoKey("DBS0000001", "DDPHENO_0001068", "38378453"): true,
-		},
-		nextRank: map[string]int64{"DBS0000001": 1},
-	}
+	annoSrv := &fakeAnnoServer{}
 	host, port := startFakeServers(t, stockSrv, annoSrv)
 	return annoSrv, host, port
 }
 
-func assertReportStatuses(t *testing.T, rows [][]string, wantStatuses ...string) {
-	t.Helper()
-	if len(rows) != len(wantStatuses)+1 || !slices.Equal(rows[0], reportHeader) {
-		t.Fatalf("unexpected report header/len: %v", rows)
-	}
-	for i, w := range wantStatuses {
-		if rows[i+1][6] != w {
-			t.Fatalf("row %d status = %q, want %q (all=%v)", i+1, rows[i+1][6], w, rows)
-		}
-	}
-}
-
-func TestRunTwiceIsIdempotent(t *testing.T) {
+func TestRunLoadsPhenotypes(t *testing.T) {
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)
-	annoSrv, host, port := newIdempotencyFixture(t)
+	annoSrv, host, port := newLoadFixture(t)
 
 	phenoPath := filepath.Join(dir, "phenotype.csv")
 	createdPath := filepath.Join(dir, "created-strain.csv")
@@ -675,43 +634,19 @@ func TestRunTwiceIsIdempotent(t *testing.T) {
 		"--out", outPath,
 	}
 
-	out1 := invokeEnv(t, env, bin, 0, args...)
-	if !strings.Contains(
-		out1,
-		"rows=3 created=2 would_create=0 skipped=1 obsolete=0 dry_run=false out="+outPath,
-	) {
-		t.Fatalf("unexpected run 1 summary: %q", out1)
+	out := invokeEnv(t, env, bin, 0, args...)
+	if out != "" {
+		t.Fatalf("unexpected output: %q", out)
 	}
-	if !strings.Contains(out1, "skipped strain_id=DBS0000001 pheno_id=DDPHENO:0001068") {
-		t.Fatalf("missing skipped log line in run 1: %q", out1)
-	}
-	rows1 := readCSV(t, outPath)
-	assertReportStatuses(t, rows1, statusSkipped, statusCreated, statusCreated)
-	if rows1[2][5] != "1" || rows1[3][5] != "0" {
-		t.Fatalf("unexpected run 1 ranks: %v", rows1)
-	}
-	groupsAfterFirst := len(annoSrv.groups)
-	if groupsAfterFirst != 2 {
-		t.Fatalf("groups after run 1 = %d, want 2", groupsAfterFirst)
-	}
-
-	out2 := invokeEnv(t, env, bin, 0, args...)
-	if !strings.Contains(
-		out2,
-		"rows=3 created=0 would_create=0 skipped=3 obsolete=0 dry_run=false out="+outPath,
-	) {
-		t.Fatalf("unexpected run 2 summary: %q", out2)
-	}
-	assertReportStatuses(t, readCSV(t, outPath), statusSkipped, statusSkipped, statusSkipped)
-	if len(annoSrv.groups) != groupsAfterFirst {
-		t.Fatalf("run 2 created groups: got %d, want %d", len(annoSrv.groups), groupsAfterFirst)
+	if len(annoSrv.groups) != 3 {
+		t.Fatalf("groups = %d, want 3", len(annoSrv.groups))
 	}
 }
 
-func TestDryRunWritesReport(t *testing.T) {
+func TestDryRunSkipsCreatePhenotype(t *testing.T) {
 	dir := t.TempDir()
 	bin := buildBinary(t, dir)
-	annoSrv, host, port := newIdempotencyFixture(t)
+	annoSrv, host, port := newLoadFixture(t)
 
 	phenoPath := filepath.Join(dir, "phenotype.csv")
 	outPath := filepath.Join(dir, "loaded-phenotype.csv")
@@ -738,12 +673,8 @@ func TestDryRunWritesReport(t *testing.T) {
 		"--out", outPath,
 		"--dry-run",
 	)
-	if !strings.Contains(msg, "created=0 would_create=2") {
-		t.Fatalf("unexpected dry-run summary: %q", msg)
-	}
-	rows := readCSV(t, outPath)
-	if len(rows) != 3 || rows[1][6] != statusWouldCreate || rows[2][6] != statusWouldCreate {
-		t.Fatalf("unexpected dry-run report: %v", rows)
+	if msg != "" {
+		t.Fatalf("unexpected dry-run output: %q", msg)
 	}
 	if len(annoSrv.createReqs) != 0 {
 		t.Fatalf("dry run called CreatePhenotype %d times", len(annoSrv.createReqs))

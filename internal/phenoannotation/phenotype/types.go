@@ -17,10 +17,6 @@ const (
 	sourceFolder          = "folder"
 	sourceBucket          = "bucket"
 	phenotypeResourceType = "phenotype"
-	statusCreated         = "created"
-	statusSkipped         = "skipped"
-	statusWouldCreate     = "would-create"
-	statusObsolete        = "obsolete-term"
 )
 
 var (
@@ -89,29 +85,6 @@ type StrainCheck struct {
 	Found bool
 }
 
-// Planned is one input row paired with its assigned rank, status, and created
-// group ID. Reason holds the annotation service message of an obsolete-term row.
-// fp-go:Lens
-type Planned struct {
-	Record  Record
-	Rank    int64
-	Status  string
-	GroupID string
-	Reason  string
-}
-
-// Summary holds the counts and metadata printed at the end of a run.
-// fp-go:Lens
-type Summary struct {
-	Rows        int
-	Created     int
-	WouldCreate int
-	Skipped     int
-	Obsolete    int
-	DryRun      bool
-	Out         string
-}
-
 // State carries the options, dependencies, and results of one run.
 // fp-go:Lens
 type State struct {
@@ -121,5 +94,4 @@ type State struct {
 	Stock   stockpb.StockServiceClient
 	Anno    annopb.TaggedAnnotationServiceClient
 	Rows    []Record
-	Report  []Planned
 }

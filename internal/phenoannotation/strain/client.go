@@ -24,11 +24,6 @@ import (
 
 const strainResourceType = "strain"
 
-var (
-	phenoL   = phenotype.MakeStateLenses()
-	summaryL = phenotype.MakeSummaryLenses()
-)
-
 func groupPublications(rows []Record) []string {
 	return F.Pipe2(rows, A.Map(recordL.PMID.Get), A.Uniq(F.Identity[string]))
 }
@@ -54,14 +49,12 @@ func newStrainRequest(s State, group PR.Pair[string, []Record]) *pb.NewStrain {
 	}
 }
 
-func callCreateStrain(
-	s State,
+func (s State) callCreateStrain(
 	req *pb.NewStrain,
 ) IOE.IOEither[error, string] {
 	return F.Pipe1(
 		IOE.TryCatchError(func() (*pb.Strain, error) {
-			ctx := stateL.Context.Get(s)
-			return stateL.Client.Get(s).CreateStrain(ctx, req)
+			return stateStock.Get(s).CreateStrain(StateContext.Get(s), req)
 		}),
 		IOE.Map[error](func(resp *pb.Strain) string {
 			return resp.GetData().GetId()
@@ -73,33 +66,27 @@ func createSpecError(desc string, err error) error {
 	return fmt.Errorf("create strain %q: %w", desc, err)
 }
 
-func attachStrainID(rows []Record, c Created) []Record {
-	id := createdL.StrainID.Get(c)
-	return F.Pipe1(rows, A.Map(recordL.StrainID.Set(id)))
-}
-
-func (s State) createOne(group PR.Pair[string, []Record]) IOE.IOEither[error, Created] {
+func (s State) createOne(
+	group PR.Pair[string, []Record],
+) IOE.IOEither[error, []*anno.TaggedAnnotationGroup] {
 	desc := PR.Head(group)
-	rows := PR.Tail(group)
-	bindRow := F.Bind12of3(phenotype.CreatePhenotype)
-	write := bindRow(stateL.Context.Get(s), stateL.Anno.Get(s))
-	return F.Pipe9(
+	return F.Pipe10(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
 		IOE.Map[error](F.Bind2nd(newStrainRequest, group)),
-		IOE.Chain(F.Bind1st(callCreateStrain, s)),
+		IOE.Chain(s.callCreateStrain),
 		IOE.BindTo[error](F.Flow2(createdL.StrainID.Set, En.Read(Created{}))),
 		IOE.LetTo[error](createdL.Descriptor.Set, desc),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
 		IOE.ChainFirstConsumer[error](s.logCreated),
-		IOE.Bind(
-			createdL.Report.Set,
-			F.Flow2(
-				F.Bind1st(attachStrainID, rows),
-				phenotype.TraverseSeq(write),
-			),
-		),
+		IOE.Map[error](func(c Created) []Record {
+			return F.Pipe1(
+				PR.Tail(group),
+				A.Map(F.Pipe2(c, createdL.StrainID.Get, recordL.StrainID.Set)),
+			)
+		}),
+		IOE.Chain(phenotype.TraverseSeq(s.CreatePhenotype)),
 	)
 }
 
@@ -119,38 +106,14 @@ func (s State) logCreated(c Created) {
 			"descriptor", createdL.Descriptor.Get(c))
 }
 
-// LogSummary reports totals only after every strain has completed.
-func LogSummary(s State) {
-	summary := F.Pipe5(
-		s,
-		stateL.Created.Get,
-		A.Chain(createdL.Report.Get),
-		phenoL.Report.Set,
-		En.Read(phenotype.State{}),
-		phenotype.Summarize,
-	)
-	s.logCounts(summary)
-}
-
-func (s State) logCounts(summary phenotype.Summary) {
-	s.logger().
-		Info(
-			"batch complete",
-			"strains", F.Pipe2(s, stateL.Created.Get, A.Size[Created]),
-			"rows", summaryL.Rows.Get(summary),
-			"created", summaryL.Created.Get(summary),
-			"skipped", summaryL.Skipped.Get(summary),
-			"obsolete", summaryL.Obsolete.Get(summary),
-		)
-}
-
 // CreateStrains creates each deduplicated strain sequentially.
-func CreateStrains(s State) IOE.IOEither[error, []Created] {
-	return F.Pipe3(
+func CreateStrains(s State) IOE.IOEither[error, State] {
+	return F.Pipe4(
 		s,
 		stateL.Groups.Get,
 		R.Collect(PR.MakePair[string, []Record]),
 		phenotype.TraverseSeq(s.createOne),
+		IOE.Map[error](F.Constant1[[][]*anno.TaggedAnnotationGroup](s)),
 	)
 }
 
@@ -184,7 +147,7 @@ func connectStock(s State) IOE.IOEither[error, State] {
 		s,
 		IOE.Of[error, State],
 		IOE.Bind(stateL.StockConn.Set, F.Constant1[State](dial)),
-		IOE.Let[error](stateL.Client.Set, stockClient),
+		IOE.Let[error](stateStock.Set, stockClient),
 	)
 }
 
@@ -192,7 +155,7 @@ func joinCloseError(firstErr, secondErr error) error {
 	return errors.Join(firstErr, secondErr)
 }
 
-func abortConnect(s State, err error) IOE.IOEither[error, State] {
+func (s State) abortConnect(err error) IOE.IOEither[error, State] {
 	return F.Pipe3(
 		s,
 		Close,
@@ -209,8 +172,8 @@ func connectAnnotation(s State) IOE.IOEither[error, State] {
 		s,
 		IOE.Of[error, State],
 		IOE.Bind(stateL.AnnoConn.Set, F.Constant1[State](dial)),
-		IOE.Let[error](stateL.Anno.Set, annoClient),
-		IOE.OrElse(F.Bind1st(abortConnect, s)),
+		IOE.Let[error](stateAnno.Set, annoClient),
+		IOE.OrElse(s.abortConnect),
 	)
 }
 
@@ -243,7 +206,7 @@ func closeAnnoConn(s State) IOE.IOEither[error, struct{}] {
 	return F.Pipe2(s, stateL.AnnoConn.Get, closeConn)
 }
 
-func closeAnnoAfterErr(s State, firstErr error) IOE.IOEither[error, State] {
+func (s State) closeAnnoAfterErr(firstErr error) IOE.IOEither[error, State] {
 	return F.Pipe3(
 		s,
 		closeAnnoConn,
@@ -258,7 +221,7 @@ func Close(s State) IOE.IOEither[error, State] {
 		s,
 		IOE.Of[error, State],
 		IOE.ChainFirst(closeStockConn),
-		IOE.OrElse(F.Bind1st(closeAnnoAfterErr, s)),
+		IOE.OrElse(s.closeAnnoAfterErr),
 		IOE.ChainFirst(closeAnnoConn),
 	)
 }

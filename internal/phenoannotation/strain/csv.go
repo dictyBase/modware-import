@@ -81,7 +81,7 @@ var (
 	)
 )
 
-func contextError(s State) error { return stateL.Context.Get(s).Err() }
+func contextError(s State) error { return StateContext.Get(s).Err() }
 
 func scanRows(ctx context.Context, db *sql.DB) IOE.IOEither[error, []scannedRow] {
 	dialect := sqlitedialect.New()
@@ -101,7 +101,7 @@ func closeInput[C io.Closer](
 }
 
 func (s State) scanValidationSQL(reader io.ReadCloser) IOE.IOEither[error, []scannedRow] {
-	ctx := stateL.Context.Get(s)
+	ctx := StateContext.Get(s)
 	return IOE.Bracket(
 		phenotype.OpenCSVDB(ctx, reader),
 		F.Bind1st(scanRows, ctx),

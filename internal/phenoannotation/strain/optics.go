@@ -9,9 +9,22 @@ import (
 // Generated lenses for each record, and composed lenses from State.
 var (
 	recordL  = phenotype.MakeRecordLenses()
+	phenoL   = phenotype.MakeStateLenses()
 	createdL = MakeCreatedLenses()
 	optionsL = MakeOptionsLenses()
 	stateL   = MakeStateLenses()
+
+	phenoStateL = L.MakeLens(
+		func(s State) phenotype.State { return s.State },
+		func(s State, v phenotype.State) State { s.State = v; return s },
+	)
+
+	// StateContext focuses on the embedded context.Context of State.
+	StateContext = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Context))
+	// StateStore focuses on the embedded ObjectStore of State.
+	StateStore = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Store))
+	stateStock = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Stock))
+	stateAnno  = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Anno))
 
 	stateInput        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Input))
 	stateInputSource  = F.Pipe1(stateL.Options, L.Compose[State](optionsL.InputSource))

@@ -173,7 +173,6 @@ type fakeStockServer struct {
 	failOn         int
 	annotations    []*anno.NewPhenotype
 	failAnnotation bool
-	mixedOutcomes  bool
 }
 
 func (s *fakeStockServer) CreateStrain(
@@ -242,14 +241,6 @@ func (a *annotationServer) CreatePhenotype(
 	wantID := fmt.Sprintf("DBS%07d", len(s.requests))
 	if req.GetData().GetAttributes().GetEntryId() != wantID {
 		return nil, status.Error(codes.Internal, "strain created out of order")
-	}
-	if s.mixedOutcomes {
-		switch len(s.annotations) {
-		case 1:
-			return nil, status.Error(codes.AlreadyExists, "duplicate")
-		case 2:
-			return nil, status.Error(codes.NotFound, "obsolete")
-		}
 	}
 	return new(anno.TaggedAnnotationGroup), nil
 }
@@ -576,7 +567,7 @@ func TestCreateStrainsCancellation(t *testing.T) {
 	}
 	st := baseState("in.csv")
 	st.Context = ctx
-	st.Client = client
+	st.Stock = client
 	st.Groups = R.Record[string, []Record]{
 		"first-":  {{Descriptor: "first-", AssignedBy: testCuratorA, PMID: "1"}},
 		"second-": {{Descriptor: "second-", AssignedBy: testCuratorA, PMID: "2"}},
@@ -613,10 +604,14 @@ func TestWithConnectionsClosesBothConns(t *testing.T) {
 	st.Groups = R.Record[string, []Record]{
 		"wasA-": {{Descriptor: "wasA-", AssignedBy: testCuratorA, PMID: "37010470"}},
 	}
-	created, err := force(WithConnections(CreateStrains, st))
+	_, err := force(WithConnections(CreateStrains, st))
 	check(t, err)
-	if len(created) != 1 || created[0].StrainID != "DBS0000001" {
-		t.Fatalf("unexpected created: %+v", created)
+	if len(srv.requests) != 1 || len(srv.annotations) != 1 {
+		t.Fatalf(
+			"unexpected RPC counts: strains=%d annotations=%d",
+			len(srv.requests),
+			len(srv.annotations),
+		)
 	}
 	requireConnClosed(t, "stock", stockTracker.closed)
 	requireConnClosed(t, "annotation", annoTracker.closed)
@@ -677,9 +672,8 @@ func TestProcess(t *testing.T) {
 		msg,
 		`"strain_id":"DBS0000001","descriptor":"cpnC-"`,
 		`"strain_id":"DBS0000002"`,
-		`"strains":2,"rows":3,"created":3,"skipped":0,"obsolete":0`,
 	)
-	if strings.Count(msg, "\n") != 3 {
+	if strings.Count(msg, "\n") != 2 {
 		t.Fatalf("unexpected logs: %s", msg)
 	}
 	after, err := os.ReadFile(inPath)
@@ -709,7 +703,6 @@ func TestProcessLogging(t *testing.T) {
 	logPath := filepath.Join(dir, "batch.log")
 	writeProcessFixture(t, input)
 	srv := new(fakeStockServer)
-	srv.mixedOutcomes = true
 	host, port := startFakeGRPCServer(t, srv)
 	env := serviceEnv(host, port)
 	alias := filepath.Join(dir, "alias")
@@ -722,8 +715,8 @@ func TestProcessLogging(t *testing.T) {
 	msg := invokeEnv(t, env, bin, 0, "create-strains", "--input", input, "--log-file", logPath)
 	data, err := os.ReadFile(logPath)
 	check(t, err)
-	requireLines(t, msg, `"created":1,"skipped":1,"obsolete":1`)
-	if string(data) != msg || strings.Count(msg, "\n") != 3 {
+	requireLines(t, msg, `"strain_id":"DBS0000001"`, `"strain_id":"DBS0000002"`)
+	if string(data) != msg || strings.Count(msg, "\n") != 2 {
 		t.Fatalf("file %q stderr %q", data, msg)
 	}
 	host, port = startFakeGRPCServer(t, new(fakeStockServer))

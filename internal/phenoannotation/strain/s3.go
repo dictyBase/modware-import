@@ -14,7 +14,7 @@ import (
 
 var (
 	isBucketSource = F.Flow2(stateInputSource.Get, predord.StrEq(sourceBucket))
-	hasStore       = F.Flow2(stateL.Store.Get, P.IsNonZero[ObjectStore]())
+	hasStore       = F.Flow2(StateStore.Get, P.IsNonZero[ObjectStore]())
 	needsMinio     = F.Pipe1(isBucketSource, P.And(P.Not(hasStore)))
 
 	requiredS3Options = F.Pipe2(
@@ -77,7 +77,7 @@ func EnsureStore(s State) IOE.IOEither[error, ObjectStore] {
 			F.Pipe1(
 				needsMinio,
 				P.Fold(
-					F.Flow2(stateL.Store.Get, IOE.Of[error, ObjectStore]),
+					F.Flow2(StateStore.Get, IOE.Of[error, ObjectStore]),
 					dialMinioStore,
 				),
 			),
@@ -98,6 +98,6 @@ func getS3Object(s State) IOE.IOEither[error, io.ReadCloser] {
 	bucket := stateS3Bucket.Get(s)
 	key := inputKey(s)
 	return IOE.TryCatchError(func() (io.ReadCloser, error) {
-		return stateL.Store.Get(s).OpenObject(stateL.Context.Get(s), bucket, key)
+		return StateStore.Get(s).OpenObject(StateContext.Get(s), bucket, key)
 	})
 }

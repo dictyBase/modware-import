@@ -116,13 +116,6 @@ func (s *fakeAnnoServer) CreatePhenotype(
 	return grp, nil
 }
 
-// createCount returns the number of CreatePhenotype calls under the lock.
-func (s *fakeAnnoServer) createCount() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.createReqs)
-}
-
 func startFakeServers(
 	t *testing.T,
 	stock *fakeStockServer,

@@ -2,13 +2,10 @@
 package strain
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 
 	R "github.com/IBM/fp-go/v2/record"
-	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
-	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 	"google.golang.org/grpc"
@@ -41,7 +38,6 @@ type Record = phenotype.Record
 type Created struct {
 	Descriptor string
 	StrainID   string
-	Report     []phenotype.Planned
 }
 
 // Options holds the command options of one create-strains run.
@@ -68,14 +64,10 @@ type Options struct {
 // State carries the options, dependencies, and results of one run.
 // fp-go:Lens
 type State struct {
-	Context   context.Context
+	phenotype.State
 	Options   Options
-	Store     ObjectStore
 	StockConn *grpc.ClientConn
 	AnnoConn  *grpc.ClientConn
-	Client    pb.StockServiceClient
 	Groups    R.Record[string, []Record]
-	Created   []Created
-	Anno      anno.TaggedAnnotationServiceClient
 	Logger    *slog.Logger
 }
