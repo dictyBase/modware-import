@@ -1,6 +1,7 @@
 package phenotype
 
 import (
+	"fmt"
 	"io"
 	"path"
 	"strings"
@@ -53,16 +54,22 @@ func validateBucket(s State) E.Either[error, State] {
 
 // inputKey is the object key <s3-bucket-path>/<batch>/<input>.
 func inputKey(s State) string {
-	return path.Join(stateS3BucketPath.Get(s), stateBatch.Get(s), stateInput.Get(s))
+	prefix := stateS3BucketPath.Get(s)
+	batch := stateBatch.Get(s)
+	name := stateInput.Get(s)
+	return path.Join(prefix, batch, name)
 }
 
 func dialMinioStore(s State) IOE.IOEither[error, objstore.Store] {
-	return objstore.Dial(
-		stateS3Server.Get(s),
-		stateS3Port.Get(s),
-		stateAccessKey.Get(s),
-		stateSecretKey.Get(s),
-	)
+	server := stateS3Server.Get(s)
+	port := stateS3Port.Get(s)
+	accessKey := stateAccessKey.Get(s)
+	secretKey := stateSecretKey.Get(s)
+	return objstore.Dial(server, port, accessKey, secretKey)
+}
+
+func openObjectError(object string, err error) error {
+	return fmt.Errorf("open object %s: %w", object, err)
 }
 
 // EnsureStore checks the bucket flags and connects to S3/MinIO when
@@ -86,9 +93,13 @@ func getS3Object(s State) IOE.IOEither[error, io.ReadCloser] {
 	store := stateL.Store.Get(s)
 	bucket := stateS3Bucket.Get(s)
 	key := inputKey(s)
-	return IOE.TryCatchError(func() (io.ReadCloser, error) {
-		return store.OpenObject(ctx, bucket, key)
-	})
+	object := bucket + "/" + key
+	return F.Pipe1(
+		IOE.TryCatchError(func() (io.ReadCloser, error) {
+			return store.OpenObject(ctx, bucket, key)
+		}),
+		IOE.MapLeft[io.ReadCloser](F.Bind1st(openObjectError, object)),
+	)
 }
 
 // openS3Reader opens the input object of s in the object store of s.
