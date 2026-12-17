@@ -16,6 +16,7 @@ import (
 	ioeutils "github.com/dictyBase/fp-go-loom/ioeitherutils"
 	cli "github.com/urfave/cli/v3"
 
+	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/strain"
 )
 
@@ -27,27 +28,12 @@ type resourcesCtxKey struct{}
 var (
 	strainStateL   = strain.MakeStateLenses()
 	strainOptionsL = strain.MakeOptionsLenses()
-	// strainResourcesL focuses on the fields of the Resources that Before opens.
-	strainResourcesL = strain.MakeResourcesLenses()
 
 	errMissingResources = errors.New("create-strains resources missing from context")
 )
 
 func toStrainOptions(c *cli.Command) strain.Options {
 	return F.Pipe1(A.From(
-		F.Pipe2("input", c.String, strainOptionsL.Input.Set),
-		F.Pipe2("input-source", c.String, strainOptionsL.InputSource.Set),
-		F.Pipe2("s3-bucket", c.String, strainOptionsL.S3Bucket.Set),
-		F.Pipe2("s3-bucket-path", c.String, strainOptionsL.S3BucketPath.Set),
-		F.Pipe2("batch", c.String, strainOptionsL.Batch.Set),
-		F.Pipe2("s3-server", c.String, strainOptionsL.S3Server.Set),
-		F.Pipe2("s3-server-port", c.String, strainOptionsL.S3ServerPort.Set),
-		F.Pipe2("access-key", c.String, strainOptionsL.AccessKey.Set),
-		F.Pipe2("secret-key", c.String, strainOptionsL.SecretKey.Set),
-		F.Pipe2("stock-grpc-host", c.String, strainOptionsL.StockHost.Set),
-		F.Pipe2("stock-grpc-port", c.String, strainOptionsL.StockPort.Set),
-		F.Pipe2("annotation-grpc-host", c.String, strainOptionsL.AnnoHost.Set),
-		F.Pipe2("annotation-grpc-port", c.String, strainOptionsL.AnnoPort.Set),
 		F.Pipe2("depositor", c.String, strainOptionsL.Depositor.Set),
 		F.Pipe2("species", c.String, strainOptionsL.Species.Set),
 		F.Pipe2("strain-property", c.String, strainOptionsL.StrainProperty.Set),
@@ -76,33 +62,15 @@ func resourcesFromContext(ctx context.Context) O.Option[strain.Resources] {
 	return F.Pipe2(ctx, resourcesValue, O.InstanceOf[strain.Resources])
 }
 
-// commandState holds the context and the flag options of one run.
-func commandState(ctx context.Context, c *cli.Command) strain.State {
-	return F.Pipe2(
-		strain.State{},
-		strain.StateContext.Set(ctx),
-		F.Pipe2(c, toStrainOptions, strainStateL.Options.Set),
-	)
-}
-
-// strainResources starts the create-strains Resources with the logger and the
-// log file that setupLogger opened.
-func strainResources(out logOutput) strain.Resources {
-	return F.Pipe2(
-		strain.Resources{},
-		F.Pipe2(out, logOutputL.Logger.Get, strainResourcesL.Logger.Set),
-		F.Pipe2(out, logOutputL.LogFile.Get, strainResourcesL.LogFile.Set),
-	)
-}
-
 // openResources opens the logger, the object store, the gRPC connections, and
-// the input stream, and attaches them to ctx as one Resources value.
+// the input stream with the shared phenotype lifecycle, and attaches them to
+// ctx as one Resources value.
 func openResources(ctx context.Context, c *cli.Command) IOE.IOEither[error, context.Context] {
 	return F.Pipe4(
 		c,
 		setupLogger,
-		IOE.Map[error](strainResources),
-		IOE.Chain(F.Bind1st(strain.OpenResources, commandState(ctx, c))),
+		IOE.Map[error](phenotypeResources),
+		IOE.Chain(F.Bind1st(phenotype.OpenResources, phenotypeCommandState(ctx, c))),
 		IOE.Map[error](F.Bind1st(withResources, ctx)),
 	)
 }
@@ -136,7 +104,7 @@ func AfterCreateStrains(ctx context.Context, _ *cli.Command) error {
 		resourcesFromContext,
 		O.Fold(
 			F.Constant(IOE.Of[error](strain.Resources{})),
-			strain.CloseResources,
+			phenotype.CloseResources,
 		),
 		ioeutils.ToEither[error, strain.Resources],
 		E.ToError[strain.Resources],
@@ -158,7 +126,7 @@ func RunCreateStrains(ctx context.Context, c *cli.Command) error {
 	return F.Pipe10(
 		strain.State{},
 		IOE.Of[error, strain.State],
-		IOE.LetTo[error](strain.StateContext.Set, ctx),
+		IOE.LetTo[error](strain.StatePhenotype.Set, phenotypeCommandState(ctx, c)),
 		IOE.LetTo[error](strainStateL.Options.Set, toStrainOptions(c)),
 		IOE.ChainEitherK(attachResources),
 		IOE.Bind(strainStateL.Groups.Set, strain.ReadInput),

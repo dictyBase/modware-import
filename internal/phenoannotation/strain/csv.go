@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/mail"
-	"strings"
 
 	A "github.com/IBM/fp-go/v2/array"
 	ER "github.com/IBM/fp-go/v2/errors"
@@ -21,7 +20,6 @@ import (
 	E "github.com/IBM/fp-go/v2/either"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
-	P "github.com/IBM/fp-go/v2/predicate"
 	R "github.com/IBM/fp-go/v2/record"
 	Str "github.com/IBM/fp-go/v2/string"
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
@@ -60,15 +58,10 @@ type scannedRow struct {
 }
 
 var (
-	openInputStream = F.Pipe1(
-		isBucketSource,
-		P.Fold(F.Flow2(stateInput.Get, phenotype.OpenCSV), openS3Reader),
-	)
 	requireDataRows = E.FromPredicate(
 		predarrays.IsNonEmpty[scannedRow](),
 		F.Constant1[[]scannedRow](errEmptyInput),
 	)
-	nonblank          = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
 	liveState         = E.FromError(contextError)
 	validEmail        = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
 	hasNoSQLError     = F.Flow2(scannedRowError.Get, Str.IsEmpty)
@@ -105,7 +98,7 @@ func (s State) scanValidationSQL(reader io.ReadCloser) IOE.IOEither[error, []sca
 // queryValidatedRows reads the open input stream of s. The After hook closes
 // the stream.
 func queryValidatedRows(s State) IOE.IOEither[error, []scannedRow] {
-	return F.Pipe2(s, stateL.Input.Get, s.scanValidationSQL)
+	return F.Pipe2(s, stateInputStream.Get, s.scanValidationSQL)
 }
 
 // fp-go:allow-trivial-delegate builds a descriptor-keyed entry for FromArrayMap
