@@ -70,7 +70,11 @@ func openResources(ctx context.Context, c *cli.Command) IOE.IOEither[error, cont
 		c,
 		setupLogger,
 		IOE.Map[error](phenotypeResources),
-		IOE.Chain(F.Bind1st(phenotype.OpenResources, phenotypeCommandState(ctx, c))),
+		IOE.Chain(F.Pipe2(
+			c,
+			F.Bind1st(phenotypeCommandState, ctx),
+			F.Curry2(phenotype.OpenResources),
+		)),
 		IOE.Map[error](F.Bind1st(withResources, ctx)),
 	)
 }
@@ -126,7 +130,10 @@ func RunCreateStrains(ctx context.Context, c *cli.Command) error {
 	return F.Pipe10(
 		strain.State{},
 		IOE.Of[error, strain.State],
-		IOE.LetTo[error](strain.StatePhenotype.Set, phenotypeCommandState(ctx, c)),
+		IOE.LetTo[error](
+			strain.StatePhenotype.Set,
+			F.Pipe1(c, F.Bind1st(phenotypeCommandState, ctx)),
+		),
 		IOE.LetTo[error](strainStateL.Options.Set, toStrainOptions(c)),
 		IOE.ChainEitherK(attachResources),
 		IOE.Bind(strainStateL.Groups.Set, strain.ReadInput),

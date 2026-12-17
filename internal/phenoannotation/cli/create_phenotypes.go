@@ -71,7 +71,11 @@ func openPhenotypeResources(
 		c,
 		setupLogger,
 		IOE.Map[error](phenotypeResources),
-		IOE.Chain(F.Bind1st(phenotype.OpenResources, phenotypeCommandState(ctx, c))),
+		IOE.Chain(F.Pipe2(
+			c,
+			F.Bind1st(phenotypeCommandState, ctx),
+			F.Curry2(phenotype.OpenResources),
+		)),
 		IOE.Map[error](F.Bind1st(withPhenotypeResources, ctx)),
 	)
 }
