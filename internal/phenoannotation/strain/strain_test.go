@@ -21,13 +21,12 @@ import (
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
-	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
-	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	PR "github.com/IBM/fp-go/v2/pair"
 	R "github.com/IBM/fp-go/v2/record"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
+	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -57,33 +56,36 @@ func writeCSVFixture(t *testing.T, path string, rows [][]string) {
 	check(t, f.Close())
 }
 
-// readOpened opens the input stream of st as the Before hook does, runs
-// ReadInput on it, and closes the stream as the After hook does.
+// readOpened opens the resources of st as the Before hook does, runs
+// ReadInput on them, and closes them as the After hook does. It keeps the
+// logger of st.
 func readOpened(st State) IOE.IOEither[error, R.Record[string, []Record]] {
+	var r Resources
+	r.Logger = st.Logger
 	return IOE.Bracket(
-		openInputStream(st),
-		F.Flow3(stateL.Input.Set, En.Read(st), ReadInput),
+		phenotype.OpenResources(st.State, r),
+		F.Flow2(F.Bind2nd(WithResources, st), ReadInput),
 		closeOpened,
 	)
 }
 
 func closeOpened(
-	stream io.ReadCloser,
+	r Resources,
 	_ E.Either[error, R.Record[string, []Record]],
-) IOE.IOEither[error, struct{}] {
-	return IOEF.Close(stream)
+) IOE.IOEither[error, Resources] {
+	return phenotype.CloseResources(r)
 }
 
 func baseState(input string) State {
 	var s State
 	s.Context = context.Background()
-	s.Options.Input = input
+	s.State.Options.Input = input
 	s.Logger = slog.Default()
-	s.Options.AnnoHost = "127.0.0.1"
-	s.Options.AnnoPort = "9561"
-	s.Options.InputSource = "folder"
-	s.Options.StockHost = "127.0.0.1"
-	s.Options.StockPort = "9560"
+	s.State.Options.AnnoHost = "127.0.0.1"
+	s.State.Options.AnnoPort = "9561"
+	s.State.Options.InputSource = "folder"
+	s.State.Options.StockHost = "127.0.0.1"
+	s.State.Options.StockPort = "9560"
 	s.Options.Depositor = testDepositor
 	s.Options.Species = testSpecies
 	return s
@@ -292,41 +294,16 @@ func invokeEnv(t *testing.T, env []string, bin string, want int, args ...string)
 	return string(buf)
 }
 
-func TestBucketRequirements(t *testing.T) {
-	bucket := bucketState("new-strain.csv")
-	cases := []struct {
-		name string
-		st   State
-		want error
-	}{
-		{"missing port", F.Pipe1(bucket, stateS3Port.Set("")), errS3Spec},
-		{"missing access key", F.Pipe1(bucket, stateAccessKey.Set("")), errS3Spec},
-		{"missing secret key", F.Pipe1(bucket, stateSecretKey.Set("")), errS3Spec},
-		{"missing batch", F.Pipe1(bucket, stateBatch.Set("")), errMissingBatch},
-		{
-			"input with dir",
-			bucketState("pheno_normalize/new-strain.csv"),
-			errBucketName,
-		},
-		{"dotdot input", bucketState(".."), errBucketName},
-	}
-	for _, tc := range cases {
-		if _, err := force(EnsureStore(tc.st)); !errors.Is(err, tc.want) {
-			t.Fatalf("%s: got %v want %v", tc.name, err, tc.want)
-		}
-	}
-}
-
 func bucketState(input string) State {
 	st := baseState(input)
-	st.Options.InputSource = sourceBucket
-	st.Options.S3Bucket = "dictybase"
-	st.Options.S3BucketPath = "import/data/phenoannotation"
-	st.Options.Batch = "2026-12-rdodson"
-	st.Options.S3Server = "minio"
-	st.Options.S3ServerPort = "9000"
-	st.Options.AccessKey = "key"
-	st.Options.SecretKey = "secret"
+	st.State.Options.InputSource = "bucket"
+	st.State.Options.S3Bucket = "dictybase"
+	st.State.Options.S3BucketPath = "import/data/phenoannotation"
+	st.State.Options.Batch = "2026-12-rdodson"
+	st.State.Options.S3Server = "minio"
+	st.State.Options.S3ServerPort = "9000"
+	st.State.Options.AccessKey = "key"
+	st.State.Options.SecretKey = "secret"
 	return st
 }
 
@@ -343,9 +320,6 @@ func TestBucketModeRead(t *testing.T) {
 	st.Context = context.WithValue(context.Background(), ctxKey{}, "run-ctx")
 	st.Store = store
 
-	ensured, err := force(EnsureStore(st))
-	check(t, err)
-	st.Store = ensured
 	groups, err := force(readOpened(st))
 	check(t, err)
 	if len(groups) != 1 || len(groups["wasA-"]) != 1 || groups["wasA-"][0].Descriptor != "wasA-" {
@@ -365,32 +339,6 @@ func TestBucketModeRead(t *testing.T) {
 	)
 	if _, err = force(readOpened(st)); err == nil || store.closed != 2 {
 		t.Fatalf("expected SQL error and closed stream: %v, closes=%d", err, store.closed)
-	}
-}
-
-func TestEnsureStoreAndMissingStore(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	cancelled := bucketState("new-strain.csv")
-	cancelled.Context = ctx
-	if _, err := force(EnsureStore(cancelled)); !errors.Is(err, context.Canceled) {
-		t.Fatalf("EnsureStore on cancelled context: got %v", err)
-	}
-
-	gotStore, err := force(EnsureStore(bucketState("new-strain.csv")))
-	check(t, err)
-	if gotStore == nil {
-		t.Fatal("EnsureStore did not return store")
-	}
-	folderStore, err := force(EnsureStore(baseState("in.csv")))
-	check(t, err)
-	if folderStore != nil {
-		t.Fatalf("folder mode returned store %T", folderStore)
-	}
-
-	noStore := bucketState("new-strain.csv")
-	if _, err := force(readOpened(noStore)); !errors.Is(err, errNoStore) {
-		t.Fatalf("ReadInput without store: got %v want %v", err, errNoStore)
 	}
 }
 

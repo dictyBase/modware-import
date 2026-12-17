@@ -8,26 +8,25 @@ import (
 
 // Generated lenses for each record, and composed lenses from State.
 var (
-	recordL    = phenotype.MakeRecordLenses()
-	phenoL     = phenotype.MakeStateLenses()
-	createdL   = MakeCreatedLenses()
-	optionsL   = MakeOptionsLenses()
-	statsL     = MakeStatsLenses()
-	connsL     = MakeConnectionsLenses()
-	resourcesL = MakeResourcesLenses()
-	stateL     = MakeStateLenses()
+	recordL       = phenotype.MakeRecordLenses()
+	phenoL        = phenotype.MakeStateLenses()
+	phenoOptionsL = phenotype.MakeOptionsLenses()
+	createdL      = MakeCreatedLenses()
+	optionsL      = MakeOptionsLenses()
+	statsL        = MakeStatsLenses()
+	stateL        = MakeStateLenses()
 
-	phenoStateL = L.MakeLens(
+	// StatePhenotype focuses on the embedded phenotype.State of State. It holds
+	// the context, the shared options, and the resources of one run.
+	StatePhenotype = L.MakeLens(
 		func(s State) phenotype.State { return s.State },
 		func(s State, v phenotype.State) State { s.State = v; return s },
 	)
 
 	// StateContext focuses on the embedded context.Context of State.
-	StateContext = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Context))
-	// StateStore focuses on the embedded ObjectStore of State.
-	StateStore = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Store))
+	StateContext = F.Pipe1(StatePhenotype, L.Compose[State](phenoL.Context))
 	// StateLogger focuses on the embedded *slog.Logger of State.
-	StateLogger = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Logger))
+	StateLogger = F.Pipe1(StatePhenotype, L.Compose[State](phenoL.Logger))
 	// StateTotalStrains focuses on Stats.TotalStrains of State.
 	StateTotalStrains = F.Pipe1(stateL.Stats, L.Compose[State](statsL.TotalStrains))
 	// StateTotalPhenotypes focuses on Stats.TotalPhenotypes of State.
@@ -36,22 +35,10 @@ var (
 	StateCreatedStrains = F.Pipe1(stateL.Stats, L.Compose[State](statsL.CreatedStrains))
 	// StateCreatedPhenotypes focuses on Stats.CreatedPhenotypes of State.
 	StateCreatedPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.CreatedPhenotypes))
-	stateStock             = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Stock))
-	stateAnno              = F.Pipe1(phenoStateL, L.Compose[State](phenoL.Anno))
-
-	stateInput        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Input))
-	stateInputSource  = F.Pipe1(stateL.Options, L.Compose[State](optionsL.InputSource))
-	stateS3Bucket     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3Bucket))
-	stateS3BucketPath = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3BucketPath))
-	stateBatch        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Batch))
-	stateS3Server     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3Server))
-	stateS3Port       = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3ServerPort))
-	stateAccessKey    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AccessKey))
-	stateSecretKey    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.SecretKey))
-	stateAnnoHost     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoHost))
-	stateAnnoPort     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoPort))
-	stateHost         = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockHost))
-	statePort         = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockPort))
+	stateStock             = F.Pipe1(StatePhenotype, L.Compose[State](phenoL.Stock))
+	stateInputStream       = F.Pipe1(StatePhenotype, L.Compose[State](phenoL.Input))
+	stateOptions           = F.Pipe1(StatePhenotype, L.Compose[State](phenoL.Options))
+	stateInput             = F.Pipe1(stateOptions, L.Compose[State](phenoOptionsL.Input))
 
 	scannedRowRecord = L.MakeLens(
 		func(r scannedRow) Record { return r.Record },

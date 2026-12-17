@@ -509,6 +509,29 @@ func TestCreateStrainsBucketMissingFlagsSkipsMinio(t *testing.T) {
 	}
 }
 
+func TestCreateStrainsBucketRejectsDotDirInput(t *testing.T) {
+	srv := &fakeCreateStrainsServer{}
+	host, port := startFakeGRPCServer(t, srv)
+	s3Host, s3Port, s3 := startFakeS3(t)
+
+	err := newCreateStrainsTestCommand().Run(
+		context.Background(),
+		bucketArgs(
+			host, port, s3Host, s3Port,
+			"--access-key", "k", "--secret-key", "s", "--input", "./new-strain.csv",
+		),
+	)
+	if err == nil || !strings.Contains(err.Error(), "bare file name") {
+		t.Fatalf("got %v, want bare file name error", err)
+	}
+	if n := s3.accepted(); n != 0 {
+		t.Fatalf("connected to MinIO %d time(s)", n)
+	}
+	if srv.strains != 0 || srv.annotations != 0 {
+		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
+	}
+}
+
 func TestCreateStrainsClosesInputAfterRun(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "new-strain.csv")
