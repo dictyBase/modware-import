@@ -105,15 +105,26 @@ func requireFoundStrains(checks []StrainCheck) E.Either[error, []StrainCheck] {
 	)
 }
 
-// CheckStrains verifies that every unique strain_id in State.Rows exists in the
-// stock service. Missing strains are reported together; other RPC errors stop at once.
-func CheckStrains(s State) IOE.IOEither[error, State] {
-	return F.Pipe6(
+// checkRowStrains checks each unique strain_id of the rows of s in file
+// sequence.
+func checkRowStrains(s State) IOE.IOEither[error, []StrainCheck] {
+	return F.Pipe4(
 		s,
 		stateL.Rows.Get,
 		A.Map(recordL.StrainID.Get),
 		A.StrictUniq[string],
 		TraverseSeq(s.checkOneStrain),
+	)
+}
+
+// CheckStrains verifies that every unique strain_id in State.Rows exists in the
+// stock service. Missing strains are reported together; other RPC errors stop at once.
+func CheckStrains(s State) IOE.IOEither[error, State] {
+	return F.Pipe5(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(liveState),
+		IOE.Chain(checkRowStrains),
 		IOE.ChainEitherK(requireFoundStrains),
 		IOE.Map[error](F.Constant1[[]StrainCheck](s)),
 	)

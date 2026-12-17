@@ -13,304 +13,11 @@ import (
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	objstore "github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
+	grpc "google.golang.org/grpc"
+	io "io"
 	slog "log/slog"
+	os "os"
 )
-
-// rowLocationLenses provides [lenses] for accessing fields of [rowLocation]
-//
-// [lenses]: __lens.Lens
-type rowLocationLenses struct {
-	// mandatory fields
-	file __lens.Lens[rowLocation, string]
-	line __lens.Lens[rowLocation, int]
-	// optional fields
-	fileO __lens_option.LensO[rowLocation, string]
-	lineO __lens_option.LensO[rowLocation, int]
-}
-
-// rowLocationRefLenses provides [lenses] for accessing fields of [rowLocation] via a reference to [rowLocation]
-//
-// [lenses]: __lens.Lens
-type rowLocationRefLenses struct {
-	// mandatory fields
-	file __lens.Lens[*rowLocation, string]
-	line __lens.Lens[*rowLocation, int]
-	// optional fields
-	fileO __lens_option.LensO[*rowLocation, string]
-	lineO __lens_option.LensO[*rowLocation, int]
-}
-
-// rowLocationPrisms provides [prisms] for accessing fields of [rowLocation]
-//
-// [prisms]: __prism.Prism
-type rowLocationPrisms struct {
-	file __prism.Prism[rowLocation, string]
-	line __prism.Prism[rowLocation, int]
-}
-
-// rowLocationRefPrisms provides [prisms] for accessing fields of [rowLocation] via a reference to [rowLocation]
-//
-// [prisms]: __prism.Prism
-type rowLocationRefPrisms struct {
-	file __prism.Prism[*rowLocation, string]
-	line __prism.Prism[*rowLocation, int]
-}
-
-// MakerowLocationLenses creates a new [rowLocationLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakerowLocationLenses() rowLocationLenses {
-	// mandatory lenses
-	lensfile := __lens.MakeLensWithName(
-		func(s rowLocation) string { return s.file },
-		func(s rowLocation, v string) rowLocation { s.file = v; return s },
-		"rowLocation.file",
-	)
-	lensline := __lens.MakeLensWithName(
-		func(s rowLocation) int { return s.line },
-		func(s rowLocation, v int) rowLocation { s.line = v; return s },
-		"rowLocation.line",
-	)
-	// optional lenses
-	lensfileO := __lens_option.FromIso[rowLocation](__iso_option.FromZero[string]())(lensfile)
-	lenslineO := __lens_option.FromIso[rowLocation](__iso_option.FromZero[int]())(lensline)
-	return rowLocationLenses{
-		// mandatory lenses
-		file: lensfile,
-		line: lensline,
-		// optional lenses
-		fileO: lensfileO,
-		lineO: lenslineO,
-	}
-}
-
-// MakerowLocationRefLenses creates a new [rowLocationRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakerowLocationRefLenses() rowLocationRefLenses {
-	// mandatory lenses
-	lensfile := __lens.MakeLensStrictWithName(
-		func(s *rowLocation) string { return s.file },
-		func(s *rowLocation, v string) *rowLocation { s.file = v; return s },
-		"(*rowLocation).file",
-	)
-	lensline := __lens.MakeLensStrictWithName(
-		func(s *rowLocation) int { return s.line },
-		func(s *rowLocation, v int) *rowLocation { s.line = v; return s },
-		"(*rowLocation).line",
-	)
-	// optional lenses
-	lensfileO := __lens_option.FromIso[*rowLocation](__iso_option.FromZero[string]())(lensfile)
-	lenslineO := __lens_option.FromIso[*rowLocation](__iso_option.FromZero[int]())(lensline)
-	return rowLocationRefLenses{
-		// mandatory lenses
-		file: lensfile,
-		line: lensline,
-		// optional lenses
-		fileO: lensfileO,
-		lineO: lenslineO,
-	}
-}
-
-// MakerowLocationPrisms creates a new [rowLocationPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakerowLocationPrisms() rowLocationPrisms {
-	_fromNonZerofile := __option.FromNonZero[string]()
-	_prismfile := __prism.MakePrismWithName(
-		func(s rowLocation) __option.Option[string] { return _fromNonZerofile(s.file) },
-		func(v string) rowLocation {
-			return rowLocation{file: v}
-		},
-		"rowLocation.file",
-	)
-	_fromNonZeroline := __option.FromNonZero[int]()
-	_prismline := __prism.MakePrismWithName(
-		func(s rowLocation) __option.Option[int] { return _fromNonZeroline(s.line) },
-		func(v int) rowLocation {
-			return rowLocation{line: v}
-		},
-		"rowLocation.line",
-	)
-	return rowLocationPrisms{
-		file: _prismfile,
-		line: _prismline,
-	}
-}
-
-// MakerowLocationRefPrisms creates a new [rowLocationRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakerowLocationRefPrisms() rowLocationRefPrisms {
-	_fromNonZerofile := __option.FromNonZero[string]()
-	_prismfile := __prism.MakePrismWithName(
-		func(s *rowLocation) __option.Option[string] { return _fromNonZerofile(s.file) },
-		func(v string) *rowLocation {
-			return &rowLocation{file: v}
-		},
-		"rowLocation.file",
-	)
-	_fromNonZeroline := __option.FromNonZero[int]()
-	_prismline := __prism.MakePrismWithName(
-		func(s *rowLocation) __option.Option[int] { return _fromNonZeroline(s.line) },
-		func(v int) *rowLocation {
-			return &rowLocation{line: v}
-		},
-		"rowLocation.line",
-	)
-	return rowLocationRefPrisms{
-		file: _prismfile,
-		line: _prismline,
-	}
-}
-
-// csvTargetLenses provides [lenses] for accessing fields of [csvTarget]
-//
-// [lenses]: __lens.Lens
-type csvTargetLenses struct {
-	// mandatory fields
-	localPath __lens.Lens[csvTarget, string]
-	s3Key     __lens.Lens[csvTarget, string]
-	// optional fields
-	localPathO __lens_option.LensO[csvTarget, string]
-	s3KeyO     __lens_option.LensO[csvTarget, string]
-}
-
-// csvTargetRefLenses provides [lenses] for accessing fields of [csvTarget] via a reference to [csvTarget]
-//
-// [lenses]: __lens.Lens
-type csvTargetRefLenses struct {
-	// mandatory fields
-	localPath __lens.Lens[*csvTarget, string]
-	s3Key     __lens.Lens[*csvTarget, string]
-	// optional fields
-	localPathO __lens_option.LensO[*csvTarget, string]
-	s3KeyO     __lens_option.LensO[*csvTarget, string]
-}
-
-// csvTargetPrisms provides [prisms] for accessing fields of [csvTarget]
-//
-// [prisms]: __prism.Prism
-type csvTargetPrisms struct {
-	localPath __prism.Prism[csvTarget, string]
-	s3Key     __prism.Prism[csvTarget, string]
-}
-
-// csvTargetRefPrisms provides [prisms] for accessing fields of [csvTarget] via a reference to [csvTarget]
-//
-// [prisms]: __prism.Prism
-type csvTargetRefPrisms struct {
-	localPath __prism.Prism[*csvTarget, string]
-	s3Key     __prism.Prism[*csvTarget, string]
-}
-
-// MakecsvTargetLenses creates a new [csvTargetLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakecsvTargetLenses() csvTargetLenses {
-	// mandatory lenses
-	lenslocalPath := __lens.MakeLensWithName(
-		func(s csvTarget) string { return s.localPath },
-		func(s csvTarget, v string) csvTarget { s.localPath = v; return s },
-		"csvTarget.localPath",
-	)
-	lenss3Key := __lens.MakeLensWithName(
-		func(s csvTarget) string { return s.s3Key },
-		func(s csvTarget, v string) csvTarget { s.s3Key = v; return s },
-		"csvTarget.s3Key",
-	)
-	// optional lenses
-	lenslocalPathO := __lens_option.FromIso[csvTarget](__iso_option.FromZero[string]())(lenslocalPath)
-	lenss3KeyO := __lens_option.FromIso[csvTarget](__iso_option.FromZero[string]())(lenss3Key)
-	return csvTargetLenses{
-		// mandatory lenses
-		localPath: lenslocalPath,
-		s3Key:     lenss3Key,
-		// optional lenses
-		localPathO: lenslocalPathO,
-		s3KeyO:     lenss3KeyO,
-	}
-}
-
-// MakecsvTargetRefLenses creates a new [csvTargetRefLenses] with [lenses] for all fields
-//
-// [lenses]:__lens.Lens
-func MakecsvTargetRefLenses() csvTargetRefLenses {
-	// mandatory lenses
-	lenslocalPath := __lens.MakeLensStrictWithName(
-		func(s *csvTarget) string { return s.localPath },
-		func(s *csvTarget, v string) *csvTarget { s.localPath = v; return s },
-		"(*csvTarget).localPath",
-	)
-	lenss3Key := __lens.MakeLensStrictWithName(
-		func(s *csvTarget) string { return s.s3Key },
-		func(s *csvTarget, v string) *csvTarget { s.s3Key = v; return s },
-		"(*csvTarget).s3Key",
-	)
-	// optional lenses
-	lenslocalPathO := __lens_option.FromIso[*csvTarget](__iso_option.FromZero[string]())(lenslocalPath)
-	lenss3KeyO := __lens_option.FromIso[*csvTarget](__iso_option.FromZero[string]())(lenss3Key)
-	return csvTargetRefLenses{
-		// mandatory lenses
-		localPath: lenslocalPath,
-		s3Key:     lenss3Key,
-		// optional lenses
-		localPathO: lenslocalPathO,
-		s3KeyO:     lenss3KeyO,
-	}
-}
-
-// MakecsvTargetPrisms creates a new [csvTargetPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakecsvTargetPrisms() csvTargetPrisms {
-	_fromNonZerolocalPath := __option.FromNonZero[string]()
-	_prismlocalPath := __prism.MakePrismWithName(
-		func(s csvTarget) __option.Option[string] { return _fromNonZerolocalPath(s.localPath) },
-		func(v string) csvTarget {
-			return csvTarget{localPath: v}
-		},
-		"csvTarget.localPath",
-	)
-	_fromNonZeros3Key := __option.FromNonZero[string]()
-	_prisms3Key := __prism.MakePrismWithName(
-		func(s csvTarget) __option.Option[string] { return _fromNonZeros3Key(s.s3Key) },
-		func(v string) csvTarget {
-			return csvTarget{s3Key: v}
-		},
-		"csvTarget.s3Key",
-	)
-	return csvTargetPrisms{
-		localPath: _prismlocalPath,
-		s3Key:     _prisms3Key,
-	}
-}
-
-// MakecsvTargetRefPrisms creates a new [csvTargetRefPrisms] with [prisms] for all fields
-//
-// [prisms]:__prism.Prism
-func MakecsvTargetRefPrisms() csvTargetRefPrisms {
-	_fromNonZerolocalPath := __option.FromNonZero[string]()
-	_prismlocalPath := __prism.MakePrismWithName(
-		func(s *csvTarget) __option.Option[string] { return _fromNonZerolocalPath(s.localPath) },
-		func(v string) *csvTarget {
-			return &csvTarget{localPath: v}
-		},
-		"csvTarget.localPath",
-	)
-	_fromNonZeros3Key := __option.FromNonZero[string]()
-	_prisms3Key := __prism.MakePrismWithName(
-		func(s *csvTarget) __option.Option[string] { return _fromNonZeros3Key(s.s3Key) },
-		func(v string) *csvTarget {
-			return &csvTarget{s3Key: v}
-		},
-		"csvTarget.s3Key",
-	)
-	return csvTargetRefPrisms{
-		localPath: _prismlocalPath,
-		s3Key:     _prisms3Key,
-	}
-}
 
 // RecordLenses provides [lenses] for accessing fields of [Record]
 //
@@ -705,41 +412,19 @@ func MakeRecordRefPrisms() RecordRefPrisms {
 // [lenses]: __lens.Lens
 type OptionsLenses struct {
 	// mandatory fields
-	PhenotypeInput __lens.Lens[Options, string]
-	CreatedInput   __lens.Lens[Options, string]
-	Out            __lens.Lens[Options, string]
-	InputSource    __lens.Lens[Options, string]
-	S3Bucket       __lens.Lens[Options, string]
-	S3BucketPath   __lens.Lens[Options, string]
-	Batch          __lens.Lens[Options, string]
-	S3OutPath      __lens.Lens[Options, string]
-	S3Server       __lens.Lens[Options, string]
-	S3ServerPort   __lens.Lens[Options, string]
-	AccessKey      __lens.Lens[Options, string]
-	SecretKey      __lens.Lens[Options, string]
-	StockHost      __lens.Lens[Options, string]
-	StockPort      __lens.Lens[Options, string]
-	AnnoHost       __lens.Lens[Options, string]
-	AnnoPort       __lens.Lens[Options, string]
-	DryRun         __lens.Lens[Options, bool]
+	Input       __lens.Lens[Options, string]
+	InputSource __lens.Lens[Options, string]
+	StockHost   __lens.Lens[Options, string]
+	StockPort   __lens.Lens[Options, string]
+	AnnoHost    __lens.Lens[Options, string]
+	AnnoPort    __lens.Lens[Options, string]
 	// optional fields
-	PhenotypeInputO __lens_option.LensO[Options, string]
-	CreatedInputO   __lens_option.LensO[Options, string]
-	OutO            __lens_option.LensO[Options, string]
-	InputSourceO    __lens_option.LensO[Options, string]
-	S3BucketO       __lens_option.LensO[Options, string]
-	S3BucketPathO   __lens_option.LensO[Options, string]
-	BatchO          __lens_option.LensO[Options, string]
-	S3OutPathO      __lens_option.LensO[Options, string]
-	S3ServerO       __lens_option.LensO[Options, string]
-	S3ServerPortO   __lens_option.LensO[Options, string]
-	AccessKeyO      __lens_option.LensO[Options, string]
-	SecretKeyO      __lens_option.LensO[Options, string]
-	StockHostO      __lens_option.LensO[Options, string]
-	StockPortO      __lens_option.LensO[Options, string]
-	AnnoHostO       __lens_option.LensO[Options, string]
-	AnnoPortO       __lens_option.LensO[Options, string]
-	DryRunO         __lens_option.LensO[Options, bool]
+	InputO       __lens_option.LensO[Options, string]
+	InputSourceO __lens_option.LensO[Options, string]
+	StockHostO   __lens_option.LensO[Options, string]
+	StockPortO   __lens_option.LensO[Options, string]
+	AnnoHostO    __lens_option.LensO[Options, string]
+	AnnoPortO    __lens_option.LensO[Options, string]
 }
 
 // OptionsRefLenses provides [lenses] for accessing fields of [Options] via a reference to [Options]
@@ -747,87 +432,43 @@ type OptionsLenses struct {
 // [lenses]: __lens.Lens
 type OptionsRefLenses struct {
 	// mandatory fields
-	PhenotypeInput __lens.Lens[*Options, string]
-	CreatedInput   __lens.Lens[*Options, string]
-	Out            __lens.Lens[*Options, string]
-	InputSource    __lens.Lens[*Options, string]
-	S3Bucket       __lens.Lens[*Options, string]
-	S3BucketPath   __lens.Lens[*Options, string]
-	Batch          __lens.Lens[*Options, string]
-	S3OutPath      __lens.Lens[*Options, string]
-	S3Server       __lens.Lens[*Options, string]
-	S3ServerPort   __lens.Lens[*Options, string]
-	AccessKey      __lens.Lens[*Options, string]
-	SecretKey      __lens.Lens[*Options, string]
-	StockHost      __lens.Lens[*Options, string]
-	StockPort      __lens.Lens[*Options, string]
-	AnnoHost       __lens.Lens[*Options, string]
-	AnnoPort       __lens.Lens[*Options, string]
-	DryRun         __lens.Lens[*Options, bool]
+	Input       __lens.Lens[*Options, string]
+	InputSource __lens.Lens[*Options, string]
+	StockHost   __lens.Lens[*Options, string]
+	StockPort   __lens.Lens[*Options, string]
+	AnnoHost    __lens.Lens[*Options, string]
+	AnnoPort    __lens.Lens[*Options, string]
 	// optional fields
-	PhenotypeInputO __lens_option.LensO[*Options, string]
-	CreatedInputO   __lens_option.LensO[*Options, string]
-	OutO            __lens_option.LensO[*Options, string]
-	InputSourceO    __lens_option.LensO[*Options, string]
-	S3BucketO       __lens_option.LensO[*Options, string]
-	S3BucketPathO   __lens_option.LensO[*Options, string]
-	BatchO          __lens_option.LensO[*Options, string]
-	S3OutPathO      __lens_option.LensO[*Options, string]
-	S3ServerO       __lens_option.LensO[*Options, string]
-	S3ServerPortO   __lens_option.LensO[*Options, string]
-	AccessKeyO      __lens_option.LensO[*Options, string]
-	SecretKeyO      __lens_option.LensO[*Options, string]
-	StockHostO      __lens_option.LensO[*Options, string]
-	StockPortO      __lens_option.LensO[*Options, string]
-	AnnoHostO       __lens_option.LensO[*Options, string]
-	AnnoPortO       __lens_option.LensO[*Options, string]
-	DryRunO         __lens_option.LensO[*Options, bool]
+	InputO       __lens_option.LensO[*Options, string]
+	InputSourceO __lens_option.LensO[*Options, string]
+	StockHostO   __lens_option.LensO[*Options, string]
+	StockPortO   __lens_option.LensO[*Options, string]
+	AnnoHostO    __lens_option.LensO[*Options, string]
+	AnnoPortO    __lens_option.LensO[*Options, string]
 }
 
 // OptionsPrisms provides [prisms] for accessing fields of [Options]
 //
 // [prisms]: __prism.Prism
 type OptionsPrisms struct {
-	PhenotypeInput __prism.Prism[Options, string]
-	CreatedInput   __prism.Prism[Options, string]
-	Out            __prism.Prism[Options, string]
-	InputSource    __prism.Prism[Options, string]
-	S3Bucket       __prism.Prism[Options, string]
-	S3BucketPath   __prism.Prism[Options, string]
-	Batch          __prism.Prism[Options, string]
-	S3OutPath      __prism.Prism[Options, string]
-	S3Server       __prism.Prism[Options, string]
-	S3ServerPort   __prism.Prism[Options, string]
-	AccessKey      __prism.Prism[Options, string]
-	SecretKey      __prism.Prism[Options, string]
-	StockHost      __prism.Prism[Options, string]
-	StockPort      __prism.Prism[Options, string]
-	AnnoHost       __prism.Prism[Options, string]
-	AnnoPort       __prism.Prism[Options, string]
-	DryRun         __prism.Prism[Options, bool]
+	Input       __prism.Prism[Options, string]
+	InputSource __prism.Prism[Options, string]
+	StockHost   __prism.Prism[Options, string]
+	StockPort   __prism.Prism[Options, string]
+	AnnoHost    __prism.Prism[Options, string]
+	AnnoPort    __prism.Prism[Options, string]
 }
 
 // OptionsRefPrisms provides [prisms] for accessing fields of [Options] via a reference to [Options]
 //
 // [prisms]: __prism.Prism
 type OptionsRefPrisms struct {
-	PhenotypeInput __prism.Prism[*Options, string]
-	CreatedInput   __prism.Prism[*Options, string]
-	Out            __prism.Prism[*Options, string]
-	InputSource    __prism.Prism[*Options, string]
-	S3Bucket       __prism.Prism[*Options, string]
-	S3BucketPath   __prism.Prism[*Options, string]
-	Batch          __prism.Prism[*Options, string]
-	S3OutPath      __prism.Prism[*Options, string]
-	S3Server       __prism.Prism[*Options, string]
-	S3ServerPort   __prism.Prism[*Options, string]
-	AccessKey      __prism.Prism[*Options, string]
-	SecretKey      __prism.Prism[*Options, string]
-	StockHost      __prism.Prism[*Options, string]
-	StockPort      __prism.Prism[*Options, string]
-	AnnoHost       __prism.Prism[*Options, string]
-	AnnoPort       __prism.Prism[*Options, string]
-	DryRun         __prism.Prism[*Options, bool]
+	Input       __prism.Prism[*Options, string]
+	InputSource __prism.Prism[*Options, string]
+	StockHost   __prism.Prism[*Options, string]
+	StockPort   __prism.Prism[*Options, string]
+	AnnoHost    __prism.Prism[*Options, string]
+	AnnoPort    __prism.Prism[*Options, string]
 }
 
 // MakeOptionsLenses creates a new [OptionsLenses] with [lenses] for all fields
@@ -835,65 +476,15 @@ type OptionsRefPrisms struct {
 // [lenses]:__lens.Lens
 func MakeOptionsLenses() OptionsLenses {
 	// mandatory lenses
-	lensPhenotypeInput := __lens.MakeLensWithName(
-		func(s Options) string { return s.PhenotypeInput },
-		func(s Options, v string) Options { s.PhenotypeInput = v; return s },
-		"Options.PhenotypeInput",
-	)
-	lensCreatedInput := __lens.MakeLensWithName(
-		func(s Options) string { return s.CreatedInput },
-		func(s Options, v string) Options { s.CreatedInput = v; return s },
-		"Options.CreatedInput",
-	)
-	lensOut := __lens.MakeLensWithName(
-		func(s Options) string { return s.Out },
-		func(s Options, v string) Options { s.Out = v; return s },
-		"Options.Out",
+	lensInput := __lens.MakeLensWithName(
+		func(s Options) string { return s.Input },
+		func(s Options, v string) Options { s.Input = v; return s },
+		"Options.Input",
 	)
 	lensInputSource := __lens.MakeLensWithName(
 		func(s Options) string { return s.InputSource },
 		func(s Options, v string) Options { s.InputSource = v; return s },
 		"Options.InputSource",
-	)
-	lensS3Bucket := __lens.MakeLensWithName(
-		func(s Options) string { return s.S3Bucket },
-		func(s Options, v string) Options { s.S3Bucket = v; return s },
-		"Options.S3Bucket",
-	)
-	lensS3BucketPath := __lens.MakeLensWithName(
-		func(s Options) string { return s.S3BucketPath },
-		func(s Options, v string) Options { s.S3BucketPath = v; return s },
-		"Options.S3BucketPath",
-	)
-	lensBatch := __lens.MakeLensWithName(
-		func(s Options) string { return s.Batch },
-		func(s Options, v string) Options { s.Batch = v; return s },
-		"Options.Batch",
-	)
-	lensS3OutPath := __lens.MakeLensWithName(
-		func(s Options) string { return s.S3OutPath },
-		func(s Options, v string) Options { s.S3OutPath = v; return s },
-		"Options.S3OutPath",
-	)
-	lensS3Server := __lens.MakeLensWithName(
-		func(s Options) string { return s.S3Server },
-		func(s Options, v string) Options { s.S3Server = v; return s },
-		"Options.S3Server",
-	)
-	lensS3ServerPort := __lens.MakeLensWithName(
-		func(s Options) string { return s.S3ServerPort },
-		func(s Options, v string) Options { s.S3ServerPort = v; return s },
-		"Options.S3ServerPort",
-	)
-	lensAccessKey := __lens.MakeLensWithName(
-		func(s Options) string { return s.AccessKey },
-		func(s Options, v string) Options { s.AccessKey = v; return s },
-		"Options.AccessKey",
-	)
-	lensSecretKey := __lens.MakeLensWithName(
-		func(s Options) string { return s.SecretKey },
-		func(s Options, v string) Options { s.SecretKey = v; return s },
-		"Options.SecretKey",
 	)
 	lensStockHost := __lens.MakeLensWithName(
 		func(s Options) string { return s.StockHost },
@@ -915,66 +506,28 @@ func MakeOptionsLenses() OptionsLenses {
 		func(s Options, v string) Options { s.AnnoPort = v; return s },
 		"Options.AnnoPort",
 	)
-	lensDryRun := __lens.MakeLensWithName(
-		func(s Options) bool { return s.DryRun },
-		func(s Options, v bool) Options { s.DryRun = v; return s },
-		"Options.DryRun",
-	)
 	// optional lenses
-	lensPhenotypeInputO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensPhenotypeInput)
-	lensCreatedInputO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensCreatedInput)
-	lensOutO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensOut)
+	lensInputO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensInput)
 	lensInputSourceO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensInputSource)
-	lensS3BucketO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3Bucket)
-	lensS3BucketPathO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3BucketPath)
-	lensBatchO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensBatch)
-	lensS3OutPathO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3OutPath)
-	lensS3ServerO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3Server)
-	lensS3ServerPortO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensS3ServerPort)
-	lensAccessKeyO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensAccessKey)
-	lensSecretKeyO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensSecretKey)
 	lensStockHostO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensStockHost)
 	lensStockPortO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensStockPort)
 	lensAnnoHostO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensAnnoHost)
 	lensAnnoPortO := __lens_option.FromIso[Options](__iso_option.FromZero[string]())(lensAnnoPort)
-	lensDryRunO := __lens_option.FromIso[Options](__iso_option.FromZero[bool]())(lensDryRun)
 	return OptionsLenses{
 		// mandatory lenses
-		PhenotypeInput: lensPhenotypeInput,
-		CreatedInput:   lensCreatedInput,
-		Out:            lensOut,
-		InputSource:    lensInputSource,
-		S3Bucket:       lensS3Bucket,
-		S3BucketPath:   lensS3BucketPath,
-		Batch:          lensBatch,
-		S3OutPath:      lensS3OutPath,
-		S3Server:       lensS3Server,
-		S3ServerPort:   lensS3ServerPort,
-		AccessKey:      lensAccessKey,
-		SecretKey:      lensSecretKey,
-		StockHost:      lensStockHost,
-		StockPort:      lensStockPort,
-		AnnoHost:       lensAnnoHost,
-		AnnoPort:       lensAnnoPort,
-		DryRun:         lensDryRun,
+		Input:       lensInput,
+		InputSource: lensInputSource,
+		StockHost:   lensStockHost,
+		StockPort:   lensStockPort,
+		AnnoHost:    lensAnnoHost,
+		AnnoPort:    lensAnnoPort,
 		// optional lenses
-		PhenotypeInputO: lensPhenotypeInputO,
-		CreatedInputO:   lensCreatedInputO,
-		OutO:            lensOutO,
-		InputSourceO:    lensInputSourceO,
-		S3BucketO:       lensS3BucketO,
-		S3BucketPathO:   lensS3BucketPathO,
-		BatchO:          lensBatchO,
-		S3OutPathO:      lensS3OutPathO,
-		S3ServerO:       lensS3ServerO,
-		S3ServerPortO:   lensS3ServerPortO,
-		AccessKeyO:      lensAccessKeyO,
-		SecretKeyO:      lensSecretKeyO,
-		StockHostO:      lensStockHostO,
-		StockPortO:      lensStockPortO,
-		AnnoHostO:       lensAnnoHostO,
-		AnnoPortO:       lensAnnoPortO,
-		DryRunO:         lensDryRunO,
+		InputO:       lensInputO,
+		InputSourceO: lensInputSourceO,
+		StockHostO:   lensStockHostO,
+		StockPortO:   lensStockPortO,
+		AnnoHostO:    lensAnnoHostO,
+		AnnoPortO:    lensAnnoPortO,
 	}
 }
 
@@ -983,65 +536,15 @@ func MakeOptionsLenses() OptionsLenses {
 // [lenses]:__lens.Lens
 func MakeOptionsRefLenses() OptionsRefLenses {
 	// mandatory lenses
-	lensPhenotypeInput := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.PhenotypeInput },
-		func(s *Options, v string) *Options { s.PhenotypeInput = v; return s },
-		"(*Options).PhenotypeInput",
-	)
-	lensCreatedInput := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.CreatedInput },
-		func(s *Options, v string) *Options { s.CreatedInput = v; return s },
-		"(*Options).CreatedInput",
-	)
-	lensOut := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.Out },
-		func(s *Options, v string) *Options { s.Out = v; return s },
-		"(*Options).Out",
+	lensInput := __lens.MakeLensStrictWithName(
+		func(s *Options) string { return s.Input },
+		func(s *Options, v string) *Options { s.Input = v; return s },
+		"(*Options).Input",
 	)
 	lensInputSource := __lens.MakeLensStrictWithName(
 		func(s *Options) string { return s.InputSource },
 		func(s *Options, v string) *Options { s.InputSource = v; return s },
 		"(*Options).InputSource",
-	)
-	lensS3Bucket := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.S3Bucket },
-		func(s *Options, v string) *Options { s.S3Bucket = v; return s },
-		"(*Options).S3Bucket",
-	)
-	lensS3BucketPath := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.S3BucketPath },
-		func(s *Options, v string) *Options { s.S3BucketPath = v; return s },
-		"(*Options).S3BucketPath",
-	)
-	lensBatch := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.Batch },
-		func(s *Options, v string) *Options { s.Batch = v; return s },
-		"(*Options).Batch",
-	)
-	lensS3OutPath := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.S3OutPath },
-		func(s *Options, v string) *Options { s.S3OutPath = v; return s },
-		"(*Options).S3OutPath",
-	)
-	lensS3Server := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.S3Server },
-		func(s *Options, v string) *Options { s.S3Server = v; return s },
-		"(*Options).S3Server",
-	)
-	lensS3ServerPort := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.S3ServerPort },
-		func(s *Options, v string) *Options { s.S3ServerPort = v; return s },
-		"(*Options).S3ServerPort",
-	)
-	lensAccessKey := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.AccessKey },
-		func(s *Options, v string) *Options { s.AccessKey = v; return s },
-		"(*Options).AccessKey",
-	)
-	lensSecretKey := __lens.MakeLensStrictWithName(
-		func(s *Options) string { return s.SecretKey },
-		func(s *Options, v string) *Options { s.SecretKey = v; return s },
-		"(*Options).SecretKey",
 	)
 	lensStockHost := __lens.MakeLensStrictWithName(
 		func(s *Options) string { return s.StockHost },
@@ -1063,66 +566,28 @@ func MakeOptionsRefLenses() OptionsRefLenses {
 		func(s *Options, v string) *Options { s.AnnoPort = v; return s },
 		"(*Options).AnnoPort",
 	)
-	lensDryRun := __lens.MakeLensStrictWithName(
-		func(s *Options) bool { return s.DryRun },
-		func(s *Options, v bool) *Options { s.DryRun = v; return s },
-		"(*Options).DryRun",
-	)
 	// optional lenses
-	lensPhenotypeInputO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensPhenotypeInput)
-	lensCreatedInputO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensCreatedInput)
-	lensOutO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensOut)
+	lensInputO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensInput)
 	lensInputSourceO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensInputSource)
-	lensS3BucketO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3Bucket)
-	lensS3BucketPathO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3BucketPath)
-	lensBatchO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensBatch)
-	lensS3OutPathO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3OutPath)
-	lensS3ServerO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3Server)
-	lensS3ServerPortO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensS3ServerPort)
-	lensAccessKeyO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensAccessKey)
-	lensSecretKeyO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensSecretKey)
 	lensStockHostO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensStockHost)
 	lensStockPortO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensStockPort)
 	lensAnnoHostO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensAnnoHost)
 	lensAnnoPortO := __lens_option.FromIso[*Options](__iso_option.FromZero[string]())(lensAnnoPort)
-	lensDryRunO := __lens_option.FromIso[*Options](__iso_option.FromZero[bool]())(lensDryRun)
 	return OptionsRefLenses{
 		// mandatory lenses
-		PhenotypeInput: lensPhenotypeInput,
-		CreatedInput:   lensCreatedInput,
-		Out:            lensOut,
-		InputSource:    lensInputSource,
-		S3Bucket:       lensS3Bucket,
-		S3BucketPath:   lensS3BucketPath,
-		Batch:          lensBatch,
-		S3OutPath:      lensS3OutPath,
-		S3Server:       lensS3Server,
-		S3ServerPort:   lensS3ServerPort,
-		AccessKey:      lensAccessKey,
-		SecretKey:      lensSecretKey,
-		StockHost:      lensStockHost,
-		StockPort:      lensStockPort,
-		AnnoHost:       lensAnnoHost,
-		AnnoPort:       lensAnnoPort,
-		DryRun:         lensDryRun,
+		Input:       lensInput,
+		InputSource: lensInputSource,
+		StockHost:   lensStockHost,
+		StockPort:   lensStockPort,
+		AnnoHost:    lensAnnoHost,
+		AnnoPort:    lensAnnoPort,
 		// optional lenses
-		PhenotypeInputO: lensPhenotypeInputO,
-		CreatedInputO:   lensCreatedInputO,
-		OutO:            lensOutO,
-		InputSourceO:    lensInputSourceO,
-		S3BucketO:       lensS3BucketO,
-		S3BucketPathO:   lensS3BucketPathO,
-		BatchO:          lensBatchO,
-		S3OutPathO:      lensS3OutPathO,
-		S3ServerO:       lensS3ServerO,
-		S3ServerPortO:   lensS3ServerPortO,
-		AccessKeyO:      lensAccessKeyO,
-		SecretKeyO:      lensSecretKeyO,
-		StockHostO:      lensStockHostO,
-		StockPortO:      lensStockPortO,
-		AnnoHostO:       lensAnnoHostO,
-		AnnoPortO:       lensAnnoPortO,
-		DryRunO:         lensDryRunO,
+		InputO:       lensInputO,
+		InputSourceO: lensInputSourceO,
+		StockHostO:   lensStockHostO,
+		StockPortO:   lensStockPortO,
+		AnnoHostO:    lensAnnoHostO,
+		AnnoPortO:    lensAnnoPortO,
 	}
 }
 
@@ -1130,29 +595,13 @@ func MakeOptionsRefLenses() OptionsRefLenses {
 //
 // [prisms]:__prism.Prism
 func MakeOptionsPrisms() OptionsPrisms {
-	_fromNonZeroPhenotypeInput := __option.FromNonZero[string]()
-	_prismPhenotypeInput := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroPhenotypeInput(s.PhenotypeInput) },
+	_fromNonZeroInput := __option.FromNonZero[string]()
+	_prismInput := __prism.MakePrismWithName(
+		func(s Options) __option.Option[string] { return _fromNonZeroInput(s.Input) },
 		func(v string) Options {
-			return Options{PhenotypeInput: v}
+			return Options{Input: v}
 		},
-		"Options.PhenotypeInput",
-	)
-	_fromNonZeroCreatedInput := __option.FromNonZero[string]()
-	_prismCreatedInput := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroCreatedInput(s.CreatedInput) },
-		func(v string) Options {
-			return Options{CreatedInput: v}
-		},
-		"Options.CreatedInput",
-	)
-	_fromNonZeroOut := __option.FromNonZero[string]()
-	_prismOut := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroOut(s.Out) },
-		func(v string) Options {
-			return Options{Out: v}
-		},
-		"Options.Out",
+		"Options.Input",
 	)
 	_fromNonZeroInputSource := __option.FromNonZero[string]()
 	_prismInputSource := __prism.MakePrismWithName(
@@ -1161,70 +610,6 @@ func MakeOptionsPrisms() OptionsPrisms {
 			return Options{InputSource: v}
 		},
 		"Options.InputSource",
-	)
-	_fromNonZeroS3Bucket := __option.FromNonZero[string]()
-	_prismS3Bucket := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroS3Bucket(s.S3Bucket) },
-		func(v string) Options {
-			return Options{S3Bucket: v}
-		},
-		"Options.S3Bucket",
-	)
-	_fromNonZeroS3BucketPath := __option.FromNonZero[string]()
-	_prismS3BucketPath := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroS3BucketPath(s.S3BucketPath) },
-		func(v string) Options {
-			return Options{S3BucketPath: v}
-		},
-		"Options.S3BucketPath",
-	)
-	_fromNonZeroBatch := __option.FromNonZero[string]()
-	_prismBatch := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroBatch(s.Batch) },
-		func(v string) Options {
-			return Options{Batch: v}
-		},
-		"Options.Batch",
-	)
-	_fromNonZeroS3OutPath := __option.FromNonZero[string]()
-	_prismS3OutPath := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroS3OutPath(s.S3OutPath) },
-		func(v string) Options {
-			return Options{S3OutPath: v}
-		},
-		"Options.S3OutPath",
-	)
-	_fromNonZeroS3Server := __option.FromNonZero[string]()
-	_prismS3Server := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroS3Server(s.S3Server) },
-		func(v string) Options {
-			return Options{S3Server: v}
-		},
-		"Options.S3Server",
-	)
-	_fromNonZeroS3ServerPort := __option.FromNonZero[string]()
-	_prismS3ServerPort := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroS3ServerPort(s.S3ServerPort) },
-		func(v string) Options {
-			return Options{S3ServerPort: v}
-		},
-		"Options.S3ServerPort",
-	)
-	_fromNonZeroAccessKey := __option.FromNonZero[string]()
-	_prismAccessKey := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroAccessKey(s.AccessKey) },
-		func(v string) Options {
-			return Options{AccessKey: v}
-		},
-		"Options.AccessKey",
-	)
-	_fromNonZeroSecretKey := __option.FromNonZero[string]()
-	_prismSecretKey := __prism.MakePrismWithName(
-		func(s Options) __option.Option[string] { return _fromNonZeroSecretKey(s.SecretKey) },
-		func(v string) Options {
-			return Options{SecretKey: v}
-		},
-		"Options.SecretKey",
 	)
 	_fromNonZeroStockHost := __option.FromNonZero[string]()
 	_prismStockHost := __prism.MakePrismWithName(
@@ -1258,32 +643,13 @@ func MakeOptionsPrisms() OptionsPrisms {
 		},
 		"Options.AnnoPort",
 	)
-	_fromNonZeroDryRun := __option.FromNonZero[bool]()
-	_prismDryRun := __prism.MakePrismWithName(
-		func(s Options) __option.Option[bool] { return _fromNonZeroDryRun(s.DryRun) },
-		func(v bool) Options {
-			return Options{DryRun: v}
-		},
-		"Options.DryRun",
-	)
 	return OptionsPrisms{
-		PhenotypeInput: _prismPhenotypeInput,
-		CreatedInput:   _prismCreatedInput,
-		Out:            _prismOut,
-		InputSource:    _prismInputSource,
-		S3Bucket:       _prismS3Bucket,
-		S3BucketPath:   _prismS3BucketPath,
-		Batch:          _prismBatch,
-		S3OutPath:      _prismS3OutPath,
-		S3Server:       _prismS3Server,
-		S3ServerPort:   _prismS3ServerPort,
-		AccessKey:      _prismAccessKey,
-		SecretKey:      _prismSecretKey,
-		StockHost:      _prismStockHost,
-		StockPort:      _prismStockPort,
-		AnnoHost:       _prismAnnoHost,
-		AnnoPort:       _prismAnnoPort,
-		DryRun:         _prismDryRun,
+		Input:       _prismInput,
+		InputSource: _prismInputSource,
+		StockHost:   _prismStockHost,
+		StockPort:   _prismStockPort,
+		AnnoHost:    _prismAnnoHost,
+		AnnoPort:    _prismAnnoPort,
 	}
 }
 
@@ -1291,29 +657,13 @@ func MakeOptionsPrisms() OptionsPrisms {
 //
 // [prisms]:__prism.Prism
 func MakeOptionsRefPrisms() OptionsRefPrisms {
-	_fromNonZeroPhenotypeInput := __option.FromNonZero[string]()
-	_prismPhenotypeInput := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroPhenotypeInput(s.PhenotypeInput) },
+	_fromNonZeroInput := __option.FromNonZero[string]()
+	_prismInput := __prism.MakePrismWithName(
+		func(s *Options) __option.Option[string] { return _fromNonZeroInput(s.Input) },
 		func(v string) *Options {
-			return &Options{PhenotypeInput: v}
+			return &Options{Input: v}
 		},
-		"Options.PhenotypeInput",
-	)
-	_fromNonZeroCreatedInput := __option.FromNonZero[string]()
-	_prismCreatedInput := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroCreatedInput(s.CreatedInput) },
-		func(v string) *Options {
-			return &Options{CreatedInput: v}
-		},
-		"Options.CreatedInput",
-	)
-	_fromNonZeroOut := __option.FromNonZero[string]()
-	_prismOut := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroOut(s.Out) },
-		func(v string) *Options {
-			return &Options{Out: v}
-		},
-		"Options.Out",
+		"Options.Input",
 	)
 	_fromNonZeroInputSource := __option.FromNonZero[string]()
 	_prismInputSource := __prism.MakePrismWithName(
@@ -1322,70 +672,6 @@ func MakeOptionsRefPrisms() OptionsRefPrisms {
 			return &Options{InputSource: v}
 		},
 		"Options.InputSource",
-	)
-	_fromNonZeroS3Bucket := __option.FromNonZero[string]()
-	_prismS3Bucket := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroS3Bucket(s.S3Bucket) },
-		func(v string) *Options {
-			return &Options{S3Bucket: v}
-		},
-		"Options.S3Bucket",
-	)
-	_fromNonZeroS3BucketPath := __option.FromNonZero[string]()
-	_prismS3BucketPath := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroS3BucketPath(s.S3BucketPath) },
-		func(v string) *Options {
-			return &Options{S3BucketPath: v}
-		},
-		"Options.S3BucketPath",
-	)
-	_fromNonZeroBatch := __option.FromNonZero[string]()
-	_prismBatch := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroBatch(s.Batch) },
-		func(v string) *Options {
-			return &Options{Batch: v}
-		},
-		"Options.Batch",
-	)
-	_fromNonZeroS3OutPath := __option.FromNonZero[string]()
-	_prismS3OutPath := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroS3OutPath(s.S3OutPath) },
-		func(v string) *Options {
-			return &Options{S3OutPath: v}
-		},
-		"Options.S3OutPath",
-	)
-	_fromNonZeroS3Server := __option.FromNonZero[string]()
-	_prismS3Server := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroS3Server(s.S3Server) },
-		func(v string) *Options {
-			return &Options{S3Server: v}
-		},
-		"Options.S3Server",
-	)
-	_fromNonZeroS3ServerPort := __option.FromNonZero[string]()
-	_prismS3ServerPort := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroS3ServerPort(s.S3ServerPort) },
-		func(v string) *Options {
-			return &Options{S3ServerPort: v}
-		},
-		"Options.S3ServerPort",
-	)
-	_fromNonZeroAccessKey := __option.FromNonZero[string]()
-	_prismAccessKey := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroAccessKey(s.AccessKey) },
-		func(v string) *Options {
-			return &Options{AccessKey: v}
-		},
-		"Options.AccessKey",
-	)
-	_fromNonZeroSecretKey := __option.FromNonZero[string]()
-	_prismSecretKey := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[string] { return _fromNonZeroSecretKey(s.SecretKey) },
-		func(v string) *Options {
-			return &Options{SecretKey: v}
-		},
-		"Options.SecretKey",
 	)
 	_fromNonZeroStockHost := __option.FromNonZero[string]()
 	_prismStockHost := __prism.MakePrismWithName(
@@ -1419,32 +705,161 @@ func MakeOptionsRefPrisms() OptionsRefPrisms {
 		},
 		"Options.AnnoPort",
 	)
-	_fromNonZeroDryRun := __option.FromNonZero[bool]()
-	_prismDryRun := __prism.MakePrismWithName(
-		func(s *Options) __option.Option[bool] { return _fromNonZeroDryRun(s.DryRun) },
-		func(v bool) *Options {
-			return &Options{DryRun: v}
-		},
-		"Options.DryRun",
-	)
 	return OptionsRefPrisms{
-		PhenotypeInput: _prismPhenotypeInput,
-		CreatedInput:   _prismCreatedInput,
-		Out:            _prismOut,
-		InputSource:    _prismInputSource,
-		S3Bucket:       _prismS3Bucket,
-		S3BucketPath:   _prismS3BucketPath,
-		Batch:          _prismBatch,
-		S3OutPath:      _prismS3OutPath,
-		S3Server:       _prismS3Server,
-		S3ServerPort:   _prismS3ServerPort,
-		AccessKey:      _prismAccessKey,
-		SecretKey:      _prismSecretKey,
-		StockHost:      _prismStockHost,
-		StockPort:      _prismStockPort,
-		AnnoHost:       _prismAnnoHost,
-		AnnoPort:       _prismAnnoPort,
-		DryRun:         _prismDryRun,
+		Input:       _prismInput,
+		InputSource: _prismInputSource,
+		StockHost:   _prismStockHost,
+		StockPort:   _prismStockPort,
+		AnnoHost:    _prismAnnoHost,
+		AnnoPort:    _prismAnnoPort,
+	}
+}
+
+// StatsLenses provides [lenses] for accessing fields of [Stats]
+//
+// [lenses]: __lens.Lens
+type StatsLenses struct {
+	// mandatory fields
+	TotalPhenotypes   __lens.Lens[Stats, int]
+	CreatedPhenotypes __lens.Lens[Stats, int]
+	// optional fields
+	TotalPhenotypesO   __lens_option.LensO[Stats, int]
+	CreatedPhenotypesO __lens_option.LensO[Stats, int]
+}
+
+// StatsRefLenses provides [lenses] for accessing fields of [Stats] via a reference to [Stats]
+//
+// [lenses]: __lens.Lens
+type StatsRefLenses struct {
+	// mandatory fields
+	TotalPhenotypes   __lens.Lens[*Stats, int]
+	CreatedPhenotypes __lens.Lens[*Stats, int]
+	// optional fields
+	TotalPhenotypesO   __lens_option.LensO[*Stats, int]
+	CreatedPhenotypesO __lens_option.LensO[*Stats, int]
+}
+
+// StatsPrisms provides [prisms] for accessing fields of [Stats]
+//
+// [prisms]: __prism.Prism
+type StatsPrisms struct {
+	TotalPhenotypes   __prism.Prism[Stats, int]
+	CreatedPhenotypes __prism.Prism[Stats, int]
+}
+
+// StatsRefPrisms provides [prisms] for accessing fields of [Stats] via a reference to [Stats]
+//
+// [prisms]: __prism.Prism
+type StatsRefPrisms struct {
+	TotalPhenotypes   __prism.Prism[*Stats, int]
+	CreatedPhenotypes __prism.Prism[*Stats, int]
+}
+
+// MakeStatsLenses creates a new [StatsLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeStatsLenses() StatsLenses {
+	// mandatory lenses
+	lensTotalPhenotypes := __lens.MakeLensWithName(
+		func(s Stats) int { return s.TotalPhenotypes },
+		func(s Stats, v int) Stats { s.TotalPhenotypes = v; return s },
+		"Stats.TotalPhenotypes",
+	)
+	lensCreatedPhenotypes := __lens.MakeLensWithName(
+		func(s Stats) int { return s.CreatedPhenotypes },
+		func(s Stats, v int) Stats { s.CreatedPhenotypes = v; return s },
+		"Stats.CreatedPhenotypes",
+	)
+	// optional lenses
+	lensTotalPhenotypesO := __lens_option.FromIso[Stats](__iso_option.FromZero[int]())(lensTotalPhenotypes)
+	lensCreatedPhenotypesO := __lens_option.FromIso[Stats](__iso_option.FromZero[int]())(lensCreatedPhenotypes)
+	return StatsLenses{
+		// mandatory lenses
+		TotalPhenotypes:   lensTotalPhenotypes,
+		CreatedPhenotypes: lensCreatedPhenotypes,
+		// optional lenses
+		TotalPhenotypesO:   lensTotalPhenotypesO,
+		CreatedPhenotypesO: lensCreatedPhenotypesO,
+	}
+}
+
+// MakeStatsRefLenses creates a new [StatsRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeStatsRefLenses() StatsRefLenses {
+	// mandatory lenses
+	lensTotalPhenotypes := __lens.MakeLensStrictWithName(
+		func(s *Stats) int { return s.TotalPhenotypes },
+		func(s *Stats, v int) *Stats { s.TotalPhenotypes = v; return s },
+		"(*Stats).TotalPhenotypes",
+	)
+	lensCreatedPhenotypes := __lens.MakeLensStrictWithName(
+		func(s *Stats) int { return s.CreatedPhenotypes },
+		func(s *Stats, v int) *Stats { s.CreatedPhenotypes = v; return s },
+		"(*Stats).CreatedPhenotypes",
+	)
+	// optional lenses
+	lensTotalPhenotypesO := __lens_option.FromIso[*Stats](__iso_option.FromZero[int]())(lensTotalPhenotypes)
+	lensCreatedPhenotypesO := __lens_option.FromIso[*Stats](__iso_option.FromZero[int]())(lensCreatedPhenotypes)
+	return StatsRefLenses{
+		// mandatory lenses
+		TotalPhenotypes:   lensTotalPhenotypes,
+		CreatedPhenotypes: lensCreatedPhenotypes,
+		// optional lenses
+		TotalPhenotypesO:   lensTotalPhenotypesO,
+		CreatedPhenotypesO: lensCreatedPhenotypesO,
+	}
+}
+
+// MakeStatsPrisms creates a new [StatsPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeStatsPrisms() StatsPrisms {
+	_fromNonZeroTotalPhenotypes := __option.FromNonZero[int]()
+	_prismTotalPhenotypes := __prism.MakePrismWithName(
+		func(s Stats) __option.Option[int] { return _fromNonZeroTotalPhenotypes(s.TotalPhenotypes) },
+		func(v int) Stats {
+			return Stats{TotalPhenotypes: v}
+		},
+		"Stats.TotalPhenotypes",
+	)
+	_fromNonZeroCreatedPhenotypes := __option.FromNonZero[int]()
+	_prismCreatedPhenotypes := __prism.MakePrismWithName(
+		func(s Stats) __option.Option[int] { return _fromNonZeroCreatedPhenotypes(s.CreatedPhenotypes) },
+		func(v int) Stats {
+			return Stats{CreatedPhenotypes: v}
+		},
+		"Stats.CreatedPhenotypes",
+	)
+	return StatsPrisms{
+		TotalPhenotypes:   _prismTotalPhenotypes,
+		CreatedPhenotypes: _prismCreatedPhenotypes,
+	}
+}
+
+// MakeStatsRefPrisms creates a new [StatsRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeStatsRefPrisms() StatsRefPrisms {
+	_fromNonZeroTotalPhenotypes := __option.FromNonZero[int]()
+	_prismTotalPhenotypes := __prism.MakePrismWithName(
+		func(s *Stats) __option.Option[int] { return _fromNonZeroTotalPhenotypes(s.TotalPhenotypes) },
+		func(v int) *Stats {
+			return &Stats{TotalPhenotypes: v}
+		},
+		"Stats.TotalPhenotypes",
+	)
+	_fromNonZeroCreatedPhenotypes := __option.FromNonZero[int]()
+	_prismCreatedPhenotypes := __prism.MakePrismWithName(
+		func(s *Stats) __option.Option[int] { return _fromNonZeroCreatedPhenotypes(s.CreatedPhenotypes) },
+		func(v int) *Stats {
+			return &Stats{CreatedPhenotypes: v}
+		},
+		"Stats.CreatedPhenotypes",
+	)
+	return StatsRefPrisms{
+		TotalPhenotypes:   _prismTotalPhenotypes,
+		CreatedPhenotypes: _prismCreatedPhenotypes,
 	}
 }
 
@@ -1596,6 +1011,434 @@ func MakeStrainCheckRefPrisms() StrainCheckRefPrisms {
 	}
 }
 
+// ConnectionsLenses provides [lenses] for accessing fields of [Connections]
+//
+// [lenses]: __lens.Lens
+type ConnectionsLenses struct {
+	// mandatory fields
+	StockConn __lens.Lens[Connections, *grpc.ClientConn]
+	AnnoConn  __lens.Lens[Connections, *grpc.ClientConn]
+	Stock     __lens.Lens[Connections, stockpb.StockServiceClient]
+	Anno      __lens.Lens[Connections, annopb.TaggedAnnotationServiceClient]
+	// optional fields
+	StockConnO __lens_option.LensO[Connections, *grpc.ClientConn]
+	AnnoConnO  __lens_option.LensO[Connections, *grpc.ClientConn]
+}
+
+// ConnectionsRefLenses provides [lenses] for accessing fields of [Connections] via a reference to [Connections]
+//
+// [lenses]: __lens.Lens
+type ConnectionsRefLenses struct {
+	// mandatory fields
+	StockConn __lens.Lens[*Connections, *grpc.ClientConn]
+	AnnoConn  __lens.Lens[*Connections, *grpc.ClientConn]
+	Stock     __lens.Lens[*Connections, stockpb.StockServiceClient]
+	Anno      __lens.Lens[*Connections, annopb.TaggedAnnotationServiceClient]
+	// optional fields
+	StockConnO __lens_option.LensO[*Connections, *grpc.ClientConn]
+	AnnoConnO  __lens_option.LensO[*Connections, *grpc.ClientConn]
+}
+
+// ConnectionsPrisms provides [prisms] for accessing fields of [Connections]
+//
+// [prisms]: __prism.Prism
+type ConnectionsPrisms struct {
+	StockConn __prism.Prism[Connections, *grpc.ClientConn]
+	AnnoConn  __prism.Prism[Connections, *grpc.ClientConn]
+	Stock     __prism.Prism[Connections, stockpb.StockServiceClient]
+	Anno      __prism.Prism[Connections, annopb.TaggedAnnotationServiceClient]
+}
+
+// ConnectionsRefPrisms provides [prisms] for accessing fields of [Connections] via a reference to [Connections]
+//
+// [prisms]: __prism.Prism
+type ConnectionsRefPrisms struct {
+	StockConn __prism.Prism[*Connections, *grpc.ClientConn]
+	AnnoConn  __prism.Prism[*Connections, *grpc.ClientConn]
+	Stock     __prism.Prism[*Connections, stockpb.StockServiceClient]
+	Anno      __prism.Prism[*Connections, annopb.TaggedAnnotationServiceClient]
+}
+
+// MakeConnectionsLenses creates a new [ConnectionsLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeConnectionsLenses() ConnectionsLenses {
+	// mandatory lenses
+	lensStockConn := __lens.MakeLensWithName(
+		func(s Connections) *grpc.ClientConn { return s.StockConn },
+		func(s Connections, v *grpc.ClientConn) Connections { s.StockConn = v; return s },
+		"Connections.StockConn",
+	)
+	lensAnnoConn := __lens.MakeLensWithName(
+		func(s Connections) *grpc.ClientConn { return s.AnnoConn },
+		func(s Connections, v *grpc.ClientConn) Connections { s.AnnoConn = v; return s },
+		"Connections.AnnoConn",
+	)
+	lensStock := __lens.MakeLensWithName(
+		func(s Connections) stockpb.StockServiceClient { return s.Stock },
+		func(s Connections, v stockpb.StockServiceClient) Connections { s.Stock = v; return s },
+		"Connections.Stock",
+	)
+	lensAnno := __lens.MakeLensWithName(
+		func(s Connections) annopb.TaggedAnnotationServiceClient { return s.Anno },
+		func(s Connections, v annopb.TaggedAnnotationServiceClient) Connections { s.Anno = v; return s },
+		"Connections.Anno",
+	)
+	// optional lenses
+	lensStockConnO := __lens_option.FromIso[Connections](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
+	lensAnnoConnO := __lens_option.FromIso[Connections](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
+	return ConnectionsLenses{
+		// mandatory lenses
+		StockConn: lensStockConn,
+		AnnoConn:  lensAnnoConn,
+		Stock:     lensStock,
+		Anno:      lensAnno,
+		// optional lenses
+		StockConnO: lensStockConnO,
+		AnnoConnO:  lensAnnoConnO,
+	}
+}
+
+// MakeConnectionsRefLenses creates a new [ConnectionsRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeConnectionsRefLenses() ConnectionsRefLenses {
+	// mandatory lenses
+	lensStockConn := __lens.MakeLensStrictWithName(
+		func(s *Connections) *grpc.ClientConn { return s.StockConn },
+		func(s *Connections, v *grpc.ClientConn) *Connections { s.StockConn = v; return s },
+		"(*Connections).StockConn",
+	)
+	lensAnnoConn := __lens.MakeLensStrictWithName(
+		func(s *Connections) *grpc.ClientConn { return s.AnnoConn },
+		func(s *Connections, v *grpc.ClientConn) *Connections { s.AnnoConn = v; return s },
+		"(*Connections).AnnoConn",
+	)
+	lensStock := __lens.MakeLensRefWithName(
+		func(s *Connections) stockpb.StockServiceClient { return s.Stock },
+		func(s *Connections, v stockpb.StockServiceClient) *Connections { s.Stock = v; return s },
+		"(*Connections).Stock",
+	)
+	lensAnno := __lens.MakeLensRefWithName(
+		func(s *Connections) annopb.TaggedAnnotationServiceClient { return s.Anno },
+		func(s *Connections, v annopb.TaggedAnnotationServiceClient) *Connections { s.Anno = v; return s },
+		"(*Connections).Anno",
+	)
+	// optional lenses
+	lensStockConnO := __lens_option.FromIso[*Connections](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
+	lensAnnoConnO := __lens_option.FromIso[*Connections](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
+	return ConnectionsRefLenses{
+		// mandatory lenses
+		StockConn: lensStockConn,
+		AnnoConn:  lensAnnoConn,
+		Stock:     lensStock,
+		Anno:      lensAnno,
+		// optional lenses
+		StockConnO: lensStockConnO,
+		AnnoConnO:  lensAnnoConnO,
+	}
+}
+
+// MakeConnectionsPrisms creates a new [ConnectionsPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeConnectionsPrisms() ConnectionsPrisms {
+	_fromNonZeroStockConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismStockConn := __prism.MakePrismWithName(
+		func(s Connections) __option.Option[*grpc.ClientConn] { return _fromNonZeroStockConn(s.StockConn) },
+		func(v *grpc.ClientConn) Connections {
+			return Connections{StockConn: v}
+		},
+		"Connections.StockConn",
+	)
+	_fromNonZeroAnnoConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismAnnoConn := __prism.MakePrismWithName(
+		func(s Connections) __option.Option[*grpc.ClientConn] { return _fromNonZeroAnnoConn(s.AnnoConn) },
+		func(v *grpc.ClientConn) Connections {
+			return Connections{AnnoConn: v}
+		},
+		"Connections.AnnoConn",
+	)
+	_prismStock := __prism.MakePrismWithName(
+		func(s Connections) __option.Option[stockpb.StockServiceClient] { return __option.Some(s.Stock) },
+		func(v stockpb.StockServiceClient) Connections {
+			return Connections{Stock: v}
+		},
+		"Connections.Stock",
+	)
+	_prismAnno := __prism.MakePrismWithName(
+		func(s Connections) __option.Option[annopb.TaggedAnnotationServiceClient] {
+			return __option.Some(s.Anno)
+		},
+		func(v annopb.TaggedAnnotationServiceClient) Connections {
+			return Connections{Anno: v}
+		},
+		"Connections.Anno",
+	)
+	return ConnectionsPrisms{
+		StockConn: _prismStockConn,
+		AnnoConn:  _prismAnnoConn,
+		Stock:     _prismStock,
+		Anno:      _prismAnno,
+	}
+}
+
+// MakeConnectionsRefPrisms creates a new [ConnectionsRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeConnectionsRefPrisms() ConnectionsRefPrisms {
+	_fromNonZeroStockConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismStockConn := __prism.MakePrismWithName(
+		func(s *Connections) __option.Option[*grpc.ClientConn] { return _fromNonZeroStockConn(s.StockConn) },
+		func(v *grpc.ClientConn) *Connections {
+			return &Connections{StockConn: v}
+		},
+		"Connections.StockConn",
+	)
+	_fromNonZeroAnnoConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismAnnoConn := __prism.MakePrismWithName(
+		func(s *Connections) __option.Option[*grpc.ClientConn] { return _fromNonZeroAnnoConn(s.AnnoConn) },
+		func(v *grpc.ClientConn) *Connections {
+			return &Connections{AnnoConn: v}
+		},
+		"Connections.AnnoConn",
+	)
+	_prismStock := __prism.MakePrismWithName(
+		func(s *Connections) __option.Option[stockpb.StockServiceClient] { return __option.Some(s.Stock) },
+		func(v stockpb.StockServiceClient) *Connections {
+			return &Connections{Stock: v}
+		},
+		"Connections.Stock",
+	)
+	_prismAnno := __prism.MakePrismWithName(
+		func(s *Connections) __option.Option[annopb.TaggedAnnotationServiceClient] {
+			return __option.Some(s.Anno)
+		},
+		func(v annopb.TaggedAnnotationServiceClient) *Connections {
+			return &Connections{Anno: v}
+		},
+		"Connections.Anno",
+	)
+	return ConnectionsRefPrisms{
+		StockConn: _prismStockConn,
+		AnnoConn:  _prismAnnoConn,
+		Stock:     _prismStock,
+		Anno:      _prismAnno,
+	}
+}
+
+// ResourcesLenses provides [lenses] for accessing fields of [Resources]
+//
+// [lenses]: __lens.Lens
+type ResourcesLenses struct {
+	// mandatory fields
+	Conns   __lens.Lens[Resources, Connections]
+	Logger  __lens.Lens[Resources, *slog.Logger]
+	LogFile __lens.Lens[Resources, *os.File]
+	Input   __lens.Lens[Resources, io.ReadCloser]
+	// optional fields
+	LoggerO  __lens_option.LensO[Resources, *slog.Logger]
+	LogFileO __lens_option.LensO[Resources, *os.File]
+}
+
+// ResourcesRefLenses provides [lenses] for accessing fields of [Resources] via a reference to [Resources]
+//
+// [lenses]: __lens.Lens
+type ResourcesRefLenses struct {
+	// mandatory fields
+	Conns   __lens.Lens[*Resources, Connections]
+	Logger  __lens.Lens[*Resources, *slog.Logger]
+	LogFile __lens.Lens[*Resources, *os.File]
+	Input   __lens.Lens[*Resources, io.ReadCloser]
+	// optional fields
+	LoggerO  __lens_option.LensO[*Resources, *slog.Logger]
+	LogFileO __lens_option.LensO[*Resources, *os.File]
+}
+
+// ResourcesPrisms provides [prisms] for accessing fields of [Resources]
+//
+// [prisms]: __prism.Prism
+type ResourcesPrisms struct {
+	Conns   __prism.Prism[Resources, Connections]
+	Logger  __prism.Prism[Resources, *slog.Logger]
+	LogFile __prism.Prism[Resources, *os.File]
+	Input   __prism.Prism[Resources, io.ReadCloser]
+}
+
+// ResourcesRefPrisms provides [prisms] for accessing fields of [Resources] via a reference to [Resources]
+//
+// [prisms]: __prism.Prism
+type ResourcesRefPrisms struct {
+	Conns   __prism.Prism[*Resources, Connections]
+	Logger  __prism.Prism[*Resources, *slog.Logger]
+	LogFile __prism.Prism[*Resources, *os.File]
+	Input   __prism.Prism[*Resources, io.ReadCloser]
+}
+
+// MakeResourcesLenses creates a new [ResourcesLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeResourcesLenses() ResourcesLenses {
+	// mandatory lenses
+	lensConns := __lens.MakeLensWithName(
+		func(s Resources) Connections { return s.Conns },
+		func(s Resources, v Connections) Resources { s.Conns = v; return s },
+		"Resources.Conns",
+	)
+	lensLogger := __lens.MakeLensWithName(
+		func(s Resources) *slog.Logger { return s.Logger },
+		func(s Resources, v *slog.Logger) Resources { s.Logger = v; return s },
+		"Resources.Logger",
+	)
+	lensLogFile := __lens.MakeLensWithName(
+		func(s Resources) *os.File { return s.LogFile },
+		func(s Resources, v *os.File) Resources { s.LogFile = v; return s },
+		"Resources.LogFile",
+	)
+	lensInput := __lens.MakeLensWithName(
+		func(s Resources) io.ReadCloser { return s.Input },
+		func(s Resources, v io.ReadCloser) Resources { s.Input = v; return s },
+		"Resources.Input",
+	)
+	// optional lenses
+	lensLoggerO := __lens_option.FromIso[Resources](__iso_option.FromZero[*slog.Logger]())(lensLogger)
+	lensLogFileO := __lens_option.FromIso[Resources](__iso_option.FromZero[*os.File]())(lensLogFile)
+	return ResourcesLenses{
+		// mandatory lenses
+		Conns:   lensConns,
+		Logger:  lensLogger,
+		LogFile: lensLogFile,
+		Input:   lensInput,
+		// optional lenses
+		LoggerO:  lensLoggerO,
+		LogFileO: lensLogFileO,
+	}
+}
+
+// MakeResourcesRefLenses creates a new [ResourcesRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeResourcesRefLenses() ResourcesRefLenses {
+	// mandatory lenses
+	lensConns := __lens.MakeLensRefWithName(
+		func(s *Resources) Connections { return s.Conns },
+		func(s *Resources, v Connections) *Resources { s.Conns = v; return s },
+		"(*Resources).Conns",
+	)
+	lensLogger := __lens.MakeLensStrictWithName(
+		func(s *Resources) *slog.Logger { return s.Logger },
+		func(s *Resources, v *slog.Logger) *Resources { s.Logger = v; return s },
+		"(*Resources).Logger",
+	)
+	lensLogFile := __lens.MakeLensStrictWithName(
+		func(s *Resources) *os.File { return s.LogFile },
+		func(s *Resources, v *os.File) *Resources { s.LogFile = v; return s },
+		"(*Resources).LogFile",
+	)
+	lensInput := __lens.MakeLensRefWithName(
+		func(s *Resources) io.ReadCloser { return s.Input },
+		func(s *Resources, v io.ReadCloser) *Resources { s.Input = v; return s },
+		"(*Resources).Input",
+	)
+	// optional lenses
+	lensLoggerO := __lens_option.FromIso[*Resources](__iso_option.FromZero[*slog.Logger]())(lensLogger)
+	lensLogFileO := __lens_option.FromIso[*Resources](__iso_option.FromZero[*os.File]())(lensLogFile)
+	return ResourcesRefLenses{
+		// mandatory lenses
+		Conns:   lensConns,
+		Logger:  lensLogger,
+		LogFile: lensLogFile,
+		Input:   lensInput,
+		// optional lenses
+		LoggerO:  lensLoggerO,
+		LogFileO: lensLogFileO,
+	}
+}
+
+// MakeResourcesPrisms creates a new [ResourcesPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeResourcesPrisms() ResourcesPrisms {
+	_prismConns := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[Connections] { return __option.Some(s.Conns) },
+		func(v Connections) Resources {
+			return Resources{Conns: v}
+		},
+		"Resources.Conns",
+	)
+	_fromNonZeroLogger := __option.FromNonZero[*slog.Logger]()
+	_prismLogger := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[*slog.Logger] { return _fromNonZeroLogger(s.Logger) },
+		func(v *slog.Logger) Resources {
+			return Resources{Logger: v}
+		},
+		"Resources.Logger",
+	)
+	_fromNonZeroLogFile := __option.FromNonZero[*os.File]()
+	_prismLogFile := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[*os.File] { return _fromNonZeroLogFile(s.LogFile) },
+		func(v *os.File) Resources {
+			return Resources{LogFile: v}
+		},
+		"Resources.LogFile",
+	)
+	_prismInput := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[io.ReadCloser] { return __option.Some(s.Input) },
+		func(v io.ReadCloser) Resources {
+			return Resources{Input: v}
+		},
+		"Resources.Input",
+	)
+	return ResourcesPrisms{
+		Conns:   _prismConns,
+		Logger:  _prismLogger,
+		LogFile: _prismLogFile,
+		Input:   _prismInput,
+	}
+}
+
+// MakeResourcesRefPrisms creates a new [ResourcesRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeResourcesRefPrisms() ResourcesRefPrisms {
+	_prismConns := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[Connections] { return __option.Some(s.Conns) },
+		func(v Connections) *Resources {
+			return &Resources{Conns: v}
+		},
+		"Resources.Conns",
+	)
+	_fromNonZeroLogger := __option.FromNonZero[*slog.Logger]()
+	_prismLogger := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[*slog.Logger] { return _fromNonZeroLogger(s.Logger) },
+		func(v *slog.Logger) *Resources {
+			return &Resources{Logger: v}
+		},
+		"Resources.Logger",
+	)
+	_fromNonZeroLogFile := __option.FromNonZero[*os.File]()
+	_prismLogFile := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[*os.File] { return _fromNonZeroLogFile(s.LogFile) },
+		func(v *os.File) *Resources {
+			return &Resources{LogFile: v}
+		},
+		"Resources.LogFile",
+	)
+	_prismInput := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[io.ReadCloser] { return __option.Some(s.Input) },
+		func(v io.ReadCloser) *Resources {
+			return &Resources{Input: v}
+		},
+		"Resources.Input",
+	)
+	return ResourcesRefPrisms{
+		Conns:   _prismConns,
+		Logger:  _prismLogger,
+		LogFile: _prismLogFile,
+		Input:   _prismInput,
+	}
+}
+
 // StateLenses provides [lenses] for accessing fields of [State]
 //
 // [lenses]: __lens.Lens
@@ -1608,10 +1451,13 @@ type StateLenses struct {
 	Anno    __lens.Lens[State, annopb.TaggedAnnotationServiceClient]
 	Rows    __lens.Lens[State, []Record]
 	Logger  __lens.Lens[State, *slog.Logger]
+	Stats   __lens.Lens[State, Stats]
+	Input   __lens.Lens[State, io.ReadCloser]
 	// optional fields
 	ContextO __lens_option.LensO[State, context.Context]
 	OptionsO __lens_option.LensO[State, Options]
 	LoggerO  __lens_option.LensO[State, *slog.Logger]
+	StatsO   __lens_option.LensO[State, Stats]
 }
 
 // StateRefLenses provides [lenses] for accessing fields of [State] via a reference to [State]
@@ -1626,10 +1472,13 @@ type StateRefLenses struct {
 	Anno    __lens.Lens[*State, annopb.TaggedAnnotationServiceClient]
 	Rows    __lens.Lens[*State, []Record]
 	Logger  __lens.Lens[*State, *slog.Logger]
+	Stats   __lens.Lens[*State, Stats]
+	Input   __lens.Lens[*State, io.ReadCloser]
 	// optional fields
 	ContextO __lens_option.LensO[*State, context.Context]
 	OptionsO __lens_option.LensO[*State, Options]
 	LoggerO  __lens_option.LensO[*State, *slog.Logger]
+	StatsO   __lens_option.LensO[*State, Stats]
 }
 
 // StatePrisms provides [prisms] for accessing fields of [State]
@@ -1643,6 +1492,8 @@ type StatePrisms struct {
 	Anno    __prism.Prism[State, annopb.TaggedAnnotationServiceClient]
 	Rows    __prism.Prism[State, []Record]
 	Logger  __prism.Prism[State, *slog.Logger]
+	Stats   __prism.Prism[State, Stats]
+	Input   __prism.Prism[State, io.ReadCloser]
 }
 
 // StateRefPrisms provides [prisms] for accessing fields of [State] via a reference to [State]
@@ -1656,6 +1507,8 @@ type StateRefPrisms struct {
 	Anno    __prism.Prism[*State, annopb.TaggedAnnotationServiceClient]
 	Rows    __prism.Prism[*State, []Record]
 	Logger  __prism.Prism[*State, *slog.Logger]
+	Stats   __prism.Prism[*State, Stats]
+	Input   __prism.Prism[*State, io.ReadCloser]
 }
 
 // MakeStateLenses creates a new [StateLenses] with [lenses] for all fields
@@ -1698,10 +1551,21 @@ func MakeStateLenses() StateLenses {
 		func(s State, v *slog.Logger) State { s.Logger = v; return s },
 		"State.Logger",
 	)
+	lensStats := __lens.MakeLensWithName(
+		func(s State) Stats { return s.Stats },
+		func(s State, v Stats) State { s.Stats = v; return s },
+		"State.Stats",
+	)
+	lensInput := __lens.MakeLensWithName(
+		func(s State) io.ReadCloser { return s.Input },
+		func(s State, v io.ReadCloser) State { s.Input = v; return s },
+		"State.Input",
+	)
 	// optional lenses
 	lensContextO := __lens_option.FromIso[State](__iso_option.FromZero[context.Context]())(lensContext)
 	lensOptionsO := __lens_option.FromIso[State](__iso_option.FromZero[Options]())(lensOptions)
 	lensLoggerO := __lens_option.FromIso[State](__iso_option.FromZero[*slog.Logger]())(lensLogger)
+	lensStatsO := __lens_option.FromIso[State](__iso_option.FromZero[Stats]())(lensStats)
 	return StateLenses{
 		// mandatory lenses
 		Context: lensContext,
@@ -1711,10 +1575,13 @@ func MakeStateLenses() StateLenses {
 		Anno:    lensAnno,
 		Rows:    lensRows,
 		Logger:  lensLogger,
+		Stats:   lensStats,
+		Input:   lensInput,
 		// optional lenses
 		ContextO: lensContextO,
 		OptionsO: lensOptionsO,
 		LoggerO:  lensLoggerO,
+		StatsO:   lensStatsO,
 	}
 }
 
@@ -1758,10 +1625,21 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State, v *slog.Logger) *State { s.Logger = v; return s },
 		"(*State).Logger",
 	)
+	lensStats := __lens.MakeLensStrictWithName(
+		func(s *State) Stats { return s.Stats },
+		func(s *State, v Stats) *State { s.Stats = v; return s },
+		"(*State).Stats",
+	)
+	lensInput := __lens.MakeLensRefWithName(
+		func(s *State) io.ReadCloser { return s.Input },
+		func(s *State, v io.ReadCloser) *State { s.Input = v; return s },
+		"(*State).Input",
+	)
 	// optional lenses
 	lensContextO := __lens_option.FromIso[*State](__iso_option.FromZero[context.Context]())(lensContext)
 	lensOptionsO := __lens_option.FromIso[*State](__iso_option.FromZero[Options]())(lensOptions)
 	lensLoggerO := __lens_option.FromIso[*State](__iso_option.FromZero[*slog.Logger]())(lensLogger)
+	lensStatsO := __lens_option.FromIso[*State](__iso_option.FromZero[Stats]())(lensStats)
 	return StateRefLenses{
 		// mandatory lenses
 		Context: lensContext,
@@ -1771,10 +1649,13 @@ func MakeStateRefLenses() StateRefLenses {
 		Anno:    lensAnno,
 		Rows:    lensRows,
 		Logger:  lensLogger,
+		Stats:   lensStats,
+		Input:   lensInput,
 		// optional lenses
 		ContextO: lensContextO,
 		OptionsO: lensOptionsO,
 		LoggerO:  lensLoggerO,
+		StatsO:   lensStatsO,
 	}
 }
 
@@ -1834,6 +1715,21 @@ func MakeStatePrisms() StatePrisms {
 		},
 		"State.Logger",
 	)
+	_fromNonZeroStats := __option.FromNonZero[Stats]()
+	_prismStats := __prism.MakePrismWithName(
+		func(s State) __option.Option[Stats] { return _fromNonZeroStats(s.Stats) },
+		func(v Stats) State {
+			return State{Stats: v}
+		},
+		"State.Stats",
+	)
+	_prismInput := __prism.MakePrismWithName(
+		func(s State) __option.Option[io.ReadCloser] { return __option.Some(s.Input) },
+		func(v io.ReadCloser) State {
+			return State{Input: v}
+		},
+		"State.Input",
+	)
 	return StatePrisms{
 		Context: _prismContext,
 		Options: _prismOptions,
@@ -1842,6 +1738,8 @@ func MakeStatePrisms() StatePrisms {
 		Anno:    _prismAnno,
 		Rows:    _prismRows,
 		Logger:  _prismLogger,
+		Stats:   _prismStats,
+		Input:   _prismInput,
 	}
 }
 
@@ -1901,6 +1799,21 @@ func MakeStateRefPrisms() StateRefPrisms {
 		},
 		"State.Logger",
 	)
+	_fromNonZeroStats := __option.FromNonZero[Stats]()
+	_prismStats := __prism.MakePrismWithName(
+		func(s *State) __option.Option[Stats] { return _fromNonZeroStats(s.Stats) },
+		func(v Stats) *State {
+			return &State{Stats: v}
+		},
+		"State.Stats",
+	)
+	_prismInput := __prism.MakePrismWithName(
+		func(s *State) __option.Option[io.ReadCloser] { return __option.Some(s.Input) },
+		func(v io.ReadCloser) *State {
+			return &State{Input: v}
+		},
+		"State.Input",
+	)
 	return StateRefPrisms{
 		Context: _prismContext,
 		Options: _prismOptions,
@@ -1909,5 +1822,7 @@ func MakeStateRefPrisms() StateRefPrisms {
 		Anno:    _prismAnno,
 		Rows:    _prismRows,
 		Logger:  _prismLogger,
+		Stats:   _prismStats,
+		Input:   _prismInput,
 	}
 }

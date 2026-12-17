@@ -5,28 +5,31 @@ import (
 	"context"
 	"encoding/csv"
 	"errors"
-	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"buf.build/go/protovalidate"
+	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
+	En "github.com/IBM/fp-go/v2/endomorphism"
+	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
+	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 const testCurator = "robert-dodson@northwestern.edu"
 
-var recordHeader = []string{
+var recordHeader = A.From(
 	"strain_id", "descriptor", "pheno_id", "assay_id", "env_id",
 	"note", "pmid", "assigned_by",
-}
+)
 
 func check(t *testing.T, err error) {
 	t.Helper()
@@ -45,42 +48,12 @@ func writeCSVFixture(t *testing.T, path string, rows [][]string) {
 	check(t, f.Close())
 }
 
-type stubObjectStore struct {
-	objects map[string][]byte
-	putKeys []string
-}
-
-func (s *stubObjectStore) ObjectExists(_ context.Context, bucket, key string) (bool, error) {
-	_, ok := s.objects[bucket+"/"+key]
-	return ok, nil
-}
-
-func (s *stubObjectStore) OpenObject(_ context.Context, bucket, key string) (io.ReadCloser, error) {
-	data, ok := s.objects[bucket+"/"+key]
-	if !ok {
-		return nil, fmt.Errorf("missing object %s/%s", bucket, key)
-	}
-	reader := bytes.NewReader(data)
-	return io.NopCloser(reader), nil
-}
-
-func (s *stubObjectStore) PutObject(
-	_ context.Context,
-	bucket, key string,
-	data []byte,
-) error {
-	s.objects[bucket+"/"+key] = slices.Clone(data)
-	s.putKeys = append(s.putKeys, bucket+"/"+key)
-	return nil
-}
-
-func baseState(phenoIn, createdIn, out string) State {
+func baseState(input string) State {
 	var s State
 	s.Context = context.Background()
-	s.Options.PhenotypeInput = phenoIn
-	s.Options.CreatedInput = createdIn
-	s.Options.Out = out
-	s.Options.InputSource = sourceFolder
+	s.Logger = slog.Default()
+	s.Options.Input = input
+	s.Options.InputSource = "folder"
 	s.Options.StockHost = "127.0.0.1"
 	s.Options.StockPort = "9560"
 	s.Options.AnnoHost = "127.0.0.1"
@@ -88,330 +61,194 @@ func baseState(phenoIn, createdIn, out string) State {
 	return s
 }
 
-func bucketState(phenoIn, createdIn, out string) State {
-	s := baseState(phenoIn, createdIn, out)
-	s.Options.InputSource = sourceBucket
-	s.Options.S3Bucket = "dictybase"
-	s.Options.S3BucketPath = "import/data/phenoannotation"
-	s.Options.S3OutPath = "export/data/phenoannotation"
-	s.Options.Batch = "2026-12-rdodson"
-	s.Options.S3Server = "minio"
-	s.Options.S3ServerPort = "9000"
-	s.Options.AccessKey = "k"
-	s.Options.SecretKey = "s"
-	return s
+// readOpened opens the input stream of st as the Before hook does, runs
+// ReadInput on it, and closes the stream as the After hook does.
+func readOpened(st State) IOE.IOEither[error, []Record] {
+	return IOE.Bracket(
+		openInputStream(st),
+		F.Flow3(stateL.Input.Set, En.Read(st), ReadInput),
+		closeOpened,
+	)
 }
 
-func TestValidOptions(t *testing.T) {
-	ok := baseState("phenotype.csv", "created-strain.csv", "loaded-phenotype.csv")
-	_, err := E.UnwrapError(Valid(ok))
-	check(t, err)
-
-	blankCreated := stateCreatedInput.Set("")(ok)
-	_, err = E.UnwrapError(Valid(blankCreated))
-	check(t, err)
-
-	bucket := bucketState("phenotype.csv", "created-strain.csv", "loaded-phenotype.csv")
-	_, err = E.UnwrapError(Valid(bucket))
-	check(t, err)
-
-	_, err = E.UnwrapError(Valid(stateCreatedInput.Set("")(bucket)))
-	check(t, err)
-
-	cases := []struct {
-		name string
-		st   State
-		want error
-	}{
-		{"blank phenotype input", statePhenotypeInput.Set("  ")(ok), errSpec},
-		{"blank out", stateOut.Set("")(ok), errSpec},
-		{"blank stock host", stateStockHost.Set("")(ok), errSpec},
-		{"blank stock port", stateStockPort.Set(" ")(ok), errSpec},
-		{"blank anno host", stateAnnoHost.Set("")(ok), errSpec},
-		{"blank anno port", stateAnnoPort.Set("\t")(ok), errSpec},
-		{"bad input source", stateInputSource.Set("ftp")(ok), errBadSource},
-		{"bucket blank s3 server", stateS3Server.Set("")(bucket), errS3Spec},
-		{"bucket blank s3 bucket path", stateS3BucketPath.Set("")(bucket), errS3Spec},
-		{"bucket blank s3 out path", stateS3OutPath.Set("")(bucket), errS3Spec},
-		{"bucket bad batch", stateBatch.Set("a/b")(bucket), errBadBatch},
-		{
-			"bucket path in phenotype input",
-			statePhenotypeInput.Set("x/phenotype.csv")(bucket),
-			errBucketName,
-		},
-		{
-			"bucket path in created input",
-			stateCreatedInput.Set("x/created-strain.csv")(bucket),
-			errBucketName,
-		},
-		{"bucket path in out", stateOut.Set("x/out.csv")(bucket), errBucketName},
-		{"out equals phenotype input", stateOut.Set("phenotype.csv")(ok), errSamePath},
-		{"out equals created input", stateOut.Set("created-strain.csv")(ok), errSamePath},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := E.UnwrapError(Valid(tc.st))
-			if !errors.Is(err, tc.want) {
-				t.Fatalf("got %v, want %v", err, tc.want)
-			}
-		})
-	}
+func closeOpened(stream io.ReadCloser, _ E.Either[error, []Record]) IOE.IOEither[error, struct{}] {
+	return IOEF.Close(stream)
 }
 
-func TestReadRowsFolder(t *testing.T) {
-	dir := t.TempDir()
-	phenoPath := filepath.Join(dir, "phenotype.csv")
-	createdPath := filepath.Join(dir, "created-strain.csv")
-	outPath := filepath.Join(dir, "loaded-phenotype.csv")
-	writeCSVFixture(t, phenoPath, [][]string{
+func errorLogger(buf *bytes.Buffer) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelError}))
+}
+
+func TestReadInputKeepsFileSequence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "phenotype.csv")
+	writeCSVFixture(t, path, [][]string{
 		recordHeader,
 		{
-			"DBS0000001", "axeA2", "DDPHENO:0001068", "DDASSAY:0000007",
+			"DBS0000002", "axeA2", "DDPHENO:0001068", "DDASSAY:0000007",
 			"DDENVIR:0000002", "note 1", "38378453", testCurator,
 		},
-		{
-			"DBS0000002", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCurator,
-		},
+		{"DBS0000001", "", "DDPHENO:1", "", "", "", "0037010470", testCurator},
+		{"DBS0000003", "wasA-", "DDPHENO:123456789", "", "", "note 3", "1", testCurator},
+		// A duplicate row is not checked.
+		{"DBS0000003", "wasA-", "DDPHENO:123456789", "", "", "note 3", "1", testCurator},
 	})
-	writeCSVFixture(t, createdPath, [][]string{
-		recordHeader,
-		{
-			"DBS0000099", "cpnC-", "DDPHENO:0000149", "DDASSAY:0000041",
-			"", "note 3", "37070811", testCurator,
-		},
-	})
-
-	rows, err := force(ReadRows(baseState(phenoPath, createdPath, outPath)))
+	rows, err := force(readOpened(baseState(path)))
 	check(t, err)
-	if len(rows) != 3 {
-		t.Fatalf("len(rows) = %d, want 3", len(rows))
+	got := A.Map(recordL.StrainID.Get)(rows)
+	want := A.From("DBS0000002", "DBS0000001", "DBS0000003", "DBS0000003")
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("strain_id sequence = %v, want %v", got, want)
 	}
-	if rows[0].StrainID != "DBS0000001" ||
-		rows[1].StrainID != "DBS0000002" ||
-		rows[2].StrainID != "DBS0000099" {
-		t.Fatalf("unexpected row order: %+v", rows)
+	first := rows[0]
+	if first.AssayID != "DDASSAY:0000007" || first.EnvID != "DDENVIR:0000002" ||
+		first.Note != "note 1" || first.Descriptor != "axeA2" || first.AssignedBy != testCurator {
+		t.Fatalf("first row = %+v", first)
 	}
 }
 
-func TestReadRowsCreatedOptional(t *testing.T) {
+func TestReadInputValidation(t *testing.T) { //nolint:funlen
 	dir := t.TempDir()
-	phenoPath := filepath.Join(dir, "phenotype.csv")
-	outPath := filepath.Join(dir, "loaded-phenotype.csv")
-	writeCSVFixture(t, phenoPath, [][]string{
-		recordHeader,
-		{"DBS0000001", "axeA2", "DDPHENO:0001068", "", "", "", "38378453", testCurator},
-	})
-
-	rows, err := force(ReadRows(baseState(phenoPath, "", outPath)))
-	check(t, err)
-	if len(rows) != 1 || rows[0].StrainID != "DBS0000001" {
-		t.Fatalf("unexpected rows: %+v", rows)
-	}
-
-	missingPath := filepath.Join(dir, "missing.csv")
-	_, err = force(ReadRows(baseState(phenoPath, missingPath, outPath)))
-	if err == nil || !strings.Contains(err.Error(), "missing.csv") {
-		t.Fatalf("missing created input: got %v, want error containing missing.csv", err)
-	}
-}
-
-func TestReadRowsRejects(t *testing.T) {
-	dir := t.TempDir()
-	outPath := filepath.Join(dir, "loaded-phenotype.csv")
 	hdr := strings.Join(recordHeader, ",")
-
+	good := "DBS0000001,axeA2,DDPHENO:0000001,,,,37010470," + testCurator
 	cases := []struct {
 		name    string
 		content string
-		want    string
+		wantErr string
+		wantLog []string
 	}{
-		{"bad header", "a,b,c\n1,2,3\n", "no such column"},
 		{
 			"bad strain_id",
-			hdr + "\nBAD,axeA2,DDPHENO:0001068,,,,38378453," + testCurator + "\n",
-			"row 2: invalid strain_id",
+			hdr + "\nDBS001,a,DDPHENO:0000001,,,,1," + testCurator + "\n",
+			"1 invalid row(s)", A.From("invalid strain_id DBS001"),
+		},
+		{
+			"blank strain_id",
+			hdr + "\n,a,DDPHENO:0000001,,,,1," + testCurator + "\n",
+			"1 invalid row(s)", A.From("invalid strain_id "),
 		},
 		{
 			"bad pheno_id",
-			hdr + "\nDBS0000001,axeA2,BAD,,,,38378453," + testCurator + "\n",
-			"row 2: invalid pheno_id",
+			hdr + "\nDBS0000001,a,DDPHENO:abc,,,,1," + testCurator + "\n",
+			"1 invalid row(s)", A.From("invalid pheno_id DDPHENO:abc"),
 		},
 		{
 			"bad assay_id",
-			hdr + "\nDBS0000001,axeA2,DDPHENO:0001068,BAD,,,38378453," + testCurator + "\n",
-			"row 2: invalid assay_id",
+			hdr + "\nDBS0000001,a,DDPHENO:0000001,DDASSAY:1,,,1," + testCurator + "\n",
+			"1 invalid row(s)", A.From("invalid assay_id DDASSAY:1"),
 		},
 		{
 			"bad env_id",
-			hdr + "\nDBS0000001,axeA2,DDPHENO:0001068,,BAD,,38378453," + testCurator + "\n",
-			"row 2: invalid env_id",
+			hdr + "\nDBS0000001,a,DDPHENO:0000001,,DDENVIR:00000001,,1," + testCurator + "\n",
+			"1 invalid row(s)", A.From("invalid env_id DDENVIR:00000001"),
 		},
 		{
 			"bad pmid",
-			hdr + "\nDBS0000001,axeA2,DDPHENO:0001068,,,,0," + testCurator + "\n",
-			"row 2: invalid pmid",
+			hdr + "\nDBS0000001,a,DDPHENO:0000001,,,,000," + testCurator + "\n",
+			"1 invalid row(s)", A.From("invalid pmid 000"),
 		},
 		{
 			"bad assigned_by",
-			hdr + "\nDBS0000001,axeA2,DDPHENO:0001068,,,,38378453,not-email\n",
-			"row 2: invalid assigned_by",
+			hdr + "\nDBS0000001,a,DDPHENO:0000001,,,,1,not-email\n",
+			"1 invalid row(s)", A.From(`invalid assigned_by \"not-email\"`),
 		},
+		{
+			"all bad rows logged",
+			hdr + "\n" + good + "\nDBS1,a,DDPHENO:0000001,,,,1," + testCurator +
+				"\nDBS0000002,a,DDPHENO:0000001,,,,x," + testCurator + "\n",
+			"2 invalid row(s)", A.From("invalid strain_id DBS1", "invalid pmid x"),
+		},
+		{"empty file", "", "empty CSV data", nil},
+		{"wrong header", "a,b,c\n1,2,3\n", "no such column", nil},
+		{"no data rows", hdr + "\n", errEmptyInput.Error(), nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p := filepath.Join(dir, strings.ReplaceAll(tc.name, " ", "_")+".csv")
-			check(t, os.WriteFile(p, []byte(tc.content), 0o600))
-			_, err := force(ReadRows(baseState(p, "", outPath)))
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("got %v, want substring %q", err, tc.want)
+			path := filepath.Join(dir, strings.ReplaceAll(tc.name, " ", "_")+".csv")
+			check(t, os.WriteFile(path, []byte(tc.content), 0o600))
+			var logBuf bytes.Buffer
+			st := baseState(path)
+			st.Logger = errorLogger(&logBuf)
+			_, err := force(readOpened(st))
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("got %v, want substring %q", err, tc.wantErr)
+			}
+			lines := strings.Split(strings.TrimSpace(logBuf.String()), "\n")
+			if len(tc.wantLog) == 0 {
+				return
+			}
+			if len(lines) != len(tc.wantLog) {
+				t.Fatalf(
+					"got %d log lines, want %d: %s",
+					len(lines),
+					len(tc.wantLog),
+					logBuf.String(),
+				)
+			}
+			for i, want := range tc.wantLog {
+				if !strings.Contains(lines[i], `"level":"ERROR"`) ||
+					!strings.Contains(lines[i], want) {
+					t.Fatalf("log line %d = %q, want ERROR with %q", i, lines[i], want)
+				}
+				if strings.Contains(err.Error(), want) {
+					t.Fatalf("row error leaked into returned error: %v", err)
+				}
 			}
 		})
 	}
+}
 
-	emptyA := filepath.Join(dir, "emptyA.csv")
-	emptyB := filepath.Join(dir, "emptyB.csv")
-	writeCSVFixture(t, emptyA, [][]string{recordHeader})
-	writeCSVFixture(t, emptyB, [][]string{recordHeader})
-	if _, err := force(
-		ReadRows(baseState(emptyA, emptyB, outPath)),
-	); !errors.Is(
-		err,
-		errEmptyInput,
-	) {
-		t.Fatalf("both header-only: got %v, want %v", err, errEmptyInput)
+func TestReadInputStopsOnCancel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "phenotype.csv")
+	writeCSVFixture(t, path, [][]string{
+		recordHeader,
+		{"DBS0000001", "a", "DDPHENO:0000001", "", "", "", "1", testCurator},
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	st := baseState(path)
+	st.Context = ctx
+	_, err := force(readOpened(st))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
 	}
 }
 
-func TestReadRowsOneFileEmpty(t *testing.T) {
-	dir := t.TempDir()
-	outPath := filepath.Join(dir, "loaded-phenotype.csv")
-	emptyPath := filepath.Join(dir, "empty.csv")
-	onePath := filepath.Join(dir, "one.csv")
-	writeCSVFixture(t, emptyPath, [][]string{recordHeader})
-	writeCSVFixture(t, onePath, [][]string{
-		recordHeader,
-		{"DBS0000001", "axeA2", "DDPHENO:0001068", "", "", "", "38378453", testCurator},
-	})
-
-	rows, err := force(ReadRows(baseState(emptyPath, onePath, outPath)))
-	check(t, err)
-	if len(rows) != 1 || rows[0].StrainID != "DBS0000001" {
-		t.Fatalf("empty pheno + 1 created: got %+v", rows)
-	}
-
-	rows, err = force(ReadRows(baseState(onePath, emptyPath, outPath)))
-	check(t, err)
-	if len(rows) != 1 || rows[0].StrainID != "DBS0000001" {
-		t.Fatalf("1 pheno + empty created: got %+v", rows)
-	}
-}
-
-func TestReadRowsOutIsDir(t *testing.T) {
-	dir := t.TempDir()
-	phenoPath := filepath.Join(dir, "phenotype.csv")
-	createdPath := filepath.Join(dir, "created-strain.csv")
-	writeCSVFixture(t, phenoPath, [][]string{
-		recordHeader,
-		{"DBS0000001", "axeA2", "DDPHENO:0001068", "", "", "", "38378453", testCurator},
-	})
-	writeCSVFixture(t, createdPath, [][]string{
-		recordHeader,
-		{"DBS0000002", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCurator},
-	})
-
-	outDir := filepath.Join(dir, "outdir")
-	check(t, os.Mkdir(outDir, 0o755))
-	if _, err := force(ReadRows(baseState(phenoPath, createdPath, outDir))); !errors.Is(
-		err,
-		errOutIsDir,
-	) {
-		t.Fatalf("directory out: got %v want %v", err, errOutIsDir)
-	}
-}
-
-func TestReadRowsBucket(t *testing.T) {
-	hdr := strings.Join(recordHeader, ",")
-	store := &stubObjectStore{
-		objects: map[string][]byte{
-			"dictybase/import/data/phenoannotation/b1/phenotype.csv": []byte(
-				hdr + "\n" +
-					"DBS0000001,axeA2,DDPHENO:0001068,,,,38378453," + testCurator + "\n" +
-					"DBS0000002,wasA-,DDPHENO:0000151,,,,37010470," + testCurator + "\n",
-			),
-			"dictybase/export/data/phenoannotation/b1/created-strain.csv": []byte(
-				hdr + "\n" +
-					"DBS0000099,cpnC-,DDPHENO:0000149,,,,37070811," + testCurator + "\n",
-			),
-		},
-	}
-	st := bucketState("phenotype.csv", "created-strain.csv", "loaded-phenotype.csv")
-	st.Options.Batch = "b1"
-	st.Store = store
-
-	rows, err := force(ReadRows(st))
-	check(t, err)
-	if len(rows) != 3 ||
-		rows[0].StrainID != "DBS0000001" ||
-		rows[1].StrainID != "DBS0000002" ||
-		rows[2].StrainID != "DBS0000099" {
-		t.Fatalf("unexpected bucket rows: %+v", rows)
-	}
-
-	ensured, err := force(EnsureStore(bucketState("phenotype.csv", "", "loaded-phenotype.csv")))
-	check(t, err)
-	if ensured.Store == nil {
-		t.Fatal("EnsureStore did not attach store")
-	}
-	folder, err := force(EnsureStore(baseState("phenotype.csv", "", "loaded-phenotype.csv")))
-	check(t, err)
-	if folder.Store != nil {
-		t.Fatalf("folder mode attached store %T", folder.Store)
-	}
+func strainRows(ids ...string) []Record {
+	return A.Map(func(id string) Record {
+		return Record{
+			StrainID: id, PhenoID: "DDPHENO:0000151", PMID: "37010470", AssignedBy: testCurator,
+		}
+	})(ids)
 }
 
 func TestCheckStrainsListsAllMissing(t *testing.T) {
 	stockSrv := &fakeStockServer{known: map[string]bool{"DBS0000001": true}}
-	annoSrv := &fakeAnnoServer{}
-	stockClient, annoClient := dialFakeClients(t, stockSrv, annoSrv)
+	stockClient, _ := dialFakeClients(t, stockSrv, &fakeAnnoServer{})
 
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st := baseState("phenotype.csv")
 	st.Stock = stockClient
-	st.Anno = annoClient
-	st.Rows = []Record{
-		{StrainID: "DBS0000001"},
-		{StrainID: "DBS0000002"},
-		{StrainID: "DBS0000001"},
-		{StrainID: "DBS0000003"},
-		{StrainID: "DBS0000002"},
-	}
+	st.Rows = strainRows("DBS0000001", "DBS0000002", "DBS0000001", "DBS0000003", "DBS0000002")
 
 	_, err := force(CheckStrains(st))
 	if !errors.Is(err, errMissingStrains) {
 		t.Fatalf("got %v, want %v", err, errMissingStrains)
 	}
-	want := "strains not found: DBS0000002, DBS0000003"
-	if err.Error() != want {
+	if want := "strains not found: DBS0000002, DBS0000003"; err.Error() != want {
 		t.Fatalf("got %q, want %q", err.Error(), want)
 	}
-	if len(stockSrv.getCalls) != 3 {
-		t.Fatalf("GetStrain called %d times, want 3", len(stockSrv.getCalls))
+	want := "DBS0000001,DBS0000002,DBS0000003"
+	if got := strings.Join(stockSrv.getCalls, ","); got != want {
+		t.Fatalf("GetStrain calls = %s, want %s", got, want)
 	}
 }
 
 func TestCheckStrainsStopsOnInternal(t *testing.T) {
-	stockSrv := &fakeStockServer{
-		forceErr: status.Error(codes.Internal, "db down"),
-	}
-	annoSrv := &fakeAnnoServer{}
-	stockClient, annoClient := dialFakeClients(t, stockSrv, annoSrv)
+	stockSrv := &fakeStockServer{forceErr: status.Error(codes.Internal, "db down")}
+	stockClient, _ := dialFakeClients(t, stockSrv, &fakeAnnoServer{})
 
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st := baseState("phenotype.csv")
 	st.Stock = stockClient
-	st.Anno = annoClient
-	st.Rows = []Record{
-		{StrainID: "DBS0000001"},
-		{StrainID: "DBS0000002"},
-	}
+	st.Rows = strainRows("DBS0000001", "DBS0000002")
 
 	_, err := force(CheckStrains(st))
 	if err == nil || !strings.Contains(err.Error(), "get strain DBS0000001") {
@@ -419,6 +256,25 @@ func TestCheckStrainsStopsOnInternal(t *testing.T) {
 	}
 	if len(stockSrv.getCalls) != 1 {
 		t.Fatalf("expected stop on first error, got %d calls", len(stockSrv.getCalls))
+	}
+}
+
+func TestCheckStrainsStopsOnCancel(t *testing.T) {
+	stockSrv := &fakeStockServer{known: map[string]bool{"DBS0000001": true}}
+	stockClient, _ := dialFakeClients(t, stockSrv, &fakeAnnoServer{})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	st := baseState("phenotype.csv")
+	st.Context = ctx
+	st.Stock = stockClient
+	st.Rows = strainRows("DBS0000001")
+
+	_, err := force(CheckStrains(st))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
+	}
+	if len(stockSrv.getCalls) != 0 {
+		t.Fatalf("GetStrain called %d times after cancel", len(stockSrv.getCalls))
 	}
 }
 
@@ -449,14 +305,7 @@ func TestNewPhenotypeRequest(t *testing.T) {
 	if got != want {
 		t.Fatalf("attrs = %v, want %v", got, want)
 	}
-
-	minimal := Record{
-		StrainID:   "DBS0000002",
-		PhenoID:    "DDPHENO:0000151",
-		PMID:       "37010470",
-		AssignedBy: testCurator,
-	}
-	minReq := newPhenotypeRequest(State{}, minimal)
+	minReq := newPhenotypeRequest(State{}, strainRows("DBS0000002")[0])
 	check(t, protovalidate.Validate(minReq))
 	minAttrs := minReq.GetData().GetAttributes()
 	if minAttrs.GetEnvironment() != "" || minAttrs.GetAssay() != "" || minAttrs.GetNote() != "" {
@@ -464,55 +313,44 @@ func TestNewPhenotypeRequest(t *testing.T) {
 	}
 }
 
-func TestLoadRowsCreatesRows(t *testing.T) {
-	annoSrv := &fakeAnnoServer{
-		nextRank: map[string]int64{"DBS0000001": 1},
-	}
-	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
-
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
-	st.Stock = stockClient
+func TestLoadCreatesRowsAndCounts(t *testing.T) {
+	annoSrv := &fakeAnnoServer{}
+	_, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+	var logBuf bytes.Buffer
+	st := baseState("phenotype.csv")
+	st.Logger = slog.New(slog.NewJSONHandler(&logBuf, nil))
 	st.Anno = annoClient
-	st.Rows = []Record{
-		{
+	st.Rows = A.ArrayConcatAll(
+		strainRows("DBS0000002"),
+		A.Of(Record{
 			StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068",
 			PMID: "38378453", AssignedBy: testCurator,
-		},
-		{
-			StrainID: "DBS0000001", PhenoID: "DDPHENO:0000151",
-			PMID: "37010470", AssignedBy: testCurator,
-		},
-	}
+		}),
+	)
 
-	got, err := force(LoadRows(st))
+	got, err := force(Load(st))
 	check(t, err)
-	if len(got) != 2 || got[0].GetGroupId() != "grp-1" || got[1].GetGroupId() != "grp-2" {
-		t.Fatalf("unexpected groups: %+v", got)
+	if got.Stats.TotalPhenotypes != 2 || got.Stats.CreatedPhenotypes != 2 {
+		t.Fatalf("stats = %+v, want 2 / 2", got.Stats)
+	}
+	if len(annoSrv.createReqs) != 2 ||
+		annoSrv.createReqs[0].GetData().GetAttributes().GetEntryId() != "DBS0000002" ||
+		annoSrv.createReqs[1].GetData().GetAttributes().GetPhenotype() != "DDPHENO_0001068" {
+		t.Fatalf("unexpected CreatePhenotype requests: %v", annoSrv.createReqs)
+	}
+	if n := strings.Count(logBuf.String(), `"msg":"created phenotype","group_id":"grp-`); n != 2 {
+		t.Fatalf("got %d created phenotype log lines: %s", n, logBuf.String())
 	}
 }
 
-func TestLoadRowsStopsOnError(t *testing.T) {
-	annoSrv := &fakeAnnoServer{
-		failAt:  1,
-		failErr: status.Error(codes.Internal, "db down"),
-	}
-	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
-
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
-	st.Stock = stockClient
+func TestLoadStopsOnError(t *testing.T) {
+	annoSrv := &fakeAnnoServer{failAt: 1, failErr: status.Error(codes.Internal, "db down")}
+	_, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+	st := baseState("phenotype.csv")
 	st.Anno = annoClient
-	st.Rows = []Record{
-		{
-			StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068",
-			PMID: "38378453", AssignedBy: testCurator,
-		},
-		{
-			StrainID: "DBS0000002", PhenoID: "DDPHENO:0000151",
-			PMID: "37010470", AssignedBy: testCurator,
-		},
-	}
+	st.Rows = strainRows("DBS0000001", "DBS0000002")
 
-	_, err := force(LoadRows(st))
+	_, err := force(Load(st))
 	if status.Code(err) != codes.Internal {
 		t.Fatalf("got %v, want codes.Internal", err)
 	}
@@ -521,41 +359,116 @@ func TestLoadRowsStopsOnError(t *testing.T) {
 	}
 }
 
-func TestLoadDryRunSkipsDial(t *testing.T) {
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
-	st.Options.DryRun = true
-	st.Options.AnnoHost = "127.0.0.1"
-	st.Options.AnnoPort = "1"
-	st.Rows = []Record{
-		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
-		{StrainID: "DBS0000002", PhenoID: "DDPHENO:0000151", PMID: "222"},
-	}
-
-	_, err := force(Load(st))
-	check(t, err)
-}
-
-func TestLoadRowsStopsOnCancel(t *testing.T) {
+func TestLoadStopsOnCancel(t *testing.T) {
 	annoSrv := &fakeAnnoServer{}
-	stockClient, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
-
+	_, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	st := baseState("phenotype.csv", "", "loaded-phenotype.csv")
+	st := baseState("phenotype.csv")
 	st.Context = ctx
-	st.Stock = stockClient
 	st.Anno = annoClient
-	st.Rows = []Record{
-		{StrainID: "DBS0000001", PhenoID: "DDPHENO:0001068", PMID: "111"},
-	}
+	st.Rows = strainRows("DBS0000001")
 
-	_, err := force(LoadRows(st))
+	_, err := force(Load(st))
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v, want context.Canceled", err)
 	}
 	if len(annoSrv.createReqs) != 0 {
 		t.Fatalf("createReqs = %d, want 0", len(annoSrv.createReqs))
 	}
+}
+
+// trackedReader counts Close calls and can fail them.
+type trackedReader struct {
+	io.Reader
+	closed   int
+	closeErr error
+}
+
+func (r *trackedReader) Close() error {
+	r.closed++
+	return r.closeErr
+}
+
+func TestOpenResourcesOpensConnsAndInput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "phenotype.csv")
+	writeCSVFixture(t, path, [][]string{
+		recordHeader,
+		{"DBS0000001", "a", "DDPHENO:0000001", "", "", "", "1", testCurator},
+	})
+	stockSrv := &fakeStockServer{known: map[string]bool{"DBS0000001": true}}
+	host, port := startFakeServers(t, stockSrv, &fakeAnnoServer{})
+	st := baseState(path)
+	st.Options.StockHost, st.Options.StockPort = host, port
+	st.Options.AnnoHost, st.Options.AnnoPort = host, port
+
+	res, err := force(OpenResources(st, Resources{}))
+	check(t, err)
+	opened := WithResources(res, st)
+	rows, err := force(ReadInput(opened))
+	check(t, err)
+	opened.Rows = rows
+	_, err = force(CheckStrains(opened))
+	check(t, err)
+	_, err = force(CloseResources(res))
+	check(t, err)
+	if _, err := res.Input.Read(make([]byte, 1)); !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("input stream not closed: %v", err)
+	}
+}
+
+func TestOpenResourcesFailures(t *testing.T) {
+	dir := t.TempDir()
+	cases := []struct {
+		name   string
+		update func(State) State
+		want   error
+		substr string
+	}{
+		{"missing input", stateInput.Set(filepath.Join(dir, "missing.csv")), os.ErrNotExist, ""},
+		{"bucket mode", stateInputSource.Set("bucket"), errBucketMode, ""},
+		{"bad annotation host", stateAnnoHost.Set("%zz"), nil, "annotation gRPC"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(dir, "phenotype.csv")
+			writeCSVFixture(t, path, A.Of(recordHeader))
+			reader := &trackedReader{Reader: strings.NewReader("")}
+			var r Resources
+			r.Input = reader
+			_, err := force(OpenResources(tc.update(baseState(path)), r))
+			if tc.want != nil && !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			if tc.substr != "" && (err == nil || !strings.Contains(err.Error(), tc.substr)) {
+				t.Fatalf("got %v, want substring %q", err, tc.substr)
+			}
+			if reader.closed != 1 {
+				t.Fatalf("earlier resource closed %d time(s), want 1", reader.closed)
+			}
+		})
+	}
+}
+
+func TestCloseResourcesJoinsErrors(t *testing.T) {
+	closeErr := errors.New("input close failed")
+	reader := &trackedReader{Reader: strings.NewReader(""), closeErr: closeErr}
+	logFile, err := os.Create(filepath.Join(t.TempDir(), "run.log"))
+	check(t, err)
+	check(t, logFile.Close())
+	var r Resources
+	r.Input = reader
+	r.LogFile = logFile
+
+	_, err = force(CloseResources(r))
+	if !errors.Is(err, closeErr) || !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("got %v, want joined input and log file close errors", err)
+	}
+	if reader.closed != 1 {
+		t.Fatalf("input closed %d time(s), want 1", reader.closed)
+	}
+	_, err = force(CloseResources(Resources{}))
+	check(t, err)
 }
 
 func buildBinary(t *testing.T, dir string) string {
@@ -569,11 +482,16 @@ func buildBinary(t *testing.T, dir string) string {
 	return bin
 }
 
-func invokeEnv(t *testing.T, env []string, bin string, want int, args ...string) string {
+// invoke runs bin with env and args, checks the exit code, and returns stdout
+// and stderr.
+func invoke(t *testing.T, env []string, bin string, want int, args ...string) (string, string) {
 	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Env = append(os.Environ(), env...)
-	buf, err := cmd.CombinedOutput()
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err := cmd.Run()
 	code := 0
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		code = exit.ExitCode()
@@ -581,111 +499,79 @@ func invokeEnv(t *testing.T, env []string, bin string, want int, args ...string)
 		check(t, err)
 	}
 	if code != want {
-		t.Fatalf("exit=%d want=%d: %s", code, want, buf)
+		t.Fatalf("exit=%d want=%d: %s%s", code, want, stdout.String(), stderr.String())
 	}
-	return string(buf)
+	return stdout.String(), stderr.String()
 }
 
-func newLoadFixture(t *testing.T) (*fakeAnnoServer, string, string) {
-	t.Helper()
-	stockSrv := &fakeStockServer{
-		known: map[string]bool{"DBS0000001": true, "DBS0000002": true},
-	}
+func serviceEnv(host, port string) []string {
+	return A.From(
+		"STOCK_API_SERVICE_HOST="+host,
+		"STOCK_API_SERVICE_PORT="+port,
+		"ANNOTATION_API_SERVICE_HOST="+host,
+		"ANNOTATION_API_SERVICE_PORT="+port,
+	)
+}
+
+func TestProcessPrintsSummary(t *testing.T) {
+	dir := t.TempDir()
+	bin := buildBinary(t, dir)
+	stockSrv := &fakeStockServer{known: map[string]bool{"DBS0000001": true, "DBS0000002": true}}
 	annoSrv := &fakeAnnoServer{}
 	host, port := startFakeServers(t, stockSrv, annoSrv)
-	return annoSrv, host, port
-}
-
-func TestRunLoadsPhenotypes(t *testing.T) {
-	dir := t.TempDir()
-	bin := buildBinary(t, dir)
-	annoSrv, host, port := newLoadFixture(t)
-
-	phenoPath := filepath.Join(dir, "phenotype.csv")
-	createdPath := filepath.Join(dir, "created-strain.csv")
-	outPath := filepath.Join(dir, "out", "loaded-phenotype.csv")
-	writeCSVFixture(t, phenoPath, [][]string{
+	in := filepath.Join(dir, "phenotype.csv")
+	writeCSVFixture(t, in, [][]string{
 		recordHeader,
 		{
-			"DBS0000001", "axeA2", "DDPHENO:0001068", "DDASSAY:0000007",
-			"", "note 1", "38378453", testCurator,
+			"DBS0000001",
+			"axeA2",
+			"DDPHENO:0001068",
+			"DDASSAY:0000007",
+			"",
+			"n",
+			"38378453",
+			testCurator,
 		},
-		{
-			"DBS0000001", "axeA2", "DDPHENO:0000151", "", "", "note 2", "37010470", testCurator,
-		},
-	})
-	writeCSVFixture(t, createdPath, [][]string{
-		recordHeader,
-		{
-			"DBS0000002", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCurator,
-		},
-	})
-
-	env := []string{
-		"STOCK_API_SERVICE_HOST=" + host,
-		"STOCK_API_SERVICE_PORT=" + port,
-		"ANNOTATION_API_SERVICE_HOST=" + host,
-		"ANNOTATION_API_SERVICE_PORT=" + port,
-	}
-	args := []string{
-		"load-phenotypes",
-		"--phenotype-input", phenoPath,
-		"--created-input", createdPath,
-		"--out", outPath,
-	}
-
-	out := invokeEnv(t, env, bin, 0, args...)
-	for _, want := range []string{
-		"created phenotype",
-		"group_id=grp-3",
-		"strain_id=DBS0000002",
-		"pheno_id=DDPHENO:0000151",
-		"pmid=37010470",
-		"assigned_by=" + testCurator,
-	} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("missing %q in output: %q", want, out)
-		}
-	}
-	if len(annoSrv.groups) != 3 {
-		t.Fatalf("groups = %d, want 3", len(annoSrv.groups))
-	}
-}
-
-func TestDryRunSkipsCreatePhenotype(t *testing.T) {
-	dir := t.TempDir()
-	bin := buildBinary(t, dir)
-	annoSrv, host, port := newLoadFixture(t)
-
-	phenoPath := filepath.Join(dir, "phenotype.csv")
-	outPath := filepath.Join(dir, "loaded-phenotype.csv")
-	writeCSVFixture(t, phenoPath, [][]string{
-		recordHeader,
-		{"DBS0000001", "axeA2", "DDPHENO:0000151", "", "", "", "37010470", testCurator},
 		{"DBS0000002", "wasA-", "DDPHENO:0000151", "", "", "", "37010470", testCurator},
 	})
 
-	env := []string{
-		"STOCK_API_SERVICE_HOST=" + host,
-		"STOCK_API_SERVICE_PORT=" + port,
-		"ANNOTATION_API_SERVICE_HOST=" + host,
-		"ANNOTATION_API_SERVICE_PORT=" + port,
+	stdout, stderr := invoke(t, serviceEnv(host, port), bin, 0, "create-phenotypes", "--input", in)
+	if stdout != "Phenotypes created: 2 / 2\n" {
+		t.Fatalf("stdout = %q", stdout)
 	}
-	msg := invokeEnv(
-		t,
-		env,
-		bin,
-		0,
-		"load-phenotypes",
-		"--phenotype-input", phenoPath,
-		"--created-input", "",
-		"--out", outPath,
-		"--dry-run",
-	)
-	if msg != "" {
-		t.Fatalf("unexpected dry-run output: %q", msg)
+	summary := `"msg":"create-phenotypes summary","total_phenotypes":2,"created_phenotypes":2`
+	if !strings.Contains(stderr, summary) ||
+		strings.Count(stderr, `"msg":"created phenotype"`) != 2 {
+		t.Fatalf("stderr = %q", stderr)
 	}
-	if len(annoSrv.createReqs) != 0 {
-		t.Fatalf("dry run called CreatePhenotype %d times", len(annoSrv.createReqs))
+	if len(annoSrv.createReqs) != 2 {
+		t.Fatalf("createReqs = %d, want 2", len(annoSrv.createReqs))
+	}
+}
+
+func TestFlagValidation(t *testing.T) {
+	bin := buildBinary(t, t.TempDir())
+	env := serviceEnv("localhost", "9560")
+	for _, tc := range []struct{ flag, value, want string }{
+		{"--annotation-grpc-host", " ", "cannot be blank"},
+		{"--stock-grpc-port", "65536", "expected port"},
+		{"--log-level", "trace", "expected debug"},
+		{"--log-format", "csv", "expected json"},
+		{"--log-file", " ", "cannot be blank"},
+		{"--input-source", "remote", "expected folder"},
+		{"--input", " ", "cannot be blank"},
+		{"--phenotype-input", "phenotype.csv", "flag provided but not defined"},
+		{"--created-input", "created-strain.csv", "flag provided but not defined"},
+		{"--out", "loaded.csv", "flag provided but not defined"},
+		{"--s3-out-path", "export", "flag provided but not defined"},
+	} {
+		_, stderr := invoke(t, env, bin, 1, "create-phenotypes", tc.flag, tc.value)
+		if !strings.Contains(stderr, tc.want) {
+			t.Fatalf("%s %q: stderr %q, want %q", tc.flag, tc.value, stderr, tc.want)
+		}
+	}
+	_, stderr := invoke(t, env, bin, 1, "create-phenotypes", "--dry-run")
+	if !strings.Contains(stderr, "flag provided but not defined") {
+		t.Fatalf("--dry-run: stderr %q", stderr)
 	}
 }

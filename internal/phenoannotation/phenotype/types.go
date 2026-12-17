@@ -1,50 +1,34 @@
-// Package phenotype appends phenotype annotations from normalized CSV files
-// to the annotation service and writes a load report CSV.
+// Package phenotype appends phenotype annotations from a normalized CSV file
+// to the annotation service.
 package phenotype
 
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
+	"os"
 
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
+	"google.golang.org/grpc"
 )
 
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.4 lens --dir . --filename gen_lens.go
 
 const (
-	sourceFolder          = "folder"
 	sourceBucket          = "bucket"
 	phenotypeResourceType = "phenotype"
 )
 
 var (
-	errSpec = errors.New(
-		"--phenotype-input, --out, --stock-grpc-host, --stock-grpc-port, " +
-			"--annotation-grpc-host, and --annotation-grpc-port must not be blank",
-	)
-	errBadSource = errors.New("--input-source must be folder or bucket")
-	errS3Spec    = errors.New(
-		"--s3-bucket, --s3-bucket-path, --s3-out-path, --s3-server, --s3-server-port, " +
-			"--access-key, and --secret-key must not be blank in bucket mode",
-	)
-	errBadBatch = errors.New(
-		"--batch must be one folder name of letters, digits, '.', '_', or '-' in bucket mode",
-	)
-	errBucketName = errors.New(
-		"--phenotype-input, --created-input, and --out must be bare file names in bucket mode; " +
-			"set the key prefixes with --s3-bucket-path and --s3-out-path",
-	)
-	errSamePath       = errors.New("--out must differ from --phenotype-input and --created-input")
-	errOutIsDir       = errors.New("--out must name a file, not an existing directory")
-	errEmptyInput     = errors.New("input CSVs have no data rows")
-	errNoStore        = errors.New("bucket mode has no S3/MinIO object store")
+	errEmptyInput     = errors.New("input CSV has no data rows")
 	errMissingStrains = errors.New("strains not found")
+	errBucketMode     = errors.New("create-phenotypes does not support --input-source bucket yet")
 )
 
-// Record is one row of phenotype.csv or created-strain.csv.
+// Record is one row of phenotype.csv or new-strain.csv.
 // fp-go:Lens
 type Record struct {
 	StrainID   string `bun:"strain_id"`
@@ -57,26 +41,22 @@ type Record struct {
 	AssignedBy string `bun:"assigned_by"`
 }
 
-// Options holds the command options of one load-phenotypes run.
+// Options holds the command options of one create-phenotypes run.
 // fp-go:Lens
 type Options struct {
-	PhenotypeInput string
-	CreatedInput   string
-	Out            string
-	InputSource    string
-	S3Bucket       string
-	S3BucketPath   string
-	Batch          string
-	S3OutPath      string
-	S3Server       string
-	S3ServerPort   string
-	AccessKey      string
-	SecretKey      string
-	StockHost      string
-	StockPort      string
-	AnnoHost       string
-	AnnoPort       string
-	DryRun         bool
+	Input       string
+	InputSource string
+	StockHost   string
+	StockPort   string
+	AnnoHost    string
+	AnnoPort    string
+}
+
+// Stats holds planned and actual creation counts for one create-phenotypes run.
+// fp-go:Lens
+type Stats struct {
+	TotalPhenotypes   int
+	CreatedPhenotypes int
 }
 
 // StrainCheck is the result of checking one strain ID in the stock service.
@@ -86,7 +66,28 @@ type StrainCheck struct {
 	Found bool
 }
 
+// Connections holds the open gRPC channels and service clients for one run.
+// fp-go:Lens
+type Connections struct {
+	StockConn *grpc.ClientConn
+	AnnoConn  *grpc.ClientConn
+	Stock     stockpb.StockServiceClient
+	Anno      annopb.TaggedAnnotationServiceClient
+}
+
+// Resources holds the outside resources that the Before hook opens for one run.
+// LogFile is nil when the run logs only to stderr.
+// fp-go:Lens
+type Resources struct {
+	Conns   Connections
+	Logger  *slog.Logger
+	LogFile *os.File
+	Input   io.ReadCloser
+}
+
 // State carries the options, dependencies, and results of one run.
+// The create-strains State embeds it for the shared context, object store,
+// service clients, and logger.
 // fp-go:Lens
 type State struct {
 	Context context.Context
@@ -96,4 +97,8 @@ type State struct {
 	Anno    annopb.TaggedAnnotationServiceClient
 	Rows    []Record
 	Logger  *slog.Logger
+	Stats   Stats
+	// Input is the open CSV stream. The Before hook opens it, and ReadInput
+	// only reads it.
+	Input io.ReadCloser
 }

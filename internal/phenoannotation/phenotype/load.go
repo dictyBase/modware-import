@@ -2,22 +2,17 @@ package phenotype
 
 import (
 	"fmt"
-	"log/slog"
 	"net"
 	"strings"
 
+	A "github.com/IBM/fp-go/v2/array"
+	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
-	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
-	O "github.com/IBM/fp-go/v2/option"
-	P "github.com/IBM/fp-go/v2/predicate"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
-	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
-
-var needsWriteConn = P.Not(stateDryRun.Get)
 
 func toProtoTermID(id string) string {
 	return strings.ReplaceAll(id, ":", "_")
@@ -52,15 +47,6 @@ func (s State) callCreatePhenotype(
 	})
 }
 
-func (s State) logger() *slog.Logger {
-	return F.Pipe3(
-		s,
-		stateL.Logger.Get,
-		O.FromPredicate(P.IsNonZero[*slog.Logger]()),
-		O.GetOrElse(slog.Default),
-	)
-}
-
 func (s State) logCreated(r Record, grp *annopb.TaggedAnnotationGroup) {
 	s.logger().Info(
 		"created phenotype",
@@ -86,13 +72,34 @@ func (s State) CreatePhenotype(r Record) IOE.IOEither[error, *annopb.TaggedAnnot
 	)
 }
 
-// LoadRows executes CreatePhenotype for each row in State.Rows sequentially,
-// stopping on cancel or any RPC error.
-func LoadRows(s State) IOE.IOEither[error, []*annopb.TaggedAnnotationGroup] {
-	return F.Pipe2(
+func totalPhenotypes(s State) int {
+	return F.Pipe2(s, stateL.Rows.Get, A.Size[Record])
+}
+
+// createRows creates the phenotype of each row in file sequence, stops on the
+// first error, and records the created count on s.
+func createRows(s State) IOE.IOEither[error, State] {
+	return F.Pipe3(
 		s,
 		stateL.Rows.Get,
 		TraverseSeq(s.CreatePhenotype),
+		IOE.Map[error](F.Flow3(
+			A.Size[*annopb.TaggedAnnotationGroup],
+			StateCreatedPhenotypes.Set,
+			En.Read(s),
+		)),
+	)
+}
+
+// Load counts the planned phenotypes, then creates each one sequentially with
+// CreatePhenotype and records the created count.
+func Load(s State) IOE.IOEither[error, State] {
+	return F.Pipe4(
+		s,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(liveState),
+		IOE.Let[error](StateTotalPhenotypes.Set, totalPhenotypes),
+		IOE.Chain(createRows),
 	)
 }
 
@@ -113,61 +120,5 @@ func DialGRPC(service, host, port string) IOE.IOEither[error, *grpc.ClientConn] 
 		IOE.MapLeft[*grpc.ClientConn](
 			F.Bind1st(dialGRPCError, fmt.Sprintf("%s gRPC %s", service, target)),
 		),
-	)
-}
-
-func (s State) prepareWithStockConn(conn *grpc.ClientConn) IOE.IOEither[error, State] {
-	return F.Pipe3(
-		s,
-		stateL.Stock.Set(stockpb.NewStockServiceClient(conn)),
-		IOE.Of[error, State],
-		IOE.Chain(CheckStrains),
-	)
-}
-
-// Prepare opens the stock gRPC connection, checks that all referenced strains
-// exist, and closes the connection.
-func Prepare(s State) IOE.IOEither[error, State] {
-	return F.Pipe3(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Constant1[State](F.Pipe1(
-			s.prepareWithStockConn,
-			IOE.WithResource[State](
-				DialGRPC("stock", stateStockHost.Get(s), stateStockPort.Get(s)),
-				IOEF.Close[*grpc.ClientConn],
-			),
-		))),
-	)
-}
-
-func (s State) loadWithAnnoConn(conn *grpc.ClientConn) IOE.IOEither[error, State] {
-	return F.Pipe3(
-		s,
-		stateL.Anno.Set(annopb.NewTaggedAnnotationServiceClient(conn)),
-		IOE.Of[error, State],
-		IOE.ChainFirst(LoadRows),
-	)
-}
-
-func loadWithConn(s State) IOE.IOEither[error, State] {
-	return F.Pipe1(
-		s.loadWithAnnoConn,
-		IOE.WithResource[State](
-			DialGRPC("annotation", stateAnnoHost.Get(s), stateAnnoPort.Get(s)),
-			IOEF.Close[*grpc.ClientConn],
-		),
-	)
-}
-
-// Load writes phenotype groups to the annotation service via CreatePhenotype.
-// When --dry-run is set, no gRPC connection is opened.
-func Load(s State) IOE.IOEither[error, State] {
-	return F.Pipe3(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Pipe1(needsWriteConn, P.Fold(IOE.Of[error, State], loadWithConn))),
 	)
 }

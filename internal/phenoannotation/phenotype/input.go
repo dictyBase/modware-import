@@ -5,152 +5,93 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/mail"
 	"os"
-	"path"
-	"regexp"
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
+	ER "github.com/IBM/fp-go/v2/errors"
 	F "github.com/IBM/fp-go/v2/function"
 	IO "github.com/IBM/fp-go/v2/io"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	O "github.com/IBM/fp-go/v2/option"
+	PR "github.com/IBM/fp-go/v2/pair"
 	P "github.com/IBM/fp-go/v2/predicate"
 	Str "github.com/IBM/fp-go/v2/string"
 	predarrays "github.com/dictyBase/fp-go-loom/predicate/array"
-	predfs "github.com/dictyBase/fp-go-loom/predicate/fs"
-	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
+	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
 	"github.com/nao1215/filesql"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
 )
 
-const (
-	csvFirstDataRow = 2
-	csvTableName    = "records"
+const csvTableName = "records"
+
+// validationSQL checks every row of the phenotype CSV and keeps the file
+// sequence. The rowid of the records table is the CSV row sequence.
+const validationSQL = `
+WITH source AS (
+ SELECT
+ rowid AS row_seq,
+ CAST(coalesce(strain_id,'') AS TEXT) AS strain_id,
+ CAST(coalesce(descriptor,'') AS TEXT) AS descriptor,
+ CAST(coalesce(pheno_id,'') AS TEXT) AS pheno_id,
+ CAST(coalesce(assay_id,'') AS TEXT) AS assay_id,
+ CAST(coalesce(env_id,'') AS TEXT) AS env_id,
+ CAST(coalesce(note,'') AS TEXT) AS note,
+ CAST(coalesce(pmid,'') AS TEXT) AS pmid,
+ CAST(coalesce(assigned_by,'') AS TEXT) AS assigned_by
+ FROM records
 )
+SELECT strain_id, descriptor, pheno_id, assay_id, env_id, note, pmid, assigned_by, CASE
+ WHEN strain_id NOT REGEXP '^DBS[0-9]{7}$' THEN 'invalid strain_id ' || strain_id
+ WHEN pheno_id NOT REGEXP '^DDPHENO:[0-9]+$' THEN 'invalid pheno_id ' || pheno_id
+ WHEN assay_id <> '' AND assay_id NOT REGEXP '^DDASSAY:[0-9]{7}$' THEN 'invalid assay_id ' || assay_id
+ WHEN env_id <> '' AND env_id NOT REGEXP '^DDENVIR:[0-9]{7}$' THEN 'invalid env_id ' || env_id
+ WHEN pmid NOT REGEXP '^0*[1-9][0-9]*$' THEN 'invalid pmid ' || pmid
+ ELSE '' END AS row_error
+FROM source
+ORDER BY row_seq`
 
-// rowLocation identifies a CSV file name and 1-based line number for errors.
-// fp-go:Lens
-type rowLocation struct {
-	file string
-	line int
-}
-
-// csvTarget pairs the local file path and S3 object key of one CSV input.
-// fp-go:Lens
-type csvTarget struct {
-	localPath string
-	s3Key     string
+// scannedRow is one row of the validation query.
+type scannedRow struct {
+	Record
+	RowError string
 }
 
 var (
-	rowLocationL = MakerowLocationLenses()
-	csvTargetL   = MakecsvTargetLenses()
+	liveState     = E.FromError(contextError)
+	isBucket      = F.Flow2(stateInputSource.Get, predord.StrEq(sourceBucket))
+	validEmail    = F.Flow2(E.Eitherize1(mail.ParseAddress), E.IsRight[error, *mail.Address])
+	hasNoSQLError = F.Flow2(scannedRowError.Get, Str.IsEmpty)
+	hasValidEmail = F.Flow2(scannedRowAssignedBy.Get, validEmail)
 
-	liveState    = E.FromError(contextError)
-	hasStore     = F.Flow2(stateL.Store.Get, P.IsNonZero[objstore.Store]())
-	needsMinio   = F.Pipe1(isBucketSource, P.And(P.Not(hasStore)))
-	requireStore = E.FromPredicate(hasStore, F.Constant1[State](errNoStore))
-
-	dbsIDPattern   = regexp.MustCompile("^DBS[0-9]{7}$")
-	phenoIDPattern = regexp.MustCompile("^DDPHENO:[0-9]{7}$")
-	assayIDPattern = regexp.MustCompile("^DDASSAY:[0-9]{7}$")
-	envIDPattern   = regexp.MustCompile("^DDENVIR:[0-9]{7}$")
-	positivePMID   = regexp.MustCompile("^0*[1-9][0-9]*$")
-	validEmail     = F.Flow2(
-		E.Eitherize1(mail.ParseAddress),
-		E.IsRight[error, *mail.Address],
+	hasNoRowErrors   = F.Flow2(PR.Head[[]error, []Record], A.IsEmpty[error])
+	invalidRowsError = F.Flow2(A.Size[error], ER.OnSome[int]("%d invalid row(s)"))
+	requireDataRows  = E.FromPredicate(
+		predarrays.IsNonEmpty[scannedRow](),
+		F.Constant1[[]scannedRow](errEmptyInput),
 	)
-
-	validRecordStrain = F.Flow2(recordL.StrainID.Get, dbsIDPattern.MatchString)
-	validRecordPheno  = F.Flow2(recordL.PhenoID.Get, phenoIDPattern.MatchString)
-	validRecordAssay  = F.Flow2(
-		recordL.AssayID.Get,
-		F.Pipe1(Str.IsEmpty, P.Or(assayIDPattern.MatchString)),
+	// openInputStream opens the local input CSV. Bucket mode is not wired yet.
+	openInputStream = F.Pipe1(
+		isBucket,
+		P.Fold(
+			F.Flow2(stateInput.Get, OpenCSV),
+			F.Constant1[State](IOE.Left[io.ReadCloser](errBucketMode)),
+		),
 	)
-	validRecordEnv = F.Flow2(
-		recordL.EnvID.Get,
-		F.Pipe1(Str.IsEmpty, P.Or(envIDPattern.MatchString)),
-	)
-	validRecordPMID   = F.Flow2(recordL.PMID.Get, positivePMID.MatchString)
-	validRecordAuthor = F.Flow2(recordL.AssignedBy.Get, validEmail)
-
-	outNotDir = P.Not(O.Exists(predfs.IsDirInfo))
 )
 
 func contextError(s State) error { return stateL.Context.Get(s).Err() }
 
-func phenotypeInputKey(s State) string {
-	return path.Join(stateS3BucketPath.Get(s), stateBatch.Get(s), statePhenotypeInput.Get(s))
-}
-
-func createdInputKey(s State) string {
-	return path.Join(stateS3OutPath.Get(s), stateBatch.Get(s), stateCreatedInput.Get(s))
-}
-
-func attachMinioStore(s State) IOE.IOEither[error, State] {
-	return F.Pipe2(
-		s,
-		IOE.Of[error, State],
-		IOE.ApS(
-			stateL.Store.Set,
-			objstore.Dial(
-				stateS3Server.Get(s),
-				stateS3Port.Get(s),
-				stateAccessKey.Get(s),
-				stateSecretKey.Get(s),
-			),
-		),
-	)
-}
-
-// EnsureStore initializes the MinIO Store when --input-source is bucket
-// and no store was injected. In folder mode it returns the state unchanged.
-func EnsureStore(s State) IOE.IOEither[error, State] {
+func (s State) logger() *slog.Logger {
 	return F.Pipe3(
 		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Pipe1(needsMinio, P.Fold(IOE.Of[error, State], attachMinioStore))),
-	)
-}
-
-func statTarget(name string) IO.IO[O.Option[os.FileInfo]] {
-	return F.Pipe2(
-		name,
-		IOEF.Stat,
-		IO.Map(E.ToOption[error, os.FileInfo]),
-	)
-}
-
-func rejectOutDir(s State) IOE.IOEither[error, State] {
-	return F.Pipe4(
-		stateOut.Get(s),
-		statTarget,
-		IOE.FromIO[error, O.Option[os.FileInfo]],
-		IOE.ChainEitherK(
-			E.FromPredicate(outNotDir, F.Constant1[O.Option[os.FileInfo]](errOutIsDir)),
-		),
-		IOE.Map[error](F.Constant1[O.Option[os.FileInfo]](s)),
-	)
-}
-
-func getS3Object(key string, s State) IOE.IOEither[error, io.ReadCloser] {
-	bucket := stateS3Bucket.Get(s)
-	return IOE.TryCatchError(func() (io.ReadCloser, error) {
-		return stateL.Store.Get(s).OpenObject(stateL.Context.Get(s), bucket, key)
-	})
-}
-
-func openS3Reader(key string, s State) IOE.IOEither[error, io.ReadCloser] {
-	return F.Pipe3(
-		s,
-		IOE.Of[error, State],
-		IOE.ChainEitherK(requireStore),
-		IOE.Chain(F.Bind1st(getS3Object, key)),
+		stateL.Logger.Get,
+		O.FromPredicate(P.IsNonZero[*slog.Logger]()),
+		O.GetOrElse(slog.Default),
 	)
 }
 
@@ -163,14 +104,6 @@ func OpenCSVDB(ctx context.Context, data io.Reader) IOE.IOEither[error, *sql.DB]
 	})
 }
 
-func queryCSVRecords(ctx context.Context, sqlDB *sql.DB) IOE.IOEither[error, []Record] {
-	db := bun.NewDB(sqlDB, sqlitedialect.New())
-	return IOE.TryCatchError(func() ([]Record, error) {
-		var rows []Record
-		return rows, db.NewSelect().Model(&rows).OrderExpr("rowid").Scan(ctx)
-	})
-}
-
 func asReader(file *os.File) io.ReadCloser { return file }
 
 // OpenCSV opens a local CSV for the same read path as a bucket object.
@@ -178,171 +111,104 @@ func OpenCSV(path string) IOE.IOEither[error, io.ReadCloser] {
 	return F.Pipe2(path, IOEF.Open, IOE.Map[error](asReader))
 }
 
-// ReadCSV closes the input stream after filesql and Bun read the rows in file order.
-func ReadCSV(
-	ctx context.Context,
-	source IOE.IOEither[error, io.ReadCloser],
-) IOE.IOEither[error, []Record] {
-	return F.Pipe1(F.Bind1st(queryReader, ctx), IOEF.Read[[]Record](source))
+func scanRows(ctx context.Context, db *sql.DB) IOE.IOEither[error, []scannedRow] {
+	dialect := sqlitedialect.New()
+	query := bun.NewDB(db, dialect).NewRaw(validationSQL)
+	return IOE.TryCatchError(func() ([]scannedRow, error) {
+		var rows []scannedRow
+		return rows, query.Scan(ctx, &rows)
+	})
 }
 
-func queryReader(ctx context.Context, data io.ReadCloser) IOE.IOEither[error, []Record] {
-	return F.Pipe1(
-		F.Bind1st(queryCSVRecords, ctx),
-		IOE.WithResource[[]Record](OpenCSVDB(ctx, data), IOEF.Close[*sql.DB]),
+func (s State) scanValidationSQL(reader io.ReadCloser) IOE.IOEither[error, []scannedRow] {
+	ctx := stateL.Context.Get(s)
+	return IOE.Bracket(
+		OpenCSVDB(ctx, reader),
+		F.Bind1st(scanRows, ctx),
+		// Close the SQLite database even if the query fails.
+		F.Ignore2of2[E.Either[error, []scannedRow]](IOEF.Close[*sql.DB]),
 	)
 }
 
-func makeRowLocation(file string, line int) rowLocation {
-	return F.Pipe2(rowLocation{}, rowLocationL.file.Set(file), rowLocationL.line.Set(line))
+// queryValidatedRows reads the open input stream of s. The After hook closes
+// the stream.
+func queryValidatedRows(s State) IOE.IOEither[error, []scannedRow] {
+	return F.Pipe2(s, stateL.Input.Get, s.scanValidationSQL)
 }
 
-func makeCSVTarget(localPath, s3Key string) csvTarget {
-	return F.Pipe2(csvTarget{}, csvTargetL.localPath.Set(localPath), csvTargetL.s3Key.Set(s3Key))
-}
-
-func badStrainErr(loc rowLocation, r Record) error {
+func sqlValidationError(row scannedRow) error {
+	rec := scannedRowRecord.Get(row)
 	return fmt.Errorf(
-		"%s row %d: invalid strain_id %q",
-		rowLocationL.file.Get(loc),
-		rowLocationL.line.Get(loc),
-		recordL.StrainID.Get(r),
+		"%s (strain_id=%q, pheno_id=%q, pmid=%q, assigned_by=%q)",
+		scannedRowError.Get(row),
+		recordL.StrainID.Get(rec),
+		recordL.PhenoID.Get(rec),
+		recordL.PMID.Get(rec),
+		recordL.AssignedBy.Get(rec),
 	)
 }
 
-func badPhenoErr(loc rowLocation, r Record) error {
+func emailValidationError(row scannedRow) error {
+	rec := scannedRowRecord.Get(row)
 	return fmt.Errorf(
-		"%s row %d: invalid pheno_id %q",
-		rowLocationL.file.Get(loc),
-		rowLocationL.line.Get(loc),
-		recordL.PhenoID.Get(r),
+		"invalid assigned_by %q (strain_id=%q, pheno_id=%q, pmid=%q)",
+		recordL.AssignedBy.Get(rec),
+		recordL.StrainID.Get(rec),
+		recordL.PhenoID.Get(rec),
+		recordL.PMID.Get(rec),
 	)
 }
 
-func badAssayErr(loc rowLocation, r Record) error {
-	return fmt.Errorf(
-		"%s row %d: invalid assay_id %q",
-		rowLocationL.file.Get(loc),
-		rowLocationL.line.Get(loc),
-		recordL.AssayID.Get(r),
-	)
-}
-
-func badEnvErr(loc rowLocation, r Record) error {
-	return fmt.Errorf(
-		"%s row %d: invalid env_id %q",
-		rowLocationL.file.Get(loc),
-		rowLocationL.line.Get(loc),
-		recordL.EnvID.Get(r),
-	)
-}
-
-func badPMIDErr(loc rowLocation, r Record) error {
-	return fmt.Errorf(
-		"%s row %d: invalid pmid %q",
-		rowLocationL.file.Get(loc),
-		rowLocationL.line.Get(loc),
-		recordL.PMID.Get(r),
-	)
-}
-
-func badAuthorErr(loc rowLocation, r Record) error {
-	return fmt.Errorf(
-		"%s row %d: invalid assigned_by %q",
-		rowLocationL.file.Get(loc),
-		rowLocationL.line.Get(loc),
-		recordL.AssignedBy.Get(r),
-	)
-}
-
-type csvFile string
-
-func (file csvFile) validateRecord(idx int, r Record) E.Either[error, Record] {
-	loc := makeRowLocation(string(file), idx+csvFirstDataRow)
-	return F.Pipe2(
-		r,
-		E.FromPredicate(validRecordStrain, F.Bind1st(badStrainErr, loc)),
-		E.Chain(F.Bind1st(validateFields, loc)),
-	)
-}
-
-func validateFields(loc rowLocation, r Record) E.Either[error, Record] {
-	return F.Pipe5(
-		r,
-		E.FromPredicate(validRecordPheno, F.Bind1st(badPhenoErr, loc)),
-		E.Chain(E.FromPredicate(validRecordAssay, F.Bind1st(badAssayErr, loc))),
-		E.Chain(E.FromPredicate(validRecordEnv, F.Bind1st(badEnvErr, loc))),
-		E.Chain(E.FromPredicate(validRecordPMID, F.Bind1st(badPMIDErr, loc))),
-		E.Chain(E.FromPredicate(validRecordAuthor, F.Bind1st(badAuthorErr, loc))),
-	)
-}
-
-func fileReadError(file string, err error) error {
-	return fmt.Errorf("%s: %w", file, err)
-}
-
-func phenotypeSource(s State) csvTarget {
-	return makeCSVTarget(statePhenotypeInput.Get(s), phenotypeInputKey(s))
-}
-
-func createdSource(s State) csvTarget {
-	return makeCSVTarget(stateCreatedInput.Get(s), createdInputKey(s))
-}
-
-func readCSVSource(
-	src func(State) csvTarget,
-	s State,
-) IOE.IOEither[error, []Record] {
-	target := src(s)
-	localPath := csvTargetL.localPath.Get(target)
-	s3Key := csvTargetL.s3Key.Get(target)
-	return F.Pipe4(
-		s,
-		F.Pipe1(
-			isBucketSource,
-			P.Fold(
-				F.Constant1[State](OpenCSV(localPath)),
-				F.Bind1st(openS3Reader, s3Key),
-			),
-		),
-		F.Bind1st(ReadCSV, stateL.Context.Get(s)),
-		IOE.MapLeft[[]Record](F.Bind1st(fileReadError, localPath)),
-		IOE.ChainEitherK(E.TraverseArrayWithIndex(csvFile(localPath).validateRecord)),
-	)
-}
-
-func concatRecords(first, second []Record) []Record {
-	return A.ArrayConcatAll(first, second)
-}
-
-func appendCreatedRows(s State, phenoRows []Record) IOE.IOEither[error, []Record] {
+// classifyRow returns a validation error or the valid record.
+func classifyRow(row scannedRow) E.Either[error, Record] {
 	return F.Pipe3(
-		s,
-		F.Pipe1(
-			hasCreatedInput,
-			P.Fold(
-				F.Constant1[State](IOE.Of[error](A.Empty[Record]())),
-				F.Bind1st(readCSVSource, createdSource),
-			),
-		),
-		IOE.Map[error](F.Bind1st(concatRecords, phenoRows)),
-		IOE.ChainEitherK(E.FromPredicate(
-			predarrays.IsNonEmpty[Record](),
-			F.Constant1[[]Record](errEmptyInput),
-		)),
+		row,
+		E.FromPredicate(hasNoSQLError, sqlValidationError),
+		E.Chain(E.FromPredicate(hasValidEmail, emailValidationError)),
+		E.Map[error](scannedRowRecord.Get),
 	)
 }
 
-// ReadRows reads and validates phenotype.csv and (when non-blank)
-// created-strain.csv from folder or S3/MinIO using filesql and bun,
-// returning phenotype rows first.
-func ReadRows(s State) IOE.IOEither[error, []Record] {
+func (s State) logRowError(err error) {
+	s.logger().Error(err.Error(), "input", stateInput.Get(s))
+}
+
+func (s State) logAllRowsErrors(failures []error) IOE.IOEither[[]error, []IO.Void] {
+	return F.Pipe2(
+		failures,
+		IO.TraverseArraySeq(IO.FromConsumer(s.logRowError)),
+		IOE.FromIO[[]error, []IO.Void],
+	)
+}
+
+func (s State) checkRowErrors(parts PR.Pair[[]error, []Record]) IOE.IOEither[error, []Record] {
 	return F.Pipe5(
+		parts,
+		E.FromPredicate(hasNoRowErrors, PR.Head[[]error, []Record]),
+		E.Map[[]error](PR.Tail[[]error, []Record]),
+		IOE.FromEither[[]error, []Record],
+		IOE.TapLeft[[]Record](s.logAllRowsErrors),
+		IOE.MapLeft[[]Record](invalidRowsError),
+	)
+}
+
+func inputReadError(path string, err error) error {
+	return fmt.Errorf("input %s: %w", path, err)
+}
+
+// ReadInput reads the open input stream of s and validates every row in file
+// sequence before the first service request. It logs each bad row and fails
+// when one or more rows are bad or the CSV has no data rows. It does not open
+// or close the stream.
+func ReadInput(s State) IOE.IOEither[error, []Record] {
+	return F.Pipe7(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
-		IOE.Chain(F.Pipe1(isBucketSource, P.Fold(rejectOutDir, IOE.Of[error, State]))),
-		IOE.Chain(F.Bind1st(readCSVSource, phenotypeSource)),
-		IOE.Chain(F.Bind1st(appendCreatedRows, s)),
+		IOE.Chain(queryValidatedRows),
+		IOE.ChainEitherK(requireDataRows),
+		IOE.Map[error](A.PartitionMap(classifyRow)),
+		IOE.Chain(s.checkRowErrors),
+		IOE.MapLeft[[]Record](F.Bind1st(inputReadError, stateInput.Get(s))),
 	)
 }
