@@ -92,20 +92,13 @@ func scanRows(ctx context.Context, db *sql.DB) IOE.IOEither[error, []scannedRow]
 	})
 }
 
-// closeInput releases the SQLite database even if the query fails.
-func closeInput[C io.Closer](
-	resource C,
-	_ E.Either[error, []scannedRow],
-) IOE.IOEither[error, struct{}] {
-	return IOEF.Close(resource)
-}
-
 func (s State) scanValidationSQL(reader io.ReadCloser) IOE.IOEither[error, []scannedRow] {
 	ctx := StateContext.Get(s)
 	return IOE.Bracket(
 		phenotype.OpenCSVDB(ctx, reader),
 		F.Bind1st(scanRows, ctx),
-		closeInput[*sql.DB],
+		// Close the SQLite database even if the query fails.
+		F.Ignore2of2[E.Either[error, []scannedRow]](IOEF.Close[*sql.DB]),
 	)
 }
 

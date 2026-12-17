@@ -104,7 +104,7 @@ func commandState(ctx context.Context, c *cli.Command) strain.State {
 	return F.Pipe2(
 		strain.State{},
 		strain.StateContext.Set(ctx),
-		strainStateL.Options.Set(toStrainOptions(c)),
+		F.Pipe2(c, toStrainOptions, strainStateL.Options.Set),
 	)
 }
 

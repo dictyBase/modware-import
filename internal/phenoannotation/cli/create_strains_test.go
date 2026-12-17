@@ -366,12 +366,10 @@ func TestCreateStrainsMissingInputFailsBeforeRequests(t *testing.T) {
 	srv := &fakeCreateStrainsServer{}
 	host, port := startFakeGRPCServer(t, srv)
 
-	before := openFDs(t)
 	cmd := newCreateStrainsTestCommand()
 	err := cmd.Run(context.Background(), []string{
 		"create-strains",
 		"--input", filepath.Join(dir, "missing.csv"),
-		"--log-file", filepath.Join(dir, "run.log"),
 		"--stock-grpc-host", host,
 		"--stock-grpc-port", port,
 		"--annotation-grpc-host", host,
@@ -379,6 +377,41 @@ func TestCreateStrainsMissingInputFailsBeforeRequests(t *testing.T) {
 	})
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected missing input error, got %v", err)
+	}
+	if srv.strains != 0 || srv.annotations != 0 {
+		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
+	}
+}
+
+// The input passes the log file check (os.Stat) but cannot be opened, so the
+// stream open fails after the log file and the connections are open.
+func TestCreateStrainsFailedStreamOpenClosesLogFile(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "new-strain.csv")
+	writeStrainCSV(t, in)
+	if err := os.Chmod(in, 0); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := os.Open(in); err == nil {
+		_ = f.Close()
+		t.Skip("the test user can read a file with mode 0")
+	}
+	srv := &fakeCreateStrainsServer{}
+	host, port := startFakeGRPCServer(t, srv)
+
+	before := openFDs(t)
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--input", in,
+		"--log-file", filepath.Join(dir, "run.log"),
+		"--stock-grpc-host", host,
+		"--stock-grpc-port", port,
+		"--annotation-grpc-host", host,
+		"--annotation-grpc-port", port,
+	})
+	if !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("expected permission error, got %v", err)
 	}
 	if after := openFDs(t); after != before {
 		t.Fatalf("open file descriptors changed from %d to %d", before, after)
@@ -428,24 +461,33 @@ func startFakeS3(t *testing.T) (string, string, *acceptCounter) {
 	return host, port, counter
 }
 
+func bucketArgs(grpcHost, grpcPort, s3Host, s3Port string, extra ...string) []string {
+	args := []string{
+		"create-strains",
+		"--input", "new-strain.csv",
+		"--input-source", "bucket",
+		"--batch", "b1",
+		"--s3-bucket", "dictybase",
+		"--s3-bucket-path", "import",
+		"--s3-server", s3Host,
+		"--s3-server-port", s3Port,
+		"--stock-grpc-host", grpcHost,
+		"--stock-grpc-port", grpcPort,
+		"--annotation-grpc-host", grpcHost,
+		"--annotation-grpc-port", grpcPort,
+	}
+	return append(args, extra...)
+}
+
 func TestCreateStrainsBucketMissingFlagsSkipsMinio(t *testing.T) {
 	srv := &fakeCreateStrainsServer{}
 	host, port := startFakeGRPCServer(t, srv)
 	s3Host, s3Port, s3 := startFakeS3(t)
 
-	cmd := newCreateStrainsTestCommand()
-	err := cmd.Run(context.Background(), []string{
-		"create-strains",
-		"--input", "new-strain.csv",
-		"--input-source", "bucket",
-		"--batch", "b1",
-		"--s3-server", s3Host,
-		"--s3-server-port", s3Port,
-		"--stock-grpc-host", host,
-		"--stock-grpc-port", port,
-		"--annotation-grpc-host", host,
-		"--annotation-grpc-port", port,
-	})
+	err := newCreateStrainsTestCommand().Run(
+		context.Background(),
+		bucketArgs(host, port, s3Host, s3Port),
+	)
 	if err == nil || !strings.Contains(err.Error(), "--access-key") {
 		t.Fatalf("expected bucket flag error, got %v", err)
 	}
@@ -454,6 +496,16 @@ func TestCreateStrainsBucketMissingFlagsSkipsMinio(t *testing.T) {
 	}
 	if srv.strains != 0 || srv.annotations != 0 {
 		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
+	}
+
+	// Control: with all the bucket flags, the run does reach the fake S3 server,
+	// so the zero count above is not an artifact of a lazy client.
+	ctlErr := newCreateStrainsTestCommand().Run(
+		context.Background(),
+		bucketArgs(host, port, s3Host, s3Port, "--access-key", "k", "--secret-key", "s"),
+	)
+	if s3.accepted() == 0 {
+		t.Fatalf("control run did not reach the fake S3 server: %v", ctlErr)
 	}
 }
 
