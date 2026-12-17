@@ -108,12 +108,23 @@ func commandState(ctx context.Context, c *cli.Command) strain.State {
 	)
 }
 
+// strainResources starts the create-strains Resources with the logger and the
+// log file that setupLogger opened.
+func strainResources(out logOutput) strain.Resources {
+	return F.Pipe2(
+		strain.Resources{},
+		F.Pipe2(out, logOutputL.Logger.Get, strainResourcesL.Logger.Set),
+		F.Pipe2(out, logOutputL.LogFile.Get, strainResourcesL.LogFile.Set),
+	)
+}
+
 // openResources opens the logger, the object store, the gRPC connections, and
 // the input stream, and attaches them to ctx as one Resources value.
 func openResources(ctx context.Context, c *cli.Command) IOE.IOEither[error, context.Context] {
-	return F.Pipe3(
+	return F.Pipe4(
 		c,
 		setupLogger,
+		IOE.Map[error](strainResources),
 		IOE.Chain(F.Bind1st(strain.OpenResources, commandState(ctx, c))),
 		IOE.Map[error](F.Bind1st(withResources, ctx)),
 	)

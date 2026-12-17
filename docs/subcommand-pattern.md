@@ -18,6 +18,8 @@ Read this document before you add, change, or review a subcommand.
 
 - `cmd/phenoannotation/main.go`
 - `internal/phenoannotation/cli/create_strains.go`
+- `internal/phenoannotation/cli/flags.go`
+- `internal/phenoannotation/cli/logger.go`
 - `internal/phenoannotation/cli/strain_flags.go`
 - `internal/phenoannotation/strain/`
 - `internal/phenoannotation/cli/gates_test.go`
@@ -46,7 +48,8 @@ The file `cmd/<tool>/main.go` is a plain `urfave/cli/v3` definition with struct 
 - Set `Required: true` on each mandatory flag.
 - Read all input from flags. Do not read positional arguments.
 
-Refer to `strain_flags.go` for the validators.
+Refer to `flags.go` for the validators that all subcommands share.
+Refer to `strain_flags.go` for the validators that only `create-strains` uses.
 
 ### Rule 2: Copy the flags into Options with lens setters
 
@@ -104,7 +107,9 @@ The logger writes to stderr.
 When `--log-file` has a value, the logger also writes to that file with mode `0o600`.
 In folder mode, the log file must not be the input file.
 The function `checkAlias` does this check with `os.SameFile`.
-Refer to `setupLogger` in `strain_flags.go`.
+Refer to `setupLogger` in `logger.go`.
+The function `setupLogger` returns a `logOutput` value that does not depend on a domain package.
+Each subcommand copies the logger and the log file from `logOutput` into its `Resources` struct, for example `strainResources`.
 Read the logger from `State` through a method that uses `slog.Default` when the field is nil.
 
 ### Rule 7: Count the work and report it
