@@ -607,7 +607,7 @@ func TestWithResourcesNilFields(t *testing.T) {
 func buildBinary(t *testing.T, dir string) string {
 	t.Helper()
 	bin := filepath.Join(dir, "phenoannotation")
-	out, err := exec.Command("go", "build", "-buildvcs=false", "-o", bin, "../../../cmd/phenoannotation").
+	out, err := exec.Command("go", "build", "-o", bin, "../../../cmd/phenoannotation").
 		CombinedOutput()
 	if err != nil {
 		t.Fatalf("build: %v: %s", err, out)
