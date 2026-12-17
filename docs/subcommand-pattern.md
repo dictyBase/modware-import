@@ -39,8 +39,6 @@ The `docs/adr/` folder records the reasons for rules 4 and 15.
 The reference does not obey all the rules yet.
 Do not copy these parts:
 
-- `createOne` in `strain/client.go` has an inline closure in `IOE.Map`. The closure must be a named function.
-- `CreateStrains` in `strain/client.go` computes `planned` before the pipe. The `countPlanned` step must be in the pipe.
 - `RunCreateStrains` opens the logger, the object store, and the input stream. Rule 4 puts these steps in `BeforeCreateStrains`.
 
 ## CLI definition

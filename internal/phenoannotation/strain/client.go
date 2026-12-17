@@ -32,7 +32,7 @@ func groupPublications(rows []Record) []string {
 func newStrainRequest(s State, group PR.Pair[string, []Record]) *pb.NewStrain {
 	opts := stateL.Options.Get(s)
 	rows := PR.Tail(group)
-	curator := recordL.AssignedBy.Get(rows[0])
+	curator := recordL.AssignedBy.Get(rows[0]) // groups are non-empty: built by groupByDescriptor
 	return &pb.NewStrain{
 		Data: &pb.NewStrain_Data{
 			Type: strainResourceType,
@@ -80,13 +80,17 @@ func (s State) createOne(
 		IOE.LetTo[error](createdL.Descriptor.Set, desc),
 		IOE.MapLeft[Created](F.Bind1st(createSpecError, desc)),
 		IOE.ChainFirstConsumer[error](s.logCreated),
-		IOE.Map[error](func(c Created) []Record {
-			return F.Pipe1(
-				PR.Tail(group),
-				A.Map(F.Pipe2(c, createdL.StrainID.Get, recordL.StrainID.Set)),
-			)
-		}),
+		IOE.Map[error](F.Bind2nd(assignStrainID, group)),
 		IOE.Chain(phenotype.TraverseSeq(s.CreatePhenotype)),
+	)
+}
+
+// assignStrainID sets the created strain ID on each row of the group.
+func assignStrainID(c Created, group PR.Pair[string, []Record]) []Record {
+	return F.Pipe2(
+		group,
+		PR.Tail[string, []Record],
+		A.Map(F.Pipe2(c, createdL.StrainID.Get, recordL.StrainID.Set)),
 	)
 }
 
@@ -124,7 +128,7 @@ func totalPhenotypes(s State) int {
 	)
 }
 
-func (s State) countPlanned() State {
+func countPlanned(s State) State {
 	return F.Pipe2(
 		s,
 		ID.Let(StateTotalStrains.Set, totalStrains),
@@ -146,15 +150,25 @@ func (s State) recordCreated(results [][]*anno.TaggedAnnotationGroup) State {
 	)
 }
 
-// CreateStrains creates each deduplicated strain sequentially and records stats.
-func CreateStrains(s State) IOE.IOEither[error, State] {
-	planned := s.countPlanned()
+// createGroups creates the strain and the phenotypes of each group sequentially
+// and records the created counts on s.
+func createGroups(s State) IOE.IOEither[error, State] {
 	return F.Pipe4(
-		planned,
+		s,
 		stateL.Groups.Get,
 		R.Collect(PR.MakePair[string, []Record]),
-		phenotype.TraverseSeq(planned.createOne),
-		IOE.Map[error](planned.recordCreated),
+		phenotype.TraverseSeq(s.createOne),
+		IOE.Map[error](s.recordCreated),
+	)
+}
+
+// CreateStrains counts the planned work, then creates each deduplicated strain
+// sequentially and records stats.
+func CreateStrains(s State) IOE.IOEither[error, State] {
+	return F.Pipe2(
+		s,
+		countPlanned,
+		createGroups,
 	)
 }
 
