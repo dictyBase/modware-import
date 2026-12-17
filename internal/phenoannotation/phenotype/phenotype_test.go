@@ -575,3 +575,19 @@ func TestFlagValidation(t *testing.T) {
 		t.Fatalf("--dry-run: stderr %q", stderr)
 	}
 }
+
+func TestLogStatsUsesDefaultLoggerWhenNil(t *testing.T) {
+	var logBuf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logBuf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	var st State
+	st.Stats.TotalPhenotypes = 3
+	st.Stats.CreatedPhenotypes = 2
+
+	st.LogStats()
+	want := `"msg":"create-phenotypes summary","total_phenotypes":3,"created_phenotypes":2`
+	if !strings.Contains(logBuf.String(), want) {
+		t.Fatalf("log = %q, want %q", logBuf.String(), want)
+	}
+}

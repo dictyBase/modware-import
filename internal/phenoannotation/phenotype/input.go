@@ -184,9 +184,9 @@ func (s State) logAllRowsErrors(failures []error) IOE.IOEither[[]error, []IO.Voi
 func (s State) checkRowErrors(parts PR.Pair[[]error, []Record]) IOE.IOEither[error, []Record] {
 	return F.Pipe5(
 		parts,
-		E.FromPredicate(hasNoRowErrors, PR.Head[[]error, []Record]),
-		E.Map[[]error](PR.Tail[[]error, []Record]),
-		IOE.FromEither[[]error, []Record],
+		IOE.Of[[]error, PR.Pair[[]error, []Record]],
+		IOE.ChainEitherK(E.FromPredicate(hasNoRowErrors, PR.Head[[]error, []Record])),
+		IOE.Map[[]error](PR.Tail[[]error, []Record]),
 		IOE.TapLeft[[]Record](s.logAllRowsErrors),
 		IOE.MapLeft[[]Record](invalidRowsError),
 	)

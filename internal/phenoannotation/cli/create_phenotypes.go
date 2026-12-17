@@ -42,14 +42,6 @@ func toPhenotypeOptions(c *cli.Command) phenotype.Options {
 	), En.Reduce[phenotype.Options])
 }
 
-func logPhenotypeStats(s phenotype.State) {
-	phenotypeStateL.Logger.Get(s).Info(
-		"create-phenotypes summary",
-		"total_phenotypes", phenotype.StateTotalPhenotypes.Get(s),
-		"created_phenotypes", phenotype.StateCreatedPhenotypes.Get(s),
-	)
-}
-
 func withPhenotypeResources(ctx context.Context, r phenotype.Resources) context.Context {
 	return context.WithValue(ctx, phenotypeResourcesCtxKey{}, r)
 }
@@ -154,7 +146,7 @@ func RunCreatePhenotypes(ctx context.Context, c *cli.Command) error {
 		IOE.Bind(phenotypeStateL.Rows.Set, phenotype.ReadInput),
 		IOE.Chain(phenotype.CheckStrains),
 		IOE.Chain(phenotype.Load),
-		IOE.ChainFirstConsumer[error](logPhenotypeStats),
+		IOE.ChainFirstConsumer[error](phenotype.State.LogStats),
 		IOE.ChainFirstIOK[error](IO.PrintGo[phenotype.State](phenotypeSummaryTemplate)),
 		ioeutils.ToEither[error, phenotype.State],
 		E.ToError[phenotype.State],

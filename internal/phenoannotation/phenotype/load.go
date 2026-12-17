@@ -72,6 +72,15 @@ func (s State) CreatePhenotype(r Record) IOE.IOEither[error, *annopb.TaggedAnnot
 	)
 }
 
+// LogStats logs the planned and created phenotype counts of the run.
+func (s State) LogStats() {
+	s.logger().Info(
+		"create-phenotypes summary",
+		"total_phenotypes", StateTotalPhenotypes.Get(s),
+		"created_phenotypes", StateCreatedPhenotypes.Get(s),
+	)
+}
+
 func totalPhenotypes(s State) int {
 	return F.Pipe2(s, stateL.Rows.Get, A.Size[Record])
 }
