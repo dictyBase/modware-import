@@ -10,6 +10,8 @@ import (
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
+	channelzpb "google.golang.org/grpc/channelz/grpc_channelz_v1"
+	channelzsvc "google.golang.org/grpc/channelz/service"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
@@ -156,4 +158,50 @@ func dialFakeClients(
 	check(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	return stockpb.NewStockServiceClient(conn), annopb.NewTaggedAnnotationServiceClient(conn)
+}
+
+// startChannelz serves the channelz service of this test process and returns a
+// client for it. Importing the channelz service package turns channelz on, so
+// the client lists each open gRPC client channel, also the channels that the
+// code under test does not return.
+func startChannelz(t *testing.T) channelzpb.ChannelzClient {
+	t.Helper()
+	var lc net.ListenConfig
+	lis, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
+	check(t, err)
+	gs := grpc.NewServer()
+	channelzsvc.RegisterChannelzServiceToServer(gs)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = gs.Serve(lis)
+	}()
+	conn, err := grpc.NewClient(
+		lis.Addr().String(),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	check(t, err)
+	t.Cleanup(func() {
+		_ = conn.Close()
+		gs.Stop()
+		<-done
+	})
+	return channelzpb.NewChannelzClient(conn)
+}
+
+// openChannels counts the open gRPC client channels for target.
+func openChannels(t *testing.T, cz channelzpb.ChannelzClient, target string) int {
+	t.Helper()
+	resp, err := cz.GetTopChannels(context.Background(), &channelzpb.GetTopChannelsRequest{})
+	check(t, err)
+	if !resp.GetEnd() {
+		t.Fatal("channelz returned a partial channel list")
+	}
+	count := 0
+	for _, ch := range resp.GetChannel() {
+		if ch.GetData().GetTarget() == target {
+			count++
+		}
+	}
+	return count
 }

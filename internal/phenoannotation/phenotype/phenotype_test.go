@@ -475,25 +475,53 @@ func TestConnectPreCanceledContext(t *testing.T) {
 	}
 }
 
+func TestConnectClosesStockConnWhenAnnotationDialFails(t *testing.T) {
+	const stockTarget = "connect-abort.invalid:1"
+	cz := startChannelz(t)
+	st := F.Pipe2(
+		baseState("phenotype.csv"),
+		stateStockHost.Set("connect-abort.invalid"),
+		stateStockPort.Set("1"),
+	)
+
+	// Control: an open stock connection shows up in channelz.
+	conns, err := force(connectStock(st))
+	check(t, err)
+	if n := openChannels(t, cz, stockTarget); n != 1 {
+		t.Fatalf("control: %d open stock channel(s), want 1", n)
+	}
+	_, err = force(Close(conns))
+	check(t, err)
+
+	_, err = force(Connect(F.Pipe1(st, stateAnnoHost.Set("%zz"))))
+	if err == nil || !strings.HasPrefix(err.Error(), "connect annotation gRPC %zz:9570: ") {
+		t.Fatalf("got %v, want the annotation dial error", err)
+	}
+	if strings.Contains(err.Error(), "closing") {
+		t.Fatalf("got %v, want no close error", err)
+	}
+	if n := openChannels(t, cz, stockTarget); n != 0 {
+		t.Fatalf("%d stock channel(s) left open, want 0", n)
+	}
+}
+
 func TestCloseJoinsErrorsAndHandlesNil(t *testing.T) {
 	_, err := force(Close(Connections{}))
 	check(t, err)
 
-	_, err = force(Close(Connections{StockConn: closedGRPCConn(t)}))
+	stockOnly := F.Pipe1(Connections{}, F.Pipe2(t, closedGRPCConn, connsL.StockConn.Set))
+	_, err = force(Close(stockOnly))
 	if err == nil || !strings.Contains(err.Error(), "closing") {
 		t.Fatalf("stock only: got %v, want closing error", err)
 	}
 
-	_, err = force(Close(Connections{AnnoConn: closedGRPCConn(t)}))
+	annoOnly := F.Pipe1(Connections{}, F.Pipe2(t, closedGRPCConn, connsL.AnnoConn.Set))
+	_, err = force(Close(annoOnly))
 	if err == nil || !strings.Contains(err.Error(), "closing") {
 		t.Fatalf("anno only: got %v, want closing error", err)
 	}
 
-	both := Connections{
-		StockConn: closedGRPCConn(t),
-		AnnoConn:  closedGRPCConn(t),
-	}
-	_, err = force(Close(both))
+	_, err = force(Close(closedConns(t)))
 	if err == nil || !strings.Contains(err.Error(), "closing") {
 		t.Fatalf("both: got %v, want closing error", err)
 	}
@@ -503,21 +531,39 @@ func TestCloseJoinsErrorsAndHandlesNil(t *testing.T) {
 	}
 }
 
-func TestCloseResourcesJoinsErrors(t *testing.T) {
-	closeErr := errors.New("input close failed")
+// closedConns returns Connections whose stock and annotation connections are
+// already closed, so each Close fails.
+func closedConns(t *testing.T) Connections {
+	t.Helper()
+	return F.Pipe2(
+		Connections{},
+		F.Pipe2(t, closedGRPCConn, connsL.StockConn.Set),
+		F.Pipe2(t, closedGRPCConn, connsL.AnnoConn.Set),
+	)
+}
+
+// failingResources returns Resources whose every close step fails: the input
+// stream returns closeErr, and the gRPC connections and the log file are
+// already closed. It also returns the input stream to count its Close calls.
+func failingResources(t *testing.T, closeErr error) (Resources, *trackedReader) {
+	t.Helper()
 	reader := &trackedReader{Reader: strings.NewReader(""), closeErr: closeErr}
 	logFile, err := os.Create(filepath.Join(t.TempDir(), "run.log"))
 	check(t, err)
 	check(t, logFile.Close())
-	var r Resources
-	r.Input = reader
-	r.Conns = Connections{
-		StockConn: closedGRPCConn(t),
-		AnnoConn:  closedGRPCConn(t),
-	}
-	r.LogFile = logFile
+	return F.Pipe3(
+		Resources{},
+		resourcesL.Input.Set(reader),
+		F.Pipe2(t, closedConns, resourcesL.Conns.Set),
+		resourcesL.LogFile.Set(logFile),
+	), reader
+}
 
-	_, err = force(CloseResources(r))
+func TestCloseResourcesJoinsErrors(t *testing.T) {
+	closeErr := errors.New("input close failed")
+	r, reader := failingResources(t, closeErr)
+
+	_, err := force(CloseResources(r))
 	if !errors.Is(err, closeErr) ||
 		!strings.Contains(err.Error(), "closing") ||
 		!errors.Is(err, os.ErrClosed) {
@@ -542,17 +588,7 @@ func TestResourcesAbort(t *testing.T) {
 	}
 
 	closeErr := errors.New("input close failed")
-	reader := &trackedReader{Reader: strings.NewReader(""), closeErr: closeErr}
-	logFile, err := os.Create(filepath.Join(t.TempDir(), "run.log"))
-	check(t, err)
-	check(t, logFile.Close())
-	var r Resources
-	r.Input = reader
-	r.Conns = Connections{
-		StockConn: closedGRPCConn(t),
-		AnnoConn:  closedGRPCConn(t),
-	}
-	r.LogFile = logFile
+	r, reader := failingResources(t, closeErr)
 
 	_, err = force(r.Abort(triggerErr))
 	if !errors.Is(err, triggerErr) ||
@@ -577,7 +613,7 @@ func TestWithResourcesNilFields(t *testing.T) {
 func buildBinary(t *testing.T, dir string) string {
 	t.Helper()
 	bin := filepath.Join(dir, "phenoannotation")
-	out, err := exec.Command("go", "build", "-buildvcs=false", "-o", bin, "../../../cmd/phenoannotation").
+	out, err := exec.Command("go", "build", "-o", bin, "../../../cmd/phenoannotation").
 		CombinedOutput()
 	if err != nil {
 		t.Fatalf("build: %v: %s", err, out)
