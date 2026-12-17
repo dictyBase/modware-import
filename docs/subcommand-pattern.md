@@ -25,9 +25,9 @@ Read this document before you add, change, or review a subcommand.
 
 ## Scope
 
-The rules apply to all the commands in `cmd/`.
-Convert the `phenoannotation` subcommands first.
-The other commands will get separate tickets.
+The rules apply to the `urfave/cli/v3` commands that use fp-go.
+The cobra commands under `internal/cli/` are imperative and are out of scope.
+When a team writes a cobra command again with fp-go, the rules apply to it.
 
 A rule with a "When" condition applies only to a subcommand with that condition.
 All the other rules apply to each subcommand.
