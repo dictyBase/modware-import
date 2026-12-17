@@ -199,7 +199,12 @@ func TestOpenResourcesBucketFailuresCloseEarlierResources(t *testing.T) {
 			"",
 		},
 		{"store dial", badServer, nil, "connect S3/MinIO"},
-		{"object open", missingObject, nil, "missing object " + testObjectKey},
+		{
+			"object open",
+			missingObject,
+			nil,
+			"open object " + testObjectKey + ": missing object " + testObjectKey,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
