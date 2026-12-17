@@ -31,12 +31,6 @@ var (
 	strainResourcesL = strain.MakeResourcesLenses()
 
 	errMissingResources = errors.New("create-strains resources missing from context")
-	grpcFlagNames       = A.From(
-		"stock-grpc-host",
-		"stock-grpc-port",
-		"annotation-grpc-host",
-		"annotation-grpc-port",
-	)
 )
 
 func toStrainOptions(c *cli.Command) strain.Options {
@@ -80,23 +74,6 @@ func resourcesValue(ctx context.Context) any {
 
 func resourcesFromContext(ctx context.Context) O.Option[strain.Resources] {
 	return F.Pipe2(ctx, resourcesValue, O.InstanceOf[strain.Resources])
-}
-
-func hasGRPCFlags(c *cli.Command) bool {
-	return F.Pipe3(
-		grpcFlagNames,
-		A.Map(c.String),
-		A.Filter(P.Not(nonblank)),
-		A.IsEmpty[string],
-	)
-}
-
-func beforeErr(ctx context.Context, err error) PR.Pair[context.Context, error] {
-	return PR.MakePair(ctx, err)
-}
-
-func beforeOK(ctx context.Context) PR.Pair[context.Context, error] {
-	return PR.MakePair(ctx, error(nil))
 }
 
 // commandState holds the context and the flag options of one run.
