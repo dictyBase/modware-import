@@ -13,6 +13,7 @@ var (
 	createdL = MakeCreatedLenses()
 	optionsL = MakeOptionsLenses()
 	statsL   = MakeStatsLenses()
+	connsL   = MakeConnectionsLenses()
 	stateL   = MakeStateLenses()
 
 	phenoStateL = L.MakeLens(

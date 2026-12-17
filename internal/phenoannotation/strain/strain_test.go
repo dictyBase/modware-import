@@ -16,7 +16,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 
@@ -29,7 +28,6 @@ import (
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/stats"
 	"google.golang.org/grpc/status"
 )
 
@@ -197,31 +195,6 @@ func (s *fakeStockServer) CreateStrain(
 	}, nil
 }
 
-type connCloseTracker struct {
-	once   sync.Once
-	closed chan struct{}
-}
-
-func newConnCloseTracker() *connCloseTracker {
-	return &connCloseTracker{closed: make(chan struct{})}
-}
-
-func (*connCloseTracker) TagRPC(ctx context.Context, _ *stats.RPCTagInfo) context.Context {
-	return ctx
-}
-
-func (*connCloseTracker) HandleRPC(context.Context, stats.RPCStats) {}
-
-func (*connCloseTracker) TagConn(ctx context.Context, _ *stats.ConnTagInfo) context.Context {
-	return ctx
-}
-
-func (c *connCloseTracker) HandleConn(_ context.Context, s stats.ConnStats) {
-	if _, ok := s.(*stats.ConnEnd); ok {
-		c.once.Do(func() { close(c.closed) })
-	}
-}
-
 type annotationServer struct {
 	anno.UnimplementedTaggedAnnotationServiceServer
 	stock *fakeStockServer
@@ -248,13 +221,12 @@ func (a *annotationServer) CreatePhenotype(
 func startFakeGRPCServer(
 	t *testing.T,
 	srv *fakeStockServer,
-	opts ...grpc.ServerOption,
 ) (string, string) {
 	t.Helper()
 	var lc net.ListenConfig
 	lis, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
 	check(t, err)
-	gs := grpc.NewServer(opts...)
+	gs := grpc.NewServer()
 	pb.RegisterStockServiceServer(gs, srv)
 	var annotation annotationServer
 	annotation.stock = srv
@@ -578,65 +550,6 @@ func TestCreateStrainsCancellation(t *testing.T) {
 	if len(client.requests) != 1 {
 		t.Fatalf("expected stop after 1 RPC on cancel, got %d", len(client.requests))
 	}
-}
-
-func requireConnClosed(t *testing.T, label string, ch <-chan struct{}) {
-	t.Helper()
-	select {
-	case <-ch:
-	case <-time.After(3 * time.Second):
-		t.Fatalf("%s gRPC connection was not closed", label)
-	}
-}
-
-func TestWithConnectionsClosesBothConns(t *testing.T) {
-	stockTracker := newConnCloseTracker()
-	annoTracker := newConnCloseTracker()
-	srv := &fakeStockServer{}
-	stockHost, stockPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(stockTracker))
-	annoHost, annoPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(annoTracker))
-
-	st := baseState("in.csv")
-	st.Options.StockHost = stockHost
-	st.Options.StockPort = stockPort
-	st.Options.AnnoHost = annoHost
-	st.Options.AnnoPort = annoPort
-	st.Groups = R.Record[string, []Record]{
-		"wasA-": {{Descriptor: "wasA-", AssignedBy: testCuratorA, PMID: "37010470"}},
-	}
-	_, err := force(WithConnections(CreateStrains, st))
-	check(t, err)
-	if len(srv.requests) != 1 || len(srv.annotations) != 1 {
-		t.Fatalf(
-			"unexpected RPC counts: strains=%d annotations=%d",
-			len(srv.requests),
-			len(srv.annotations),
-		)
-	}
-	requireConnClosed(t, "stock", stockTracker.closed)
-	requireConnClosed(t, "annotation", annoTracker.closed)
-}
-
-func TestWithConnectionsClosesBothConnsOnError(t *testing.T) {
-	stockTracker := newConnCloseTracker()
-	annoTracker := newConnCloseTracker()
-	srv := &fakeStockServer{failAnnotation: true}
-	stockHost, stockPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(stockTracker))
-	annoHost, annoPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(annoTracker))
-
-	st := baseState("in.csv")
-	st.Options.StockHost = stockHost
-	st.Options.StockPort = stockPort
-	st.Options.AnnoHost = annoHost
-	st.Options.AnnoPort = annoPort
-	st.Groups = R.Record[string, []Record]{
-		"wasA-": {{Descriptor: "wasA-", AssignedBy: testCuratorA, PMID: "37010470"}},
-	}
-	if _, err := force(WithConnections(CreateStrains, st)); err == nil {
-		t.Fatal("expected error from CreateStrains")
-	}
-	requireConnClosed(t, "stock", stockTracker.closed)
-	requireConnClosed(t, "annotation", annoTracker.closed)
 }
 
 func serviceEnv(host, port string) []string {

@@ -2,24 +2,166 @@ package cli
 
 import (
 	"context"
+	"encoding/csv"
 	"errors"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
+	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	cli "github.com/urfave/cli/v3"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/stats"
+	"google.golang.org/grpc/status"
 )
 
-func TestCreateStrainsCancelledRun(t *testing.T) {
-	dir := t.TempDir()
-	in := filepath.Join(dir, "new-strain.csv")
-	out := filepath.Join(dir, "created-strain.csv")
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	cmd := &cli.Command{
+type connCloseTracker struct {
+	once   sync.Once
+	closed chan struct{}
+}
+
+func newConnCloseTracker() *connCloseTracker {
+	return &connCloseTracker{closed: make(chan struct{})}
+}
+
+func (*connCloseTracker) TagRPC(ctx context.Context, _ *stats.RPCTagInfo) context.Context {
+	return ctx
+}
+
+func (*connCloseTracker) HandleRPC(context.Context, stats.RPCStats) {}
+
+func (*connCloseTracker) TagConn(ctx context.Context, _ *stats.ConnTagInfo) context.Context {
+	return ctx
+}
+
+func (c *connCloseTracker) HandleConn(_ context.Context, s stats.ConnStats) {
+	if _, ok := s.(*stats.ConnEnd); ok {
+		c.once.Do(func() { close(c.closed) })
+	}
+}
+
+type fakeCreateStrainsServer struct {
+	pb.UnimplementedStockServiceServer
+	mu             sync.Mutex
+	strains        int
+	annotations    int
+	failAnnotation bool
+}
+
+func (s *fakeCreateStrainsServer) CreateStrain(
+	_ context.Context,
+	_ *pb.NewStrain,
+) (*pb.Strain, error) {
+	s.mu.Lock()
+	s.strains++
+	n := s.strains
+	s.mu.Unlock()
+	return &pb.Strain{Data: &pb.Strain_Data{Id: fmt.Sprintf("DBS%07d", n)}}, nil
+}
+
+type fakeAnnoServer struct {
+	anno.UnimplementedTaggedAnnotationServiceServer
+	stock *fakeCreateStrainsServer
+}
+
+func (a *fakeAnnoServer) CreatePhenotype(
+	_ context.Context,
+	_ *anno.NewPhenotype,
+) (*anno.TaggedAnnotationGroup, error) {
+	s := a.stock
+	s.mu.Lock()
+	s.annotations++
+	fail := s.failAnnotation
+	s.mu.Unlock()
+	if fail {
+		return nil, status.Error(codes.Internal, "annotation failed")
+	}
+	return new(anno.TaggedAnnotationGroup), nil
+}
+
+func startFakeGRPCServer(
+	t *testing.T,
+	srv *fakeCreateStrainsServer,
+	opts ...grpc.ServerOption,
+) (string, string) {
+	t.Helper()
+	var lc net.ListenConfig
+	lis, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gs := grpc.NewServer(opts...)
+	pb.RegisterStockServiceServer(gs, srv)
+	anno.RegisterTaggedAnnotationServiceServer(gs, &fakeAnnoServer{stock: srv})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = gs.Serve(lis)
+	}()
+	t.Cleanup(func() {
+		gs.GracefulStop()
+		<-done
+	})
+	host, port, err := net.SplitHostPort(lis.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return host, port
+}
+
+func requireConnClosed(t *testing.T, label string, ch <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("%s gRPC connection was not closed", label)
+	}
+}
+
+func writeStrainCSV(t *testing.T, path string) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := [][]string{
+		{
+			"strain_id",
+			"descriptor",
+			"pheno_id",
+			"assay_id",
+			"env_id",
+			"note",
+			"pmid",
+			"assigned_by",
+		},
+		{"", "wasA-", "DDPHENO:0000001", "", "", "", "37010470", "robert-dodson@northwestern.edu"},
+	}
+	if err := csv.NewWriter(f).WriteAll(rows); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newCreateStrainsTestCommand() *cli.Command {
+	return &cli.Command{
 		Name:   "create-strains",
+		Before: BeforeCreateStrains,
 		Action: RunCreateStrains,
+		After:  AfterCreateStrains,
 		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "log-file"},
+			&cli.StringFlag{Name: "log-level", Value: "info"},
+			&cli.StringFlag{Name: "log-format", Value: "json"},
 			&cli.StringFlag{Name: "input"},
 			&cli.StringFlag{Name: "input-source", Value: "folder"},
 			&cli.StringFlag{Name: "s3-bucket"},
@@ -29,25 +171,114 @@ func TestCreateStrainsCancelledRun(t *testing.T) {
 			&cli.StringFlag{Name: "s3-server-port"},
 			&cli.StringFlag{Name: "access-key"},
 			&cli.StringFlag{Name: "secret-key"},
-			&cli.StringFlag{Name: "annotation-grpc-host", Value: "localhost"},
-			&cli.StringFlag{Name: "annotation-grpc-port", Value: "9561"},
-			&cli.StringFlag{Name: "stock-grpc-host"},
-			&cli.StringFlag{Name: "stock-grpc-port"},
+			&cli.StringFlag{Name: "annotation-grpc-host", Required: true},
+			&cli.StringFlag{Name: "annotation-grpc-port", Required: true},
+			&cli.StringFlag{Name: "stock-grpc-host", Required: true},
+			&cli.StringFlag{Name: "stock-grpc-port", Required: true},
 			&cli.StringFlag{Name: "depositor", Value: "dictystocks@northwestern.edu"},
 			&cli.StringFlag{Name: "species", Value: "Dictyostelium discoideum"},
 			&cli.StringFlag{Name: "strain-property"},
 		},
 	}
+}
+
+func TestCreateStrainsCancelledRun(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "new-strain.csv")
+	out := filepath.Join(dir, "created-strain.csv")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	cmd := newCreateStrainsTestCommand()
 	err := cmd.Run(ctx, []string{
 		"create-strains",
 		"--input", in,
 		"--stock-grpc-host", "127.0.0.1",
 		"--stock-grpc-port", "9560",
+		"--annotation-grpc-host", "localhost",
+		"--annotation-grpc-port", "9561",
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	if _, statErr := os.Stat(out); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatal(statErr)
+	}
+}
+
+func TestCreateStrainsClosesBothConns(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "new-strain.csv")
+	writeStrainCSV(t, in)
+
+	stockTracker := newConnCloseTracker()
+	annoTracker := newConnCloseTracker()
+	srv := &fakeCreateStrainsServer{}
+	stockHost, stockPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(stockTracker))
+	annoHost, annoPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(annoTracker))
+
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--input", in,
+		"--stock-grpc-host", stockHost,
+		"--stock-grpc-port", stockPort,
+		"--annotation-grpc-host", annoHost,
+		"--annotation-grpc-port", annoPort,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srv.strains != 1 || srv.annotations != 1 {
+		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
+	}
+	requireConnClosed(t, "stock", stockTracker.closed)
+	requireConnClosed(t, "annotation", annoTracker.closed)
+}
+
+func TestCreateStrainsClosesBothConnsOnError(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "new-strain.csv")
+	writeStrainCSV(t, in)
+
+	stockTracker := newConnCloseTracker()
+	annoTracker := newConnCloseTracker()
+	srv := &fakeCreateStrainsServer{failAnnotation: true}
+	stockHost, stockPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(stockTracker))
+	annoHost, annoPort := startFakeGRPCServer(t, srv, grpc.StatsHandler(annoTracker))
+
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--input", in,
+		"--stock-grpc-host", stockHost,
+		"--stock-grpc-port", stockPort,
+		"--annotation-grpc-host", annoHost,
+		"--annotation-grpc-port", annoPort,
+	})
+	if err == nil {
+		t.Fatal("expected error from create-strains")
+	}
+	requireConnClosed(t, "stock", stockTracker.closed)
+	requireConnClosed(t, "annotation", annoTracker.closed)
+}
+
+func TestCreateStrainsMissingRequiredFlagSkipsDial(t *testing.T) {
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--stock-grpc-port", "9560",
+		"--annotation-grpc-host", "localhost",
+		"--annotation-grpc-port", "9561",
+	})
+	if err == nil || !strings.Contains(err.Error(), "stock-grpc-host") {
+		t.Fatalf("expected missing stock-grpc-host error, got %v", err)
+	}
+}
+
+func TestRunCreateStrainsRequiresContextConnections(t *testing.T) {
+	cmd := newCreateStrainsTestCommand()
+	err := RunCreateStrains(context.Background(), cmd)
+	if !errors.Is(err, errMissingConns) {
+		t.Fatalf("got %v, want %v", err, errMissingConns)
 	}
 }

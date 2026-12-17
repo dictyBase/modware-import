@@ -48,7 +48,9 @@ func main() { //nolint:funlen
 			{
 				Name:   "create-strains",
 				Usage:  "Create each new strain and add its phenotypes",
+				Before: pheno.BeforeCreateStrains,
 				Action: pheno.RunCreateStrains,
+				After:  pheno.AfterCreateStrains,
 				Flags: []cli.Flag{
 					&cli.StringFlag{
 						Name:      "log-file",

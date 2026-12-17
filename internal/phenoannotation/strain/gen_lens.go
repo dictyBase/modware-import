@@ -10,6 +10,8 @@ import (
 	__prism "github.com/IBM/fp-go/v2/optics/prism"
 	__option "github.com/IBM/fp-go/v2/option"
 	R "github.com/IBM/fp-go/v2/record"
+	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
+	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	grpc "google.golang.org/grpc"
 )
 
@@ -1097,21 +1099,229 @@ func MakeStatsRefPrisms() StatsRefPrisms {
 	}
 }
 
+// ConnectionsLenses provides [lenses] for accessing fields of [Connections]
+//
+// [lenses]: __lens.Lens
+type ConnectionsLenses struct {
+	// mandatory fields
+	StockConn __lens.Lens[Connections, *grpc.ClientConn]
+	AnnoConn  __lens.Lens[Connections, *grpc.ClientConn]
+	Stock     __lens.Lens[Connections, pb.StockServiceClient]
+	Anno      __lens.Lens[Connections, anno.TaggedAnnotationServiceClient]
+	// optional fields
+	StockConnO __lens_option.LensO[Connections, *grpc.ClientConn]
+	AnnoConnO  __lens_option.LensO[Connections, *grpc.ClientConn]
+}
+
+// ConnectionsRefLenses provides [lenses] for accessing fields of [Connections] via a reference to [Connections]
+//
+// [lenses]: __lens.Lens
+type ConnectionsRefLenses struct {
+	// mandatory fields
+	StockConn __lens.Lens[*Connections, *grpc.ClientConn]
+	AnnoConn  __lens.Lens[*Connections, *grpc.ClientConn]
+	Stock     __lens.Lens[*Connections, pb.StockServiceClient]
+	Anno      __lens.Lens[*Connections, anno.TaggedAnnotationServiceClient]
+	// optional fields
+	StockConnO __lens_option.LensO[*Connections, *grpc.ClientConn]
+	AnnoConnO  __lens_option.LensO[*Connections, *grpc.ClientConn]
+}
+
+// ConnectionsPrisms provides [prisms] for accessing fields of [Connections]
+//
+// [prisms]: __prism.Prism
+type ConnectionsPrisms struct {
+	StockConn __prism.Prism[Connections, *grpc.ClientConn]
+	AnnoConn  __prism.Prism[Connections, *grpc.ClientConn]
+	Stock     __prism.Prism[Connections, pb.StockServiceClient]
+	Anno      __prism.Prism[Connections, anno.TaggedAnnotationServiceClient]
+}
+
+// ConnectionsRefPrisms provides [prisms] for accessing fields of [Connections] via a reference to [Connections]
+//
+// [prisms]: __prism.Prism
+type ConnectionsRefPrisms struct {
+	StockConn __prism.Prism[*Connections, *grpc.ClientConn]
+	AnnoConn  __prism.Prism[*Connections, *grpc.ClientConn]
+	Stock     __prism.Prism[*Connections, pb.StockServiceClient]
+	Anno      __prism.Prism[*Connections, anno.TaggedAnnotationServiceClient]
+}
+
+// MakeConnectionsLenses creates a new [ConnectionsLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeConnectionsLenses() ConnectionsLenses {
+	// mandatory lenses
+	lensStockConn := __lens.MakeLensWithName(
+		func(s Connections) *grpc.ClientConn { return s.StockConn },
+		func(s Connections, v *grpc.ClientConn) Connections { s.StockConn = v; return s },
+		"Connections.StockConn",
+	)
+	lensAnnoConn := __lens.MakeLensWithName(
+		func(s Connections) *grpc.ClientConn { return s.AnnoConn },
+		func(s Connections, v *grpc.ClientConn) Connections { s.AnnoConn = v; return s },
+		"Connections.AnnoConn",
+	)
+	lensStock := __lens.MakeLensWithName(
+		func(s Connections) pb.StockServiceClient { return s.Stock },
+		func(s Connections, v pb.StockServiceClient) Connections { s.Stock = v; return s },
+		"Connections.Stock",
+	)
+	lensAnno := __lens.MakeLensWithName(
+		func(s Connections) anno.TaggedAnnotationServiceClient { return s.Anno },
+		func(s Connections, v anno.TaggedAnnotationServiceClient) Connections { s.Anno = v; return s },
+		"Connections.Anno",
+	)
+	// optional lenses
+	lensStockConnO := __lens_option.FromIso[Connections](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
+	lensAnnoConnO := __lens_option.FromIso[Connections](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
+	return ConnectionsLenses{
+		// mandatory lenses
+		StockConn: lensStockConn,
+		AnnoConn:  lensAnnoConn,
+		Stock:     lensStock,
+		Anno:      lensAnno,
+		// optional lenses
+		StockConnO: lensStockConnO,
+		AnnoConnO:  lensAnnoConnO,
+	}
+}
+
+// MakeConnectionsRefLenses creates a new [ConnectionsRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeConnectionsRefLenses() ConnectionsRefLenses {
+	// mandatory lenses
+	lensStockConn := __lens.MakeLensStrictWithName(
+		func(s *Connections) *grpc.ClientConn { return s.StockConn },
+		func(s *Connections, v *grpc.ClientConn) *Connections { s.StockConn = v; return s },
+		"(*Connections).StockConn",
+	)
+	lensAnnoConn := __lens.MakeLensStrictWithName(
+		func(s *Connections) *grpc.ClientConn { return s.AnnoConn },
+		func(s *Connections, v *grpc.ClientConn) *Connections { s.AnnoConn = v; return s },
+		"(*Connections).AnnoConn",
+	)
+	lensStock := __lens.MakeLensRefWithName(
+		func(s *Connections) pb.StockServiceClient { return s.Stock },
+		func(s *Connections, v pb.StockServiceClient) *Connections { s.Stock = v; return s },
+		"(*Connections).Stock",
+	)
+	lensAnno := __lens.MakeLensRefWithName(
+		func(s *Connections) anno.TaggedAnnotationServiceClient { return s.Anno },
+		func(s *Connections, v anno.TaggedAnnotationServiceClient) *Connections { s.Anno = v; return s },
+		"(*Connections).Anno",
+	)
+	// optional lenses
+	lensStockConnO := __lens_option.FromIso[*Connections](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
+	lensAnnoConnO := __lens_option.FromIso[*Connections](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
+	return ConnectionsRefLenses{
+		// mandatory lenses
+		StockConn: lensStockConn,
+		AnnoConn:  lensAnnoConn,
+		Stock:     lensStock,
+		Anno:      lensAnno,
+		// optional lenses
+		StockConnO: lensStockConnO,
+		AnnoConnO:  lensAnnoConnO,
+	}
+}
+
+// MakeConnectionsPrisms creates a new [ConnectionsPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeConnectionsPrisms() ConnectionsPrisms {
+	_fromNonZeroStockConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismStockConn := __prism.MakePrismWithName(
+		func(s Connections) __option.Option[*grpc.ClientConn] { return _fromNonZeroStockConn(s.StockConn) },
+		func(v *grpc.ClientConn) Connections {
+			return Connections{StockConn: v}
+		},
+		"Connections.StockConn",
+	)
+	_fromNonZeroAnnoConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismAnnoConn := __prism.MakePrismWithName(
+		func(s Connections) __option.Option[*grpc.ClientConn] { return _fromNonZeroAnnoConn(s.AnnoConn) },
+		func(v *grpc.ClientConn) Connections {
+			return Connections{AnnoConn: v}
+		},
+		"Connections.AnnoConn",
+	)
+	_prismStock := __prism.MakePrismWithName(
+		func(s Connections) __option.Option[pb.StockServiceClient] { return __option.Some(s.Stock) },
+		func(v pb.StockServiceClient) Connections {
+			return Connections{Stock: v}
+		},
+		"Connections.Stock",
+	)
+	_prismAnno := __prism.MakePrismWithName(
+		func(s Connections) __option.Option[anno.TaggedAnnotationServiceClient] { return __option.Some(s.Anno) },
+		func(v anno.TaggedAnnotationServiceClient) Connections {
+			return Connections{Anno: v}
+		},
+		"Connections.Anno",
+	)
+	return ConnectionsPrisms{
+		StockConn: _prismStockConn,
+		AnnoConn:  _prismAnnoConn,
+		Stock:     _prismStock,
+		Anno:      _prismAnno,
+	}
+}
+
+// MakeConnectionsRefPrisms creates a new [ConnectionsRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeConnectionsRefPrisms() ConnectionsRefPrisms {
+	_fromNonZeroStockConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismStockConn := __prism.MakePrismWithName(
+		func(s *Connections) __option.Option[*grpc.ClientConn] { return _fromNonZeroStockConn(s.StockConn) },
+		func(v *grpc.ClientConn) *Connections {
+			return &Connections{StockConn: v}
+		},
+		"Connections.StockConn",
+	)
+	_fromNonZeroAnnoConn := __option.FromNonZero[*grpc.ClientConn]()
+	_prismAnnoConn := __prism.MakePrismWithName(
+		func(s *Connections) __option.Option[*grpc.ClientConn] { return _fromNonZeroAnnoConn(s.AnnoConn) },
+		func(v *grpc.ClientConn) *Connections {
+			return &Connections{AnnoConn: v}
+		},
+		"Connections.AnnoConn",
+	)
+	_prismStock := __prism.MakePrismWithName(
+		func(s *Connections) __option.Option[pb.StockServiceClient] { return __option.Some(s.Stock) },
+		func(v pb.StockServiceClient) *Connections {
+			return &Connections{Stock: v}
+		},
+		"Connections.Stock",
+	)
+	_prismAnno := __prism.MakePrismWithName(
+		func(s *Connections) __option.Option[anno.TaggedAnnotationServiceClient] { return __option.Some(s.Anno) },
+		func(v anno.TaggedAnnotationServiceClient) *Connections {
+			return &Connections{Anno: v}
+		},
+		"Connections.Anno",
+	)
+	return ConnectionsRefPrisms{
+		StockConn: _prismStockConn,
+		AnnoConn:  _prismAnnoConn,
+		Stock:     _prismStock,
+		Anno:      _prismAnno,
+	}
+}
+
 // StateLenses provides [lenses] for accessing fields of [State]
 //
 // [lenses]: __lens.Lens
 type StateLenses struct {
 	// mandatory fields
-	Options   __lens.Lens[State, Options]
-	StockConn __lens.Lens[State, *grpc.ClientConn]
-	AnnoConn  __lens.Lens[State, *grpc.ClientConn]
-	Groups    __lens.Lens[State, R.Record[string, []Record]]
-	Stats     __lens.Lens[State, Stats]
+	Options __lens.Lens[State, Options]
+	Groups  __lens.Lens[State, R.Record[string, []Record]]
+	Stats   __lens.Lens[State, Stats]
 	// optional fields
-	OptionsO   __lens_option.LensO[State, Options]
-	StockConnO __lens_option.LensO[State, *grpc.ClientConn]
-	AnnoConnO  __lens_option.LensO[State, *grpc.ClientConn]
-	StatsO     __lens_option.LensO[State, Stats]
+	OptionsO __lens_option.LensO[State, Options]
+	StatsO   __lens_option.LensO[State, Stats]
 }
 
 // StateRefLenses provides [lenses] for accessing fields of [State] via a reference to [State]
@@ -1119,38 +1329,30 @@ type StateLenses struct {
 // [lenses]: __lens.Lens
 type StateRefLenses struct {
 	// mandatory fields
-	Options   __lens.Lens[*State, Options]
-	StockConn __lens.Lens[*State, *grpc.ClientConn]
-	AnnoConn  __lens.Lens[*State, *grpc.ClientConn]
-	Groups    __lens.Lens[*State, R.Record[string, []Record]]
-	Stats     __lens.Lens[*State, Stats]
+	Options __lens.Lens[*State, Options]
+	Groups  __lens.Lens[*State, R.Record[string, []Record]]
+	Stats   __lens.Lens[*State, Stats]
 	// optional fields
-	OptionsO   __lens_option.LensO[*State, Options]
-	StockConnO __lens_option.LensO[*State, *grpc.ClientConn]
-	AnnoConnO  __lens_option.LensO[*State, *grpc.ClientConn]
-	StatsO     __lens_option.LensO[*State, Stats]
+	OptionsO __lens_option.LensO[*State, Options]
+	StatsO   __lens_option.LensO[*State, Stats]
 }
 
 // StatePrisms provides [prisms] for accessing fields of [State]
 //
 // [prisms]: __prism.Prism
 type StatePrisms struct {
-	Options   __prism.Prism[State, Options]
-	StockConn __prism.Prism[State, *grpc.ClientConn]
-	AnnoConn  __prism.Prism[State, *grpc.ClientConn]
-	Groups    __prism.Prism[State, R.Record[string, []Record]]
-	Stats     __prism.Prism[State, Stats]
+	Options __prism.Prism[State, Options]
+	Groups  __prism.Prism[State, R.Record[string, []Record]]
+	Stats   __prism.Prism[State, Stats]
 }
 
 // StateRefPrisms provides [prisms] for accessing fields of [State] via a reference to [State]
 //
 // [prisms]: __prism.Prism
 type StateRefPrisms struct {
-	Options   __prism.Prism[*State, Options]
-	StockConn __prism.Prism[*State, *grpc.ClientConn]
-	AnnoConn  __prism.Prism[*State, *grpc.ClientConn]
-	Groups    __prism.Prism[*State, R.Record[string, []Record]]
-	Stats     __prism.Prism[*State, Stats]
+	Options __prism.Prism[*State, Options]
+	Groups  __prism.Prism[*State, R.Record[string, []Record]]
+	Stats   __prism.Prism[*State, Stats]
 }
 
 // MakeStateLenses creates a new [StateLenses] with [lenses] for all fields
@@ -1162,16 +1364,6 @@ func MakeStateLenses() StateLenses {
 		func(s State) Options { return s.Options },
 		func(s State, v Options) State { s.Options = v; return s },
 		"State.Options",
-	)
-	lensStockConn := __lens.MakeLensWithName(
-		func(s State) *grpc.ClientConn { return s.StockConn },
-		func(s State, v *grpc.ClientConn) State { s.StockConn = v; return s },
-		"State.StockConn",
-	)
-	lensAnnoConn := __lens.MakeLensWithName(
-		func(s State) *grpc.ClientConn { return s.AnnoConn },
-		func(s State, v *grpc.ClientConn) State { s.AnnoConn = v; return s },
-		"State.AnnoConn",
 	)
 	lensGroups := __lens.MakeLensWithName(
 		func(s State) R.Record[string, []Record] { return s.Groups },
@@ -1185,21 +1377,15 @@ func MakeStateLenses() StateLenses {
 	)
 	// optional lenses
 	lensOptionsO := __lens_option.FromIso[State](__iso_option.FromZero[Options]())(lensOptions)
-	lensStockConnO := __lens_option.FromIso[State](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
-	lensAnnoConnO := __lens_option.FromIso[State](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
 	lensStatsO := __lens_option.FromIso[State](__iso_option.FromZero[Stats]())(lensStats)
 	return StateLenses{
 		// mandatory lenses
-		Options:   lensOptions,
-		StockConn: lensStockConn,
-		AnnoConn:  lensAnnoConn,
-		Groups:    lensGroups,
-		Stats:     lensStats,
+		Options: lensOptions,
+		Groups:  lensGroups,
+		Stats:   lensStats,
 		// optional lenses
-		OptionsO:   lensOptionsO,
-		StockConnO: lensStockConnO,
-		AnnoConnO:  lensAnnoConnO,
-		StatsO:     lensStatsO,
+		OptionsO: lensOptionsO,
+		StatsO:   lensStatsO,
 	}
 }
 
@@ -1213,16 +1399,6 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State, v Options) *State { s.Options = v; return s },
 		"(*State).Options",
 	)
-	lensStockConn := __lens.MakeLensStrictWithName(
-		func(s *State) *grpc.ClientConn { return s.StockConn },
-		func(s *State, v *grpc.ClientConn) *State { s.StockConn = v; return s },
-		"(*State).StockConn",
-	)
-	lensAnnoConn := __lens.MakeLensStrictWithName(
-		func(s *State) *grpc.ClientConn { return s.AnnoConn },
-		func(s *State, v *grpc.ClientConn) *State { s.AnnoConn = v; return s },
-		"(*State).AnnoConn",
-	)
 	lensGroups := __lens.MakeLensRefWithName(
 		func(s *State) R.Record[string, []Record] { return s.Groups },
 		func(s *State, v R.Record[string, []Record]) *State { s.Groups = v; return s },
@@ -1235,21 +1411,15 @@ func MakeStateRefLenses() StateRefLenses {
 	)
 	// optional lenses
 	lensOptionsO := __lens_option.FromIso[*State](__iso_option.FromZero[Options]())(lensOptions)
-	lensStockConnO := __lens_option.FromIso[*State](__iso_option.FromZero[*grpc.ClientConn]())(lensStockConn)
-	lensAnnoConnO := __lens_option.FromIso[*State](__iso_option.FromZero[*grpc.ClientConn]())(lensAnnoConn)
 	lensStatsO := __lens_option.FromIso[*State](__iso_option.FromZero[Stats]())(lensStats)
 	return StateRefLenses{
 		// mandatory lenses
-		Options:   lensOptions,
-		StockConn: lensStockConn,
-		AnnoConn:  lensAnnoConn,
-		Groups:    lensGroups,
-		Stats:     lensStats,
+		Options: lensOptions,
+		Groups:  lensGroups,
+		Stats:   lensStats,
 		// optional lenses
-		OptionsO:   lensOptionsO,
-		StockConnO: lensStockConnO,
-		AnnoConnO:  lensAnnoConnO,
-		StatsO:     lensStatsO,
+		OptionsO: lensOptionsO,
+		StatsO:   lensStatsO,
 	}
 }
 
@@ -1264,22 +1434,6 @@ func MakeStatePrisms() StatePrisms {
 			return State{Options: v}
 		},
 		"State.Options",
-	)
-	_fromNonZeroStockConn := __option.FromNonZero[*grpc.ClientConn]()
-	_prismStockConn := __prism.MakePrismWithName(
-		func(s State) __option.Option[*grpc.ClientConn] { return _fromNonZeroStockConn(s.StockConn) },
-		func(v *grpc.ClientConn) State {
-			return State{StockConn: v}
-		},
-		"State.StockConn",
-	)
-	_fromNonZeroAnnoConn := __option.FromNonZero[*grpc.ClientConn]()
-	_prismAnnoConn := __prism.MakePrismWithName(
-		func(s State) __option.Option[*grpc.ClientConn] { return _fromNonZeroAnnoConn(s.AnnoConn) },
-		func(v *grpc.ClientConn) State {
-			return State{AnnoConn: v}
-		},
-		"State.AnnoConn",
 	)
 	_prismGroups := __prism.MakePrismWithName(
 		func(s State) __option.Option[R.Record[string, []Record]] { return __option.Some(s.Groups) },
@@ -1297,11 +1451,9 @@ func MakeStatePrisms() StatePrisms {
 		"State.Stats",
 	)
 	return StatePrisms{
-		Options:   _prismOptions,
-		StockConn: _prismStockConn,
-		AnnoConn:  _prismAnnoConn,
-		Groups:    _prismGroups,
-		Stats:     _prismStats,
+		Options: _prismOptions,
+		Groups:  _prismGroups,
+		Stats:   _prismStats,
 	}
 }
 
@@ -1316,22 +1468,6 @@ func MakeStateRefPrisms() StateRefPrisms {
 			return &State{Options: v}
 		},
 		"State.Options",
-	)
-	_fromNonZeroStockConn := __option.FromNonZero[*grpc.ClientConn]()
-	_prismStockConn := __prism.MakePrismWithName(
-		func(s *State) __option.Option[*grpc.ClientConn] { return _fromNonZeroStockConn(s.StockConn) },
-		func(v *grpc.ClientConn) *State {
-			return &State{StockConn: v}
-		},
-		"State.StockConn",
-	)
-	_fromNonZeroAnnoConn := __option.FromNonZero[*grpc.ClientConn]()
-	_prismAnnoConn := __prism.MakePrismWithName(
-		func(s *State) __option.Option[*grpc.ClientConn] { return _fromNonZeroAnnoConn(s.AnnoConn) },
-		func(v *grpc.ClientConn) *State {
-			return &State{AnnoConn: v}
-		},
-		"State.AnnoConn",
 	)
 	_prismGroups := __prism.MakePrismWithName(
 		func(s *State) __option.Option[R.Record[string, []Record]] { return __option.Some(s.Groups) },
@@ -1349,10 +1485,8 @@ func MakeStateRefPrisms() StateRefPrisms {
 		"State.Stats",
 	)
 	return StateRefPrisms{
-		Options:   _prismOptions,
-		StockConn: _prismStockConn,
-		AnnoConn:  _prismAnnoConn,
-		Groups:    _prismGroups,
-		Stats:     _prismStats,
+		Options: _prismOptions,
+		Groups:  _prismGroups,
+		Stats:   _prismStats,
 	}
 }

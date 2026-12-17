@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	R "github.com/IBM/fp-go/v2/record"
+	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
+	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 	"google.golang.org/grpc"
@@ -69,13 +71,20 @@ type Stats struct {
 	CreatedPhenotypes int
 }
 
+// Connections holds the open gRPC channels and service clients for one run.
+// fp-go:Lens
+type Connections struct {
+	StockConn *grpc.ClientConn
+	AnnoConn  *grpc.ClientConn
+	Stock     pb.StockServiceClient
+	Anno      anno.TaggedAnnotationServiceClient
+}
+
 // State carries the options, dependencies, and results of one run.
 // fp-go:Lens
 type State struct {
 	phenotype.State
-	Options   Options
-	StockConn *grpc.ClientConn
-	AnnoConn  *grpc.ClientConn
-	Groups    R.Record[string, []Record]
-	Stats     Stats
+	Options Options
+	Groups  R.Record[string, []Record]
+	Stats   Stats
 }
