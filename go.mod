@@ -4,7 +4,7 @@ require (
 	buf.build/go/protovalidate v1.4.1
 	github.com/Gurpartap/logrus-stack v0.0.0-20170710170904-89c00d8a28f4
 	github.com/IBM/fp-go v1.1.84
-	github.com/IBM/fp-go/v2 v2.13.4
+	github.com/IBM/fp-go/v2 v2.13.5
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/arangodb/go-driver v1.6.9
@@ -15,7 +15,7 @@ require (
 	github.com/deckarep/golang-set/v2 v2.9.0
 	github.com/dictyBase/aphgrpc v1.4.2
 	github.com/dictyBase/arangomanager v0.8.0
-	github.com/dictyBase/fp-go-loom v0.10.0
+	github.com/dictyBase/fp-go-loom v0.12.0
 	github.com/dictyBase/go-genproto v0.0.0-20261210153546-d47c25760f32
 	github.com/dictyBase/go-obograph v1.6.1
 	github.com/dictybase-playground/gobio v0.0.0-20190320200520-c29a8b327c1f

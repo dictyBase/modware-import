@@ -31,6 +31,7 @@ func TestFunctionalGates(t *testing.T) {
 	pc.RequireBareIf(t, cfg)
 	pc.RequireNoIfErrInTryCatch(t, cfg)
 	pc.RequireNoNonRawTryCatchCallback(t, cfg)
+	pc.RequireNoEitherizableTryCatch(t, cfg)
 	pc.RequireSafePrintf(t, cfg)
 	pc.RequireNoRedundantFold(t, cfg)
 	pc.RequireNoHandRolledFileJoinInArrayMap(t, cfg)

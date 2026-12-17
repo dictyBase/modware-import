@@ -25,6 +25,8 @@ github.com/IBM/fp-go v1.1.84 h1:Uq8SWCpRLVuatOcJveCHOn0RHGN0UxYNugAcdlFl3P4=
 github.com/IBM/fp-go v1.1.84/go.mod h1:xQx8D6UU4EDtyYmR99rVYVyLpC4rNYXLl/l5ye8KfrE=
 github.com/IBM/fp-go/v2 v2.13.4 h1:W5xCzgsWfklHJCZxqaDp2ddLl6i7qWk/y5NIab7hEwQ=
 github.com/IBM/fp-go/v2 v2.13.4/go.mod h1:FOIrMSfoFLsaZ3tjFoo2EX1CjdbSm0l0047RcuLHGSw=
+github.com/IBM/fp-go/v2 v2.13.5 h1:cCKjwmbAawTquErm7/1/l+gg9VR/CTFNyiYrZ2/SnkM=
+github.com/IBM/fp-go/v2 v2.13.5/go.mod h1:FOIrMSfoFLsaZ3tjFoo2EX1CjdbSm0l0047RcuLHGSw=
 github.com/Microsoft/go-winio v0.5.2/go.mod h1:WpS1mjBmmwHBEWmogvA2mj8546UReBk4v8QkMxJ6pZY=
 github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERoyfY=
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
@@ -120,6 +122,8 @@ github.com/dictyBase/arangomanager v0.8.0 h1:wXWmq7QYBn37eGs0nELPxqccMbTvx9G99k/
 github.com/dictyBase/arangomanager v0.8.0/go.mod h1:Fm3AuYBeMccsYcu8M6iq2a96XlPIe4Y55x95TAWmGs4=
 github.com/dictyBase/fp-go-loom v0.10.0 h1:A01011NmPUE20ogjNU0BCsCsTcdCmQPSQObriqgzCCM=
 github.com/dictyBase/fp-go-loom v0.10.0/go.mod h1:ahkSc5GGtpyv9eQ8zh1QR4R8mh+uSvUQWewhAh24RLU=
+github.com/dictyBase/fp-go-loom v0.12.0 h1:BxvXSR3lzL4k7oN7DVGvYK0QZBByKwzrk5hbC9h4nas=
+github.com/dictyBase/fp-go-loom v0.12.0/go.mod h1:lp9s3s57jsKzHqsnL5+wbhm0B4183FRtMdZ1m07WW6s=
 github.com/dictyBase/go-genproto v0.0.0-20261210153546-d47c25760f32 h1:Uy46gnmhZan2TNVHLY8lFkEQhcSv3DA0rv9wErssm6w=
 github.com/dictyBase/go-genproto v0.0.0-20261210153546-d47c25760f32/go.mod h1:qMPBZmI4dJripp1JVPHz0L9MPgxHe6NH/3o/FgvqGXQ=
 github.com/dictyBase/go-obograph v1.6.1 h1:2qWF1OPVUAV20OeCZxi6bEQyMFzKdV7DNzmG7qT9otE=
