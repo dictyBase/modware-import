@@ -150,6 +150,8 @@ func contextError(s State) error { return StateContext.Get(s).Err() }
 
 ### Rule 11: Keep effects raw, and add context to errors
 
+- Wrap a standard library function that returns a value and an error with `IOE.EitherizeN` in a package `var`. Bind the fixed arguments with `F.Bind23of3` or another bind function. The package `ioeither/file` has `Open` and `Create`, but it has no wrapper for `os.OpenFile`.
+- Use `IOE.TryCatchError` only for a call that `IOE.EitherizeN` cannot wrap, for example a method call on a client.
 - Put only the raw call in an `IOE.TryCatchError` callback.
 - Read lens values into local variables before the `IOE.TryCatchError` call.
 - Add context to an error with `IOE.MapLeft` and a named function, for example `F.Bind1st(createSpecError, desc)`.
