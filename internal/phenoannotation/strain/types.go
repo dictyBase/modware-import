@@ -3,6 +3,8 @@ package strain
 
 import (
 	"errors"
+	"log/slog"
+	"os"
 
 	R "github.com/IBM/fp-go/v2/record"
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
@@ -78,6 +80,15 @@ type Connections struct {
 	AnnoConn  *grpc.ClientConn
 	Stock     pb.StockServiceClient
 	Anno      anno.TaggedAnnotationServiceClient
+}
+
+// Resources holds the outside resources that the Before hook opens for one run.
+// LogFile is nil when the run logs only to stderr.
+// fp-go:Lens
+type Resources struct {
+	Conns   Connections
+	Logger  *slog.Logger
+	LogFile *os.File
 }
 
 // State carries the options, dependencies, and results of one run.

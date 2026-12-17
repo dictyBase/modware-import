@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -275,10 +276,87 @@ func TestCreateStrainsMissingRequiredFlagSkipsDial(t *testing.T) {
 	}
 }
 
-func TestRunCreateStrainsRequiresContextConnections(t *testing.T) {
+func TestRunCreateStrainsRequiresContextResources(t *testing.T) {
 	cmd := newCreateStrainsTestCommand()
 	err := RunCreateStrains(context.Background(), cmd)
-	if !errors.Is(err, errMissingConns) {
-		t.Fatalf("got %v, want %v", err, errMissingConns)
+	if !errors.Is(err, errMissingResources) {
+		t.Fatalf("got %v, want %v", err, errMissingResources)
+	}
+}
+
+const maxProbeFD = 4096
+
+// openFDs counts the open file descriptors of the test process.
+func openFDs(t *testing.T) int {
+	t.Helper()
+	var st syscall.Stat_t
+	count := 0
+	for fd := range maxProbeFD {
+		if syscall.Fstat(fd, &st) == nil {
+			count++
+		}
+	}
+	return count
+}
+
+func TestCreateStrainsFailedOpenClosesEarlierResources(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "new-strain.csv")
+	writeStrainCSV(t, in)
+	srv := &fakeCreateStrainsServer{}
+	stockHost, stockPort := startFakeGRPCServer(t, srv)
+
+	before := openFDs(t)
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--input", in,
+		"--log-file", filepath.Join(dir, "run.log"),
+		"--stock-grpc-host", stockHost,
+		"--stock-grpc-port", stockPort,
+		"--annotation-grpc-host", "%zz",
+		"--annotation-grpc-port", "9561",
+	})
+	if err == nil || !strings.Contains(err.Error(), "annotation gRPC") {
+		t.Fatalf("expected annotation dial error, got %v", err)
+	}
+	if after := openFDs(t); after != before {
+		t.Fatalf("open file descriptors changed from %d to %d", before, after)
+	}
+	if srv.strains != 0 || srv.annotations != 0 {
+		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
+	}
+}
+
+func TestCreateStrainsLogFileAliasFailsBeforeRequests(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "new-strain.csv")
+	writeStrainCSV(t, in)
+	alias := filepath.Join(dir, "alias.log")
+	if err := os.Link(in, alias); err != nil {
+		t.Fatal(err)
+	}
+	srv := &fakeCreateStrainsServer{}
+	host, port := startFakeGRPCServer(t, srv)
+
+	before := openFDs(t)
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--input", in,
+		"--log-file", alias,
+		"--stock-grpc-host", host,
+		"--stock-grpc-port", port,
+		"--annotation-grpc-host", host,
+		"--annotation-grpc-port", port,
+	})
+	if err == nil || !strings.Contains(err.Error(), "must differ") {
+		t.Fatalf("expected log file alias error, got %v", err)
+	}
+	if after := openFDs(t); after != before {
+		t.Fatalf("open file descriptors changed from %d to %d", before, after)
+	}
+	if srv.strains != 0 || srv.annotations != 0 {
+		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
 	}
 }

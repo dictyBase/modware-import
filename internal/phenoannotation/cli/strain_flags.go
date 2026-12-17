@@ -16,6 +16,7 @@ import (
 	PR "github.com/IBM/fp-go/v2/pair"
 
 	E "github.com/IBM/fp-go/v2/either"
+	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
 	P "github.com/IBM/fp-go/v2/predicate"
 	R "github.com/IBM/fp-go/v2/record"
@@ -23,6 +24,8 @@ import (
 	eitherparse "github.com/dictyBase/fp-go-loom/either/parse"
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
 	"github.com/urfave/cli/v3"
+
+	"github.com/dictyBase/modware-import/internal/phenoannotation/strain"
 )
 
 const (
@@ -31,12 +34,14 @@ const (
 )
 
 var (
-	nonblank      = F.Flow2(strings.TrimSpace, S.IsNonEmpty)
-	validProperty = F.Pipe1(S.IsEmpty, P.Or(nonblank))
-	validSource   = F.Pipe1(predord.StrEq("folder"), P.Or(predord.StrEq("bucket")))
-	validBatch    = regexp.MustCompile("^[[:alnum:]][[:alnum:]_.-]*$")
-	validFormat   = F.Pipe1(predord.StrEq("json"), P.Or(predord.StrEq("text")))
-	levels        = F.Pipe1(A.From(
+	openFileWith     = IOE.Eitherize3(os.OpenFile)
+	strainResourcesL = strain.MakeResourcesLenses()
+	nonblank         = F.Flow2(strings.TrimSpace, S.IsNonEmpty)
+	validProperty    = F.Pipe1(S.IsEmpty, P.Or(nonblank))
+	validSource      = F.Pipe1(predord.StrEq("folder"), P.Or(predord.StrEq("bucket")))
+	validBatch       = regexp.MustCompile("^[[:alnum:]][[:alnum:]_.-]*$")
+	validFormat      = F.Pipe1(predord.StrEq("json"), P.Or(predord.StrEq("text")))
+	levels           = F.Pipe1(A.From(
 		PR.MakePair("debug", slog.LevelDebug), PR.MakePair("info", slog.LevelInfo),
 		PR.MakePair("warn", slog.LevelWarn), PR.MakePair("error", slog.LevelError),
 	), R.FromEntries[string, slog.Level])
@@ -127,11 +132,6 @@ func (cfg logConfig) logger(writer io.Writer) *slog.Logger {
 	return F.Pipe1(handler(writer, &opts), slog.New)
 }
 
-// loggerFrom builds the logger for one writer output.
-func (cfg logConfig) loggerFrom(writer io.Writer) IOE.IOEither[error, *slog.Logger] {
-	return F.Pipe2(writer, cfg.logger, IOE.Of[error, *slog.Logger])
-}
-
 func jsonHandler(w io.Writer, opts *slog.HandlerOptions) slog.Handler {
 	return slog.NewJSONHandler(w, opts)
 }
@@ -169,28 +169,39 @@ func checkAlias(file *os.File, source os.FileInfo) IOE.IOEither[error, os.FileIn
 	)
 }
 
-func (cfg logConfig) withFile(file *os.File) IOE.IOEither[error, *slog.Logger] {
+// withLogFile checks the log file of r and builds the logger that writes to
+// stderr and to that file. When a step fails, it closes the log file.
+func (cfg logConfig) withLogFile(r strain.Resources) IOE.IOEither[error, strain.Resources] {
 	return F.Pipe4(
-		file,
-		IOE.Of[error, *os.File],
-		IOE.ChainFirst(cfg.checkLogTarget),
-		IOE.Map[error](teeLog),
-		IOE.Chain(cfg.loggerFrom),
+		r,
+		IOE.Of[error, strain.Resources],
+		IOE.ChainFirst(F.Flow2(strainResourcesL.LogFile.Get, cfg.checkLogTarget)),
+		IOE.Let[error](
+			strainResourcesL.Logger.Set,
+			F.Flow3(strainResourcesL.LogFile.Get, teeLog, cfg.logger),
+		),
+		IOE.OrElse(r.Abort),
 	)
 }
 
-func (cfg logConfig) openFile(path string) IOE.IOEither[error, *slog.Logger] {
-	acquire := IOE.TryCatchError(func() (*os.File, error) {
-		return os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
-	})
-	// The process exits right after the run, so the file stays open for the
-	// lifetime of the logger instead of a scoped resource.
-	return F.Pipe1(acquire, IOE.Chain(cfg.withFile))
+// stderrResources holds a logger that writes only to stderr.
+func (cfg logConfig) stderrResources() IOE.IOEither[error, strain.Resources] {
+	return F.Pipe2(
+		strain.Resources{},
+		IOE.Of[error, strain.Resources],
+		IOE.LetTo[error](strainResourcesL.Logger.Set, cfg.logger(os.Stderr)),
+	)
 }
 
-// setupLogger builds the whole logger instance from the command flags:
-// --log-file with its alias checks, the tee writer, --log-format, and --log-level.
-func setupLogger(c *cli.Command) IOE.IOEither[error, *slog.Logger] {
+// openLogFile opens a log file path for append with mode logFileMode.
+func openLogFile(path string) IOE.IOEither[error, *os.File] {
+	return openFileWith(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
+}
+
+// setupLogger opens the log file of the --log-file flag, checks it, and builds
+// the logger from --log-format and --log-level. The log file stays open in the
+// returned Resources until the After hook closes it.
+func setupLogger(c *cli.Command) IOE.IOEither[error, strain.Resources] {
 	var cfg logConfig
 	cfg.command = c
 	return F.Pipe2(
@@ -199,8 +210,14 @@ func setupLogger(c *cli.Command) IOE.IOEither[error, *slog.Logger] {
 		F.Pipe1(
 			S.IsNonEmpty,
 			P.Fold(
-				F.Constant1[string](cfg.loggerFrom(os.Stderr)),
-				cfg.openFile,
+				F.Constant1[string](cfg.stderrResources()),
+				F.Flow3(
+					openLogFile,
+					IOE.Map[error](
+						F.Flow2(strainResourcesL.LogFile.Set, En.Read(strain.Resources{})),
+					),
+					IOE.Chain(cfg.withLogFile),
+				),
 			),
 		),
 	)

@@ -3,6 +3,7 @@ package strain
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 
 	A "github.com/IBM/fp-go/v2/array"
@@ -256,21 +257,25 @@ func Connect(s State) IOE.IOEither[error, Connections] {
 	)
 }
 
-func closeConn(conn *grpc.ClientConn) IOE.IOEither[error, struct{}] {
+// closeIfOpen closes c when it is set and succeeds when it is nil.
+func closeIfOpen[C interface {
+	comparable
+	io.Closer
+}](c C) IOE.IOEither[error, struct{}] {
 	return F.Pipe3(
-		conn,
-		O.FromPredicate(P.IsNonZero[*grpc.ClientConn]()),
-		O.Map(IOEF.Close[*grpc.ClientConn]),
+		c,
+		O.FromPredicate(P.IsNonZero[C]()),
+		O.Map(IOEF.Close[C]),
 		O.GetOrElse(F.Constant(IOE.Of[error](struct{}{}))),
 	)
 }
 
 func closeStockConn(c Connections) IOE.IOEither[error, struct{}] {
-	return F.Pipe2(c, connsL.StockConn.Get, closeConn)
+	return F.Pipe2(c, connsL.StockConn.Get, closeIfOpen)
 }
 
 func closeAnnoConn(c Connections) IOE.IOEither[error, struct{}] {
-	return F.Pipe2(c, connsL.AnnoConn.Get, closeConn)
+	return F.Pipe2(c, connsL.AnnoConn.Get, closeIfOpen)
 }
 
 func (c Connections) closeAnnoAfterErr(firstErr error) IOE.IOEither[error, Connections] {
@@ -290,5 +295,54 @@ func Close(c Connections) IOE.IOEither[error, Connections] {
 		IOE.ChainFirst(closeStockConn),
 		IOE.OrElse(c.closeAnnoAfterErr),
 		IOE.ChainFirst(closeAnnoConn),
+	)
+}
+
+// WithResources copies the service clients and the logger from r onto s.
+func WithResources(r Resources, s State) State {
+	return F.Pipe2(
+		s,
+		F.Pipe2(r, resourcesL.Conns.Get, F.Curry2(WithClients)),
+		F.Pipe2(r, resourcesL.Logger.Get, StateLogger.Set),
+	)
+}
+
+func closeConns(r Resources) IOE.IOEither[error, Connections] {
+	return F.Pipe2(r, resourcesL.Conns.Get, Close)
+}
+
+func closeLogFile(r Resources) IOE.IOEither[error, struct{}] {
+	return F.Pipe2(r, resourcesL.LogFile.Get, closeIfOpen)
+}
+
+func (r Resources) closeLogAfterErr(firstErr error) IOE.IOEither[error, Resources] {
+	return F.Pipe3(
+		r,
+		closeLogFile,
+		IOE.MapLeft[struct{}](F.Bind1st(joinCloseError, firstErr)),
+		IOE.Chain(F.Constant1[struct{}](IOE.Left[Resources](firstErr))),
+	)
+}
+
+// CloseResources closes the gRPC connections and the log file of r. It closes
+// the log file even when a connection fails to close, and joins the errors.
+func CloseResources(r Resources) IOE.IOEither[error, Resources] {
+	return F.Pipe4(
+		r,
+		IOE.Of[error, Resources],
+		IOE.ChainFirst(closeConns),
+		IOE.OrElse(r.closeLogAfterErr),
+		IOE.ChainFirst(closeLogFile),
+	)
+}
+
+// Abort closes r after a failed open step and returns err joined with any
+// close error.
+func (r Resources) Abort(err error) IOE.IOEither[error, Resources] {
+	return F.Pipe3(
+		r,
+		CloseResources,
+		IOE.MapLeft[Resources](F.Bind1st(joinCloseError, err)),
+		IOE.Chain(F.Constant1[Resources](IOE.Left[Resources](err))),
 	)
 }

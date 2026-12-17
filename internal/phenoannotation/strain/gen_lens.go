@@ -13,6 +13,8 @@ import (
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	grpc "google.golang.org/grpc"
+	slog "log/slog"
+	os "os"
 )
 
 // CreatedLenses provides [lenses] for accessing fields of [Created]
@@ -1308,6 +1310,186 @@ func MakeConnectionsRefPrisms() ConnectionsRefPrisms {
 		AnnoConn:  _prismAnnoConn,
 		Stock:     _prismStock,
 		Anno:      _prismAnno,
+	}
+}
+
+// ResourcesLenses provides [lenses] for accessing fields of [Resources]
+//
+// [lenses]: __lens.Lens
+type ResourcesLenses struct {
+	// mandatory fields
+	Conns   __lens.Lens[Resources, Connections]
+	Logger  __lens.Lens[Resources, *slog.Logger]
+	LogFile __lens.Lens[Resources, *os.File]
+	// optional fields
+	LoggerO  __lens_option.LensO[Resources, *slog.Logger]
+	LogFileO __lens_option.LensO[Resources, *os.File]
+}
+
+// ResourcesRefLenses provides [lenses] for accessing fields of [Resources] via a reference to [Resources]
+//
+// [lenses]: __lens.Lens
+type ResourcesRefLenses struct {
+	// mandatory fields
+	Conns   __lens.Lens[*Resources, Connections]
+	Logger  __lens.Lens[*Resources, *slog.Logger]
+	LogFile __lens.Lens[*Resources, *os.File]
+	// optional fields
+	LoggerO  __lens_option.LensO[*Resources, *slog.Logger]
+	LogFileO __lens_option.LensO[*Resources, *os.File]
+}
+
+// ResourcesPrisms provides [prisms] for accessing fields of [Resources]
+//
+// [prisms]: __prism.Prism
+type ResourcesPrisms struct {
+	Conns   __prism.Prism[Resources, Connections]
+	Logger  __prism.Prism[Resources, *slog.Logger]
+	LogFile __prism.Prism[Resources, *os.File]
+}
+
+// ResourcesRefPrisms provides [prisms] for accessing fields of [Resources] via a reference to [Resources]
+//
+// [prisms]: __prism.Prism
+type ResourcesRefPrisms struct {
+	Conns   __prism.Prism[*Resources, Connections]
+	Logger  __prism.Prism[*Resources, *slog.Logger]
+	LogFile __prism.Prism[*Resources, *os.File]
+}
+
+// MakeResourcesLenses creates a new [ResourcesLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeResourcesLenses() ResourcesLenses {
+	// mandatory lenses
+	lensConns := __lens.MakeLensWithName(
+		func(s Resources) Connections { return s.Conns },
+		func(s Resources, v Connections) Resources { s.Conns = v; return s },
+		"Resources.Conns",
+	)
+	lensLogger := __lens.MakeLensWithName(
+		func(s Resources) *slog.Logger { return s.Logger },
+		func(s Resources, v *slog.Logger) Resources { s.Logger = v; return s },
+		"Resources.Logger",
+	)
+	lensLogFile := __lens.MakeLensWithName(
+		func(s Resources) *os.File { return s.LogFile },
+		func(s Resources, v *os.File) Resources { s.LogFile = v; return s },
+		"Resources.LogFile",
+	)
+	// optional lenses
+	lensLoggerO := __lens_option.FromIso[Resources](__iso_option.FromZero[*slog.Logger]())(lensLogger)
+	lensLogFileO := __lens_option.FromIso[Resources](__iso_option.FromZero[*os.File]())(lensLogFile)
+	return ResourcesLenses{
+		// mandatory lenses
+		Conns:   lensConns,
+		Logger:  lensLogger,
+		LogFile: lensLogFile,
+		// optional lenses
+		LoggerO:  lensLoggerO,
+		LogFileO: lensLogFileO,
+	}
+}
+
+// MakeResourcesRefLenses creates a new [ResourcesRefLenses] with [lenses] for all fields
+//
+// [lenses]:__lens.Lens
+func MakeResourcesRefLenses() ResourcesRefLenses {
+	// mandatory lenses
+	lensConns := __lens.MakeLensRefWithName(
+		func(s *Resources) Connections { return s.Conns },
+		func(s *Resources, v Connections) *Resources { s.Conns = v; return s },
+		"(*Resources).Conns",
+	)
+	lensLogger := __lens.MakeLensStrictWithName(
+		func(s *Resources) *slog.Logger { return s.Logger },
+		func(s *Resources, v *slog.Logger) *Resources { s.Logger = v; return s },
+		"(*Resources).Logger",
+	)
+	lensLogFile := __lens.MakeLensStrictWithName(
+		func(s *Resources) *os.File { return s.LogFile },
+		func(s *Resources, v *os.File) *Resources { s.LogFile = v; return s },
+		"(*Resources).LogFile",
+	)
+	// optional lenses
+	lensLoggerO := __lens_option.FromIso[*Resources](__iso_option.FromZero[*slog.Logger]())(lensLogger)
+	lensLogFileO := __lens_option.FromIso[*Resources](__iso_option.FromZero[*os.File]())(lensLogFile)
+	return ResourcesRefLenses{
+		// mandatory lenses
+		Conns:   lensConns,
+		Logger:  lensLogger,
+		LogFile: lensLogFile,
+		// optional lenses
+		LoggerO:  lensLoggerO,
+		LogFileO: lensLogFileO,
+	}
+}
+
+// MakeResourcesPrisms creates a new [ResourcesPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeResourcesPrisms() ResourcesPrisms {
+	_prismConns := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[Connections] { return __option.Some(s.Conns) },
+		func(v Connections) Resources {
+			return Resources{Conns: v}
+		},
+		"Resources.Conns",
+	)
+	_fromNonZeroLogger := __option.FromNonZero[*slog.Logger]()
+	_prismLogger := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[*slog.Logger] { return _fromNonZeroLogger(s.Logger) },
+		func(v *slog.Logger) Resources {
+			return Resources{Logger: v}
+		},
+		"Resources.Logger",
+	)
+	_fromNonZeroLogFile := __option.FromNonZero[*os.File]()
+	_prismLogFile := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[*os.File] { return _fromNonZeroLogFile(s.LogFile) },
+		func(v *os.File) Resources {
+			return Resources{LogFile: v}
+		},
+		"Resources.LogFile",
+	)
+	return ResourcesPrisms{
+		Conns:   _prismConns,
+		Logger:  _prismLogger,
+		LogFile: _prismLogFile,
+	}
+}
+
+// MakeResourcesRefPrisms creates a new [ResourcesRefPrisms] with [prisms] for all fields
+//
+// [prisms]:__prism.Prism
+func MakeResourcesRefPrisms() ResourcesRefPrisms {
+	_prismConns := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[Connections] { return __option.Some(s.Conns) },
+		func(v Connections) *Resources {
+			return &Resources{Conns: v}
+		},
+		"Resources.Conns",
+	)
+	_fromNonZeroLogger := __option.FromNonZero[*slog.Logger]()
+	_prismLogger := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[*slog.Logger] { return _fromNonZeroLogger(s.Logger) },
+		func(v *slog.Logger) *Resources {
+			return &Resources{Logger: v}
+		},
+		"Resources.Logger",
+	)
+	_fromNonZeroLogFile := __option.FromNonZero[*os.File]()
+	_prismLogFile := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[*os.File] { return _fromNonZeroLogFile(s.LogFile) },
+		func(v *os.File) *Resources {
+			return &Resources{LogFile: v}
+		},
+		"Resources.LogFile",
+	)
+	return ResourcesRefPrisms{
+		Conns:   _prismConns,
+		Logger:  _prismLogger,
+		LogFile: _prismLogFile,
 	}
 }
 

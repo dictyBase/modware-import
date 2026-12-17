@@ -8,13 +8,14 @@ import (
 
 // Generated lenses for each record, and composed lenses from State.
 var (
-	recordL  = phenotype.MakeRecordLenses()
-	phenoL   = phenotype.MakeStateLenses()
-	createdL = MakeCreatedLenses()
-	optionsL = MakeOptionsLenses()
-	statsL   = MakeStatsLenses()
-	connsL   = MakeConnectionsLenses()
-	stateL   = MakeStateLenses()
+	recordL    = phenotype.MakeRecordLenses()
+	phenoL     = phenotype.MakeStateLenses()
+	createdL   = MakeCreatedLenses()
+	optionsL   = MakeOptionsLenses()
+	statsL     = MakeStatsLenses()
+	connsL     = MakeConnectionsLenses()
+	resourcesL = MakeResourcesLenses()
+	stateL     = MakeStateLenses()
 
 	phenoStateL = L.MakeLens(
 		func(s State) phenotype.State { return s.State },
