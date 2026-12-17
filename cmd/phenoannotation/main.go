@@ -197,14 +197,56 @@ func main() { //nolint:funlen
 					&cli.StringFlag{
 						Name:      "input",
 						Validator: pheno.ValidateNonblank,
-						Usage:     "Input phenotype CSV path",
+						Usage:     "Input phenotype CSV path (folder mode) or bare file name (bucket mode)",
 						Value:     "pheno_normalize/phenotype.csv",
 					},
 					&cli.StringFlag{
 						Name:      "input-source",
 						Validator: pheno.ValidateSource,
-						Usage:     "Storage source for the input CSV (only folder is supported)",
+						Usage:     "Storage source for input CSV (folder or bucket)",
 						Value:     sourceFolder,
+					},
+					&cli.StringFlag{
+						Name:      "s3-bucket",
+						Validator: pheno.ValidateNonblank,
+						Usage:     "S3 bucket for input CSV files",
+						Value:     "dictybase",
+					},
+					&cli.StringFlag{
+						Name:      "s3-bucket-path",
+						Validator: pheno.ValidateNonblank,
+						Usage:     "Input key prefix inside the S3 bucket",
+						Value:     "import/data/phenoannotation",
+					},
+					&cli.StringFlag{
+						Name:      "batch",
+						Validator: pheno.ValidateBatch,
+						Usage:     "Batch folder name under the input prefix (required in bucket mode)",
+					},
+					&cli.StringFlag{
+						Name:      "s3-server",
+						Validator: pheno.ValidateNonblank,
+						Usage:     "S3 server endpoint",
+						Value:     "minio",
+						Sources:   cli.EnvVars("MINIO_SERVICE_HOST"),
+					},
+					&cli.StringFlag{
+						Name:      "s3-server-port",
+						Validator: pheno.ValidatePort,
+						Usage:     "S3 server port",
+						Sources:   cli.EnvVars("MINIO_SERVICE_PORT"),
+					},
+					&cli.StringFlag{
+						Name:      "access-key",
+						Validator: pheno.ValidateNonblank,
+						Usage:     "S3 access key",
+						Sources:   cli.EnvVars("user"),
+					},
+					&cli.StringFlag{
+						Name:      "secret-key",
+						Validator: pheno.ValidateNonblank,
+						Usage:     "S3 secret key",
+						Sources:   cli.EnvVars("pass"),
 					},
 					&cli.StringFlag{
 						Name:      "stock-grpc-host",

@@ -25,7 +25,12 @@ const (
 var (
 	errEmptyInput     = errors.New("input CSV has no data rows")
 	errMissingStrains = errors.New("strains not found")
-	errBucketMode     = errors.New("create-phenotypes does not support --input-source bucket yet")
+	errS3Spec         = errors.New(
+		"--s3-server-port, --access-key, and --secret-key are required in bucket mode",
+	)
+	errMissingBatch = errors.New("--batch is required in bucket mode")
+	errNoStore      = errors.New("bucket mode has no S3/MinIO object store")
+	errBucketName   = errors.New("--input must be a bare file name in bucket mode")
 )
 
 // Record is one row of phenotype.csv or new-strain.csv.
@@ -44,12 +49,19 @@ type Record struct {
 // Options holds the command options of one create-phenotypes run.
 // fp-go:Lens
 type Options struct {
-	Input       string
-	InputSource string
-	StockHost   string
-	StockPort   string
-	AnnoHost    string
-	AnnoPort    string
+	Input        string
+	InputSource  string
+	S3Bucket     string
+	S3BucketPath string
+	Batch        string
+	S3Server     string
+	S3ServerPort string
+	AccessKey    string
+	SecretKey    string
+	StockHost    string
+	StockPort    string
+	AnnoHost     string
+	AnnoPort     string
 }
 
 // Stats holds planned and actual creation counts for one create-phenotypes run.
@@ -76,12 +88,13 @@ type Connections struct {
 }
 
 // Resources holds the outside resources that the Before hook opens for one run.
-// LogFile is nil when the run logs only to stderr.
+// LogFile is nil when the run logs only to stderr. Store is nil in folder mode.
 // fp-go:Lens
 type Resources struct {
 	Conns   Connections
 	Logger  *slog.Logger
 	LogFile *os.File
+	Store   objstore.Store
 	Input   io.ReadCloser
 }
 

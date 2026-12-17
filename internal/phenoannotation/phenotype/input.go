@@ -74,13 +74,11 @@ var (
 		predarrays.IsNonEmpty[scannedRow](),
 		F.Constant1[[]scannedRow](errEmptyInput),
 	)
-	// openInputStream opens the local input CSV. Bucket mode is not wired yet.
+	// openInputStream opens the input CSV from a local file or from the object
+	// store of the state.
 	openInputStream = F.Pipe1(
 		isBucket,
-		P.Fold(
-			F.Flow2(stateInput.Get, OpenCSV),
-			F.Constant1[State](IOE.Left[io.ReadCloser](errBucketMode)),
-		),
+		P.Fold(F.Flow2(stateInput.Get, OpenCSV), openS3Reader),
 	)
 )
 

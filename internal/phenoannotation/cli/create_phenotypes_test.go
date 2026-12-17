@@ -1,12 +1,18 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/csv"
 	"errors"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -176,6 +182,13 @@ func newCreatePhenotypesTestCommand() *cli.Command {
 			&cli.StringFlag{Name: "log-format", Value: "json"},
 			&cli.StringFlag{Name: "input"},
 			&cli.StringFlag{Name: "input-source", Value: "folder"},
+			&cli.StringFlag{Name: "s3-bucket", Value: "dictybase"},
+			&cli.StringFlag{Name: "s3-bucket-path", Value: "import/data/phenoannotation"},
+			&cli.StringFlag{Name: "batch"},
+			&cli.StringFlag{Name: "s3-server", Value: "minio"},
+			&cli.StringFlag{Name: "s3-server-port"},
+			&cli.StringFlag{Name: "access-key"},
+			&cli.StringFlag{Name: "secret-key"},
 			&cli.StringFlag{Name: "annotation-grpc-host", Required: true},
 			&cli.StringFlag{Name: "annotation-grpc-port", Required: true},
 			&cli.StringFlag{Name: "stock-grpc-host", Required: true},
@@ -402,11 +415,21 @@ func TestCreatePhenotypesFailedOpenClosesEarlierResources(t *testing.T) {
 			filepath.Join(dir, "missing.csv"), host, port,
 			"--log-file", filepath.Join(dir, "run.log"),
 		), "no such file"},
-		{"bucket mode", phenotypeArgs(
+		{"bucket flags", phenotypeArgs(
 			"phenotype.csv", host, port,
 			"--input-source", "bucket",
+			"--batch", "b1",
 			"--log-file", filepath.Join(dir, "run.log"),
-		), "does not support --input-source bucket"},
+		), "--access-key"},
+		{"bucket store dial", phenotypeBucketArgs(
+			host, port, "%zz", "9000",
+			"--log-file", filepath.Join(dir, "run.log"),
+		), "connect S3/MinIO"},
+		{"bucket object open", phenotypeBucketArgs(
+			host, port, "127.0.0.1", "9000",
+			"--s3-bucket", "ab",
+			"--log-file", filepath.Join(dir, "run.log"),
+		), "Bucket name"},
 		{"log file alias", aliasArgs(t, in, host, port), "must differ"},
 	}
 	for _, tc := range cases {
@@ -433,4 +456,189 @@ func aliasArgs(t *testing.T, in, host, port string) []string {
 		t.Fatal(err)
 	}
 	return phenotypeArgs(in, host, port, "--log-file", alias)
+}
+
+// phenotypeBucketArgs builds the arguments of a bucket-mode run with all the
+// bucket flags.
+func phenotypeBucketArgs(grpcHost, grpcPort, s3Host, s3Port string, extra ...string) []string {
+	return append(phenotypeArgs(
+		"phenotype.csv", grpcHost, grpcPort,
+		"--input-source", "bucket",
+		"--batch", "b1",
+		"--s3-bucket-path", "import",
+		"--s3-server", s3Host,
+		"--s3-server-port", s3Port,
+		"--access-key", "k",
+		"--secret-key", "s",
+	), extra...)
+}
+
+// fakeS3 answers bucket-location lookups and serves objects from memory. It
+// records the path of each object request.
+type fakeS3 struct {
+	mu      sync.Mutex
+	objects map[string][]byte
+	paths   []string
+}
+
+func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Has("location") {
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = io.WriteString(
+			w,
+			`<LocationConstraint xmlns="http://s3.amazonaws.com/doc/2006-03-01/">us-east-1</LocationConstraint>`,
+		)
+		return
+	}
+	f.mu.Lock()
+	f.paths = append(f.paths, r.URL.Path)
+	data, ok := f.objects[r.URL.Path]
+	f.mu.Unlock()
+	if !ok {
+		w.Header().Set("Content-Type", "application/xml")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, `<Error><Code>NoSuchKey</Code></Error>`)
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Header().Set("Last-Modified", "Mon, 02 Jan 2006 15:04:05 GMT")
+	w.Header().Set("ETag", `"abc"`)
+	_, _ = w.Write(data)
+}
+
+func (f *fakeS3) requested() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.paths)
+}
+
+func startObjectS3(t *testing.T, objects map[string][]byte) (string, string, *fakeS3) {
+	t.Helper()
+	s3 := &fakeS3{objects: objects}
+	srv := httptest.NewUnstartedServer(s3)
+	// Without keep-alive, idle HTTP connections stay out of the open
+	// descriptor count after a run.
+	srv.Config.SetKeepAlivesEnabled(false)
+	srv.Start()
+	t.Cleanup(srv.Close)
+	host, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return host, port, s3
+}
+
+func phenotypeCSVBytes(t *testing.T, rows ...[]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := csv.NewWriter(&buf).
+		WriteAll(append([][]string{phenotypeHeader}, rows...)); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestCreatePhenotypesBucketModeRunsLikeFolderMode(t *testing.T) {
+	const objectPath = "/dictybase/import/b1/phenotype.csv"
+	s3Host, s3Port, s3 := startObjectS3(t, map[string][]byte{
+		objectPath: phenotypeCSVBytes(t, goodPhenotypeRows()...),
+	})
+	srv := knownStrains()
+	host, port := startFakePhenotypeServer(t, srv)
+	logPath := filepath.Join(t.TempDir(), "run.log")
+
+	before := openFDs(t)
+	err := newCreatePhenotypesTestCommand().Run(
+		context.Background(),
+		phenotypeBucketArgs(host, port, s3Host, s3Port, "--log-file", logPath),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "GetStrain DBS0000002; GetStrain DBS0000001; " +
+		"CreatePhenotype DBS0000002 DDPHENO_0000151; " +
+		"CreatePhenotype DBS0000001 DDPHENO_0001068; " +
+		"CreatePhenotype DBS0000002 DDPHENO_0000149"
+	if got := srv.callLog(); got != want {
+		t.Fatalf("calls:\n got %s\nwant %s", got, want)
+	}
+	if got := s3.requested(); !slices.Equal(got, []string{objectPath}) {
+		t.Fatalf("S3 object requests = %v, want [%s]", got, objectPath)
+	}
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := `"msg":"create-phenotypes summary","total_phenotypes":3,"created_phenotypes":3`
+	if !strings.Contains(string(data), summary) {
+		t.Fatalf("unexpected log file: %s", data)
+	}
+	waitForFDs(t, before)
+}
+
+func TestCreatePhenotypesBucketInvalidRowsFailBeforeRequests(t *testing.T) {
+	s3Host, s3Port, _ := startObjectS3(t, map[string][]byte{
+		"/dictybase/import/b1/phenotype.csv": phenotypeCSVBytes(t,
+			[]string{"DBS1", "a", "DDPHENO:0000151", "", "", "", "1", phenoCurator},
+		),
+	})
+	srv := knownStrains()
+	host, port := startFakePhenotypeServer(t, srv)
+
+	err := newCreatePhenotypesTestCommand().Run(
+		context.Background(),
+		phenotypeBucketArgs(host, port, s3Host, s3Port),
+	)
+	if err == nil || !strings.Contains(err.Error(), "1 invalid row(s)") {
+		t.Fatalf("got %v, want 1 invalid row(s)", err)
+	}
+	if calls := srv.callLog(); calls != "" {
+		t.Fatalf("unexpected RPCs: %s", calls)
+	}
+}
+
+func TestCreatePhenotypesBucketInvalidFlagsSkipMinio(t *testing.T) {
+	srv := knownStrains()
+	host, port := startFakePhenotypeServer(t, srv)
+	s3Host, s3Port, s3 := startFakeS3(t)
+	cases := []struct {
+		name  string
+		extra []string
+		want  string
+	}{
+		{"missing port", []string{"--s3-server-port", ""}, "--s3-server-port"},
+		{"missing access key", []string{"--access-key", ""}, "--access-key"},
+		{"missing secret key", []string{"--secret-key", ""}, "--secret-key"},
+		{"missing batch", []string{"--batch", ""}, "--batch is required"},
+		{"input with dir", []string{"--input", "pheno_normalize/phenotype.csv"}, "bare file name"},
+		{"input with dot dir", []string{"--input", "./phenotype.csv"}, "bare file name"},
+		{"dotdot input", []string{"--input", ".."}, "bare file name"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := newCreatePhenotypesTestCommand().Run(
+				context.Background(),
+				phenotypeBucketArgs(host, port, s3Host, s3Port, tc.extra...),
+			)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want substring %q", err, tc.want)
+			}
+		})
+	}
+	if n := s3.accepted(); n != 0 {
+		t.Fatalf("connected to MinIO %d time(s)", n)
+	}
+	if calls := srv.callLog(); calls != "" {
+		t.Fatalf("unexpected RPCs: %s", calls)
+	}
+	// Control: with valid bucket flags, the run reaches the fake S3 server, so
+	// the zero count above is not an artifact of a lazy client.
+	ctlErr := newCreatePhenotypesTestCommand().Run(
+		context.Background(),
+		phenotypeBucketArgs(host, port, s3Host, s3Port),
+	)
+	if s3.accepted() == 0 {
+		t.Fatalf("control run did not reach the fake S3 server: %v", ctlErr)
+	}
 }

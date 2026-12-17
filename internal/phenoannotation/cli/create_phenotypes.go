@@ -35,6 +35,13 @@ func toPhenotypeOptions(c *cli.Command) phenotype.Options {
 	return F.Pipe1(A.From(
 		F.Pipe2("input", c.String, phenotypeOptionsL.Input.Set),
 		F.Pipe2("input-source", c.String, phenotypeOptionsL.InputSource.Set),
+		F.Pipe2("s3-bucket", c.String, phenotypeOptionsL.S3Bucket.Set),
+		F.Pipe2("s3-bucket-path", c.String, phenotypeOptionsL.S3BucketPath.Set),
+		F.Pipe2("batch", c.String, phenotypeOptionsL.Batch.Set),
+		F.Pipe2("s3-server", c.String, phenotypeOptionsL.S3Server.Set),
+		F.Pipe2("s3-server-port", c.String, phenotypeOptionsL.S3ServerPort.Set),
+		F.Pipe2("access-key", c.String, phenotypeOptionsL.AccessKey.Set),
+		F.Pipe2("secret-key", c.String, phenotypeOptionsL.SecretKey.Set),
 		F.Pipe2("stock-grpc-host", c.String, phenotypeOptionsL.StockHost.Set),
 		F.Pipe2("stock-grpc-port", c.String, phenotypeOptionsL.StockPort.Set),
 		F.Pipe2("annotation-grpc-host", c.String, phenotypeOptionsL.AnnoHost.Set),
@@ -73,8 +80,9 @@ func phenotypeResources(out logOutput) phenotype.Resources {
 	)
 }
 
-// openPhenotypeResources opens the logger, the gRPC connections, and the input
-// stream, and attaches them to ctx as one Resources value.
+// openPhenotypeResources opens the logger, the object store, the gRPC
+// connections, and the input stream, and attaches them to ctx as one Resources
+// value.
 func openPhenotypeResources(
 	ctx context.Context,
 	c *cli.Command,
@@ -88,9 +96,9 @@ func openPhenotypeResources(
 	)
 }
 
-// BeforeCreatePhenotypes opens the logger, the stock and annotation gRPC
-// connections, and the input stream. It attaches them to the command context
-// as one Resources value.
+// BeforeCreatePhenotypes opens the logger, the object store in bucket mode, the
+// stock and annotation gRPC connections, and the input stream. It attaches them
+// to the command context as one Resources value.
 // When any gRPC host or port flag is blank, it opens nothing so cli/v3 can
 // report missing required flags.
 func BeforeCreatePhenotypes(ctx context.Context, c *cli.Command) (context.Context, error) {

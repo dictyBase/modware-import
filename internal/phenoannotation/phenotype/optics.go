@@ -19,12 +19,19 @@ var (
 	// StateCreatedPhenotypes focuses on Stats.CreatedPhenotypes of State.
 	StateCreatedPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.CreatedPhenotypes))
 
-	stateInput       = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Input))
-	stateInputSource = F.Pipe1(stateL.Options, L.Compose[State](optionsL.InputSource))
-	stateStockHost   = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockHost))
-	stateStockPort   = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockPort))
-	stateAnnoHost    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoHost))
-	stateAnnoPort    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoPort))
+	stateInput        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Input))
+	stateInputSource  = F.Pipe1(stateL.Options, L.Compose[State](optionsL.InputSource))
+	stateS3Bucket     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3Bucket))
+	stateS3BucketPath = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3BucketPath))
+	stateBatch        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Batch))
+	stateS3Server     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3Server))
+	stateS3Port       = F.Pipe1(stateL.Options, L.Compose[State](optionsL.S3ServerPort))
+	stateAccessKey    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AccessKey))
+	stateSecretKey    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.SecretKey))
+	stateStockHost    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockHost))
+	stateStockPort    = F.Pipe1(stateL.Options, L.Compose[State](optionsL.StockPort))
+	stateAnnoHost     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoHost))
+	stateAnnoPort     = F.Pipe1(stateL.Options, L.Compose[State](optionsL.AnnoPort))
 
 	scannedRowRecord = L.MakeLens(
 		func(r scannedRow) Record { return r.Record },

@@ -136,13 +136,14 @@ func Close(c Connections) IOE.IOEither[error, Connections] {
 	)
 }
 
-// WithResources copies the service clients, the logger, and the input stream
-// from r onto s.
+// WithResources copies the service clients, the logger, the object store, and
+// the input stream from r onto s.
 func WithResources(r Resources, s State) State {
-	return F.Pipe3(
+	return F.Pipe4(
 		s,
 		F.Pipe2(r, resourcesL.Conns.Get, F.Curry2(WithClients)),
 		F.Pipe2(r, resourcesL.Logger.Get, stateL.Logger.Set),
+		F.Pipe2(r, resourcesL.Store.Get, stateL.Store.Set),
 		F.Pipe2(r, resourcesL.Input.Get, stateL.Input.Set),
 	)
 }
@@ -205,6 +206,17 @@ func (r Resources) Abort(err error) IOE.IOEither[error, Resources] {
 	)
 }
 
+// addStore checks the bucket flags, connects to S3/MinIO in bucket mode, and
+// stores the object store in r. When a step fails, it closes r.
+func (s State) addStore(r Resources) IOE.IOEither[error, Resources] {
+	return F.Pipe3(
+		s,
+		EnsureStore,
+		IOE.Map[error](F.Flow2(resourcesL.Store.Set, En.Read(r))),
+		IOE.OrElse(r.Abort),
+	)
+}
+
 // addConns opens the gRPC connections and stores them in r. When a step
 // fails, it closes r.
 func (s State) addConns(r Resources) IOE.IOEither[error, Resources] {
@@ -216,24 +228,28 @@ func (s State) addConns(r Resources) IOE.IOEither[error, Resources] {
 	)
 }
 
-// addInput opens the local input stream and stores it in r. When the open
-// fails, it closes r.
+// addInput opens the input stream from a local file or from the object store
+// of r, and stores it in r. When the open fails, it closes r.
 func (s State) addInput(r Resources) IOE.IOEither[error, Resources] {
-	return F.Pipe3(
-		s,
+	return F.Pipe6(
+		r,
+		resourcesL.Store.Get,
+		stateL.Store.Set,
+		En.Read(s),
 		openInputStream,
 		IOE.Map[error](F.Flow2(resourcesL.Input.Set, En.Read(r))),
 		IOE.OrElse(r.Abort),
 	)
 }
 
-// OpenResources opens the gRPC connections and the input stream in that
-// sequence and adds them to r. When one step fails, it closes all the
-// resources in r and returns the joined error.
+// OpenResources opens the object store, the gRPC connections, and the input
+// stream in that sequence and adds them to r. When one step fails, it closes
+// all the resources in r and returns the joined error.
 func OpenResources(s State, r Resources) IOE.IOEither[error, Resources] {
-	return F.Pipe2(
+	return F.Pipe3(
 		r,
-		s.addConns,
+		s.addStore,
+		IOE.Chain(s.addConns),
 		IOE.Chain(s.addInput),
 	)
 }

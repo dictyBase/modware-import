@@ -426,7 +426,6 @@ func TestOpenResourcesFailures(t *testing.T) {
 		substr string
 	}{
 		{"missing input", stateInput.Set(filepath.Join(dir, "missing.csv")), os.ErrNotExist, ""},
-		{"bucket mode", stateInputSource.Set("bucket"), errBucketMode, ""},
 		{"bad annotation host", stateAnnoHost.Set("%zz"), nil, "annotation gRPC"},
 	}
 	for _, tc := range cases {
@@ -560,6 +559,13 @@ func TestFlagValidation(t *testing.T) {
 		{"--log-file", " ", "cannot be blank"},
 		{"--input-source", "remote", "expected folder"},
 		{"--input", " ", "cannot be blank"},
+		{"--batch", "../b1", "invalid batch name"},
+		{"--s3-server-port", "0", "expected port"},
+		{"--s3-bucket", " ", "cannot be blank"},
+		{"--s3-bucket-path", " ", "cannot be blank"},
+		{"--s3-server", " ", "cannot be blank"},
+		{"--access-key", " ", "cannot be blank"},
+		{"--secret-key", " ", "cannot be blank"},
 		{"--phenotype-input", "phenotype.csv", "flag provided but not defined"},
 		{"--created-input", "created-strain.csv", "flag provided but not defined"},
 		{"--out", "loaded.csv", "flag provided but not defined"},
