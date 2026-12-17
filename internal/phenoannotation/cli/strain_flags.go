@@ -31,17 +31,19 @@ import (
 const (
 	maxPort                 = 65535
 	logFileMode os.FileMode = 0o600
+	logFileFlag             = os.O_APPEND | os.O_CREATE | os.O_WRONLY
 )
 
 var (
-	openFileWith     = IOE.Eitherize3(os.OpenFile)
-	strainResourcesL = strain.MakeResourcesLenses()
-	nonblank         = F.Flow2(strings.TrimSpace, S.IsNonEmpty)
-	validProperty    = F.Pipe1(S.IsEmpty, P.Or(nonblank))
-	validSource      = F.Pipe1(predord.StrEq("folder"), P.Or(predord.StrEq("bucket")))
-	validBatch       = regexp.MustCompile("^[[:alnum:]][[:alnum:]_.-]*$")
-	validFormat      = F.Pipe1(predord.StrEq("json"), P.Or(predord.StrEq("text")))
-	levels           = F.Pipe1(A.From(
+	stderr io.Writer = os.Stderr
+	// openFileAt binds the flag and mode arguments of os.OpenFile (rule 11).
+	openFileAt    = F.Pipe1(IOE.Eitherize3(os.OpenFile), F.Bind23of3)
+	nonblank      = F.Flow2(strings.TrimSpace, S.IsNonEmpty)
+	validProperty = F.Pipe1(S.IsEmpty, P.Or(nonblank))
+	validSource   = F.Pipe1(predord.StrEq("folder"), P.Or(predord.StrEq("bucket")))
+	validBatch    = regexp.MustCompile("^[[:alnum:]][[:alnum:]_.-]*$")
+	validFormat   = F.Pipe1(predord.StrEq("json"), P.Or(predord.StrEq("text")))
+	levels        = F.Pipe1(A.From(
 		PR.MakePair("debug", slog.LevelDebug), PR.MakePair("info", slog.LevelInfo),
 		PR.MakePair("warn", slog.LevelWarn), PR.MakePair("error", slog.LevelError),
 	), R.FromEntries[string, slog.Level])
@@ -186,16 +188,24 @@ func (cfg logConfig) withLogFile(r strain.Resources) IOE.IOEither[error, strain.
 
 // stderrResources holds a logger that writes only to stderr.
 func (cfg logConfig) stderrResources() IOE.IOEither[error, strain.Resources] {
-	return F.Pipe2(
-		strain.Resources{},
+	return F.Pipe4(
+		stderr,
+		cfg.logger,
+		strainResourcesL.Logger.Set,
+		En.Read(strain.Resources{}),
 		IOE.Of[error, strain.Resources],
-		IOE.LetTo[error](strainResourcesL.Logger.Set, cfg.logger(os.Stderr)),
 	)
 }
 
-// openLogFile opens a log file path for append with mode logFileMode.
-func openLogFile(path string) IOE.IOEither[error, *os.File] {
-	return openFileWith(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
+// fileResources opens the log file at path for append and builds the logger
+// that writes to stderr and to that file.
+func (cfg logConfig) fileResources(path string) IOE.IOEither[error, strain.Resources] {
+	return F.Pipe3(
+		path,
+		openFileAt(logFileFlag, logFileMode),
+		IOE.Map[error](F.Flow2(strainResourcesL.LogFile.Set, En.Read(strain.Resources{}))),
+		IOE.Chain(cfg.withLogFile),
+	)
 }
 
 // setupLogger opens the log file of the --log-file flag, checks it, and builds
@@ -211,13 +221,7 @@ func setupLogger(c *cli.Command) IOE.IOEither[error, strain.Resources] {
 			S.IsNonEmpty,
 			P.Fold(
 				F.Constant1[string](cfg.stderrResources()),
-				F.Flow3(
-					openLogFile,
-					IOE.Map[error](
-						F.Flow2(strainResourcesL.LogFile.Set, En.Read(strain.Resources{})),
-					),
-					IOE.Chain(cfg.withLogFile),
-				),
+				cfg.fileResources,
 			),
 		),
 	)

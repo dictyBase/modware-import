@@ -27,6 +27,8 @@ type resourcesCtxKey struct{}
 var (
 	strainStateL   = strain.MakeStateLenses()
 	strainOptionsL = strain.MakeOptionsLenses()
+	// strainResourcesL focuses on the fields of the Resources that Before opens.
+	strainResourcesL = strain.MakeResourcesLenses()
 
 	errMissingResources = errors.New("create-strains resources missing from context")
 	grpcFlagNames       = A.From(
