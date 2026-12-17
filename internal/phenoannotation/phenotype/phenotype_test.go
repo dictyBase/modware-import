@@ -475,6 +475,36 @@ func TestConnectPreCanceledContext(t *testing.T) {
 	}
 }
 
+func TestConnectClosesStockConnWhenAnnotationDialFails(t *testing.T) {
+	const stockTarget = "connect-abort.invalid:1"
+	cz := startChannelz(t)
+	st := F.Pipe2(
+		baseState("phenotype.csv"),
+		stateStockHost.Set("connect-abort.invalid"),
+		stateStockPort.Set("1"),
+	)
+
+	// Control: an open stock connection shows up in channelz.
+	conns, err := force(connectStock(st))
+	check(t, err)
+	if n := openChannels(t, cz, stockTarget); n != 1 {
+		t.Fatalf("control: %d open stock channel(s), want 1", n)
+	}
+	_, err = force(Close(conns))
+	check(t, err)
+
+	_, err = force(Connect(F.Pipe1(st, stateAnnoHost.Set("%zz"))))
+	if err == nil || !strings.HasPrefix(err.Error(), "connect annotation gRPC %zz:9570: ") {
+		t.Fatalf("got %v, want the annotation dial error", err)
+	}
+	if strings.Contains(err.Error(), "closing") {
+		t.Fatalf("got %v, want no close error", err)
+	}
+	if n := openChannels(t, cz, stockTarget); n != 0 {
+		t.Fatalf("%d stock channel(s) left open, want 0", n)
+	}
+}
+
 func TestCloseJoinsErrorsAndHandlesNil(t *testing.T) {
 	_, err := force(Close(Connections{}))
 	check(t, err)
