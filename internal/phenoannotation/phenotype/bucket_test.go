@@ -173,17 +173,18 @@ func TestOpenResourcesBucketModeRunsLikeFolderMode(t *testing.T) {
 	}
 }
 
+func withFakeServers(st State, host, port string) State {
+	st.Options.StockHost, st.Options.StockPort = host, port
+	st.Options.AnnoHost, st.Options.AnnoPort = host, port
+	return st
+}
+
 func TestOpenResourcesBucketFailuresCloseEarlierResources(t *testing.T) {
 	stockSrv := &fakeStockServer{}
 	host, port := startFakeServers(t, stockSrv, &fakeAnnoServer{})
-	withServers := func(st State) State {
-		st.Options.StockHost, st.Options.StockPort = host, port
-		st.Options.AnnoHost, st.Options.AnnoPort = host, port
-		return st
-	}
-	missingObject := withServers(bucketState("phenotype.csv"))
+	missingObject := withFakeServers(bucketState("phenotype.csv"), host, port)
 	missingObject.Store = &stubObjectStore{objects: map[string][]byte{}}
-	badServer := withServers(bucketState("phenotype.csv"))
+	badServer := withFakeServers(bucketState("phenotype.csv"), host, port)
 	badServer.Options.S3Server = "%zz"
 	cases := []struct {
 		name   string
@@ -193,7 +194,7 @@ func TestOpenResourcesBucketFailuresCloseEarlierResources(t *testing.T) {
 	}{
 		{
 			"bucket flags",
-			stateS3Port.Set("")(withServers(bucketState("phenotype.csv"))),
+			stateS3Port.Set("")(withFakeServers(bucketState("phenotype.csv"), host, port)),
 			errS3Spec,
 			"",
 		},

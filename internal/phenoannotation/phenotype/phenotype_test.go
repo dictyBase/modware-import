@@ -20,7 +20,9 @@ import (
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 )
 
@@ -449,6 +451,58 @@ func TestOpenResourcesFailures(t *testing.T) {
 	}
 }
 
+func closedGRPCConn(t *testing.T) *grpc.ClientConn {
+	t.Helper()
+	conn, err := grpc.NewClient(
+		"127.0.0.1:1",
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	check(t, err)
+	check(t, conn.Close())
+	return conn
+}
+
+func TestConnectPreCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	st := baseState("phenotype.csv")
+	st.Context = ctx
+	st.Options.StockHost = "%zz"
+
+	_, err := force(Connect(st))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
+	}
+}
+
+func TestCloseJoinsErrorsAndHandlesNil(t *testing.T) {
+	_, err := force(Close(Connections{}))
+	check(t, err)
+
+	_, err = force(Close(Connections{StockConn: closedGRPCConn(t)}))
+	if err == nil || !strings.Contains(err.Error(), "closing") {
+		t.Fatalf("stock only: got %v, want closing error", err)
+	}
+
+	_, err = force(Close(Connections{AnnoConn: closedGRPCConn(t)}))
+	if err == nil || !strings.Contains(err.Error(), "closing") {
+		t.Fatalf("anno only: got %v, want closing error", err)
+	}
+
+	both := Connections{
+		StockConn: closedGRPCConn(t),
+		AnnoConn:  closedGRPCConn(t),
+	}
+	_, err = force(Close(both))
+	if err == nil || !strings.Contains(err.Error(), "closing") {
+		t.Fatalf("both: got %v, want closing error", err)
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok || len(joined.Unwrap()) != 2 {
+		t.Fatalf("both: got %v, want 2 joined errors", err)
+	}
+}
+
 func TestCloseResourcesJoinsErrors(t *testing.T) {
 	closeErr := errors.New("input close failed")
 	reader := &trackedReader{Reader: strings.NewReader(""), closeErr: closeErr}
@@ -457,17 +511,67 @@ func TestCloseResourcesJoinsErrors(t *testing.T) {
 	check(t, logFile.Close())
 	var r Resources
 	r.Input = reader
+	r.Conns = Connections{
+		StockConn: closedGRPCConn(t),
+		AnnoConn:  closedGRPCConn(t),
+	}
 	r.LogFile = logFile
 
 	_, err = force(CloseResources(r))
-	if !errors.Is(err, closeErr) || !errors.Is(err, os.ErrClosed) {
-		t.Fatalf("got %v, want joined input and log file close errors", err)
+	if !errors.Is(err, closeErr) ||
+		!strings.Contains(err.Error(), "closing") ||
+		!errors.Is(err, os.ErrClosed) {
+		t.Fatalf("got %v, want joined input, conn, and log file close errors", err)
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok || len(joined.Unwrap()) != 3 {
+		t.Fatalf("got %v, want 3 joined step errors", err)
 	}
 	if reader.closed != 1 {
 		t.Fatalf("input closed %d time(s), want 1", reader.closed)
 	}
 	_, err = force(CloseResources(Resources{}))
 	check(t, err)
+}
+
+func TestResourcesAbort(t *testing.T) {
+	triggerErr := errors.New("open failed")
+	_, err := force(Resources{}.Abort(triggerErr))
+	if !errors.Is(err, triggerErr) {
+		t.Fatalf("nil resources: got %v, want %v", err, triggerErr)
+	}
+
+	closeErr := errors.New("input close failed")
+	reader := &trackedReader{Reader: strings.NewReader(""), closeErr: closeErr}
+	logFile, err := os.Create(filepath.Join(t.TempDir(), "run.log"))
+	check(t, err)
+	check(t, logFile.Close())
+	var r Resources
+	r.Input = reader
+	r.Conns = Connections{
+		StockConn: closedGRPCConn(t),
+		AnnoConn:  closedGRPCConn(t),
+	}
+	r.LogFile = logFile
+
+	_, err = force(r.Abort(triggerErr))
+	if !errors.Is(err, triggerErr) ||
+		!strings.Contains(err.Error(), "closing") ||
+		!errors.Is(err, closeErr) ||
+		!errors.Is(err, os.ErrClosed) {
+		t.Fatalf("got %v, want trigger and all close errors", err)
+	}
+	if reader.closed != 1 {
+		t.Fatalf("input closed %d time(s), want 1", reader.closed)
+	}
+}
+
+func TestWithResourcesNilFields(t *testing.T) {
+	got := WithResources(Resources{}, baseState("phenotype.csv"))
+	if got.Stock != nil || got.Anno != nil || got.Store != nil ||
+		got.Input != nil || got.Logger != nil {
+		t.Fatalf("expected nil resource fields on state: %+v", got)
+	}
 }
 
 func buildBinary(t *testing.T, dir string) string {
