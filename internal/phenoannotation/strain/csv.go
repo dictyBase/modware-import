@@ -92,7 +92,7 @@ func scanRows(ctx context.Context, db *sql.DB) IOE.IOEither[error, []scannedRow]
 	})
 }
 
-// closeInput releases the stream or database even if the query fails.
+// closeInput releases the SQLite database even if the query fails.
 func closeInput[C io.Closer](
 	resource C,
 	_ E.Either[error, []scannedRow],
@@ -109,12 +109,10 @@ func (s State) scanValidationSQL(reader io.ReadCloser) IOE.IOEither[error, []sca
 	)
 }
 
+// queryValidatedRows reads the open input stream of s. The After hook closes
+// the stream.
 func queryValidatedRows(s State) IOE.IOEither[error, []scannedRow] {
-	return IOE.Bracket(
-		openInputStream(s),
-		s.scanValidationSQL,
-		closeInput[io.ReadCloser],
-	)
+	return F.Pipe2(s, stateL.Input.Get, s.scanValidationSQL)
 }
 
 // fp-go:allow-trivial-delegate builds a descriptor-keyed entry for FromArrayMap
@@ -182,8 +180,9 @@ func inputReadError(path string, err error) error {
 	return fmt.Errorf("input %s: %w", path, err)
 }
 
-// ReadInput validates every row and groups valid records by descriptor before
-// the first stock request.
+// ReadInput reads the open input stream of s, validates every row, and groups
+// the valid records by descriptor before the first stock request. It does not
+// open or close the stream.
 func ReadInput(s State) IOE.IOEither[error, R.Record[string, []Record]] {
 	return F.Pipe8(
 		s,

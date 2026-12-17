@@ -8,7 +8,6 @@ Read this document before you add, change, or review a subcommand.
 
 - [Reference files](#reference-files)
 - [Scope](#scope)
-- [Known gaps in the reference](#known-gaps-in-the-reference)
 - [CLI definition](#cli-definition)
 - [Lifecycle of a run](#lifecycle-of-a-run)
 - [Domain package](#domain-package)
@@ -33,13 +32,6 @@ A rule with a "When" condition applies only to a subcommand with that condition.
 All the other rules apply to each subcommand.
 
 The `docs/adr/` folder records the reasons for rules 4 and 15.
-
-## Known gaps in the reference
-
-The reference does not obey all the rules yet.
-Do not copy these parts:
-
-- `RunCreateStrains` opens the logger, the object store, and the input stream. Rule 4 puts these steps in `BeforeCreateStrains`.
 
 ## CLI definition
 

@@ -7,6 +7,8 @@ import (
 	"log/slog"
 
 	A "github.com/IBM/fp-go/v2/array"
+	E "github.com/IBM/fp-go/v2/either"
+	IO "github.com/IBM/fp-go/v2/io"
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 
@@ -298,41 +300,62 @@ func Close(c Connections) IOE.IOEither[error, Connections] {
 	)
 }
 
-// WithResources copies the service clients and the logger from r onto s.
+// WithResources copies the service clients, the logger, the object store, and
+// the input stream from r onto s.
 func WithResources(r Resources, s State) State {
-	return F.Pipe2(
+	return F.Pipe4(
 		s,
 		F.Pipe2(r, resourcesL.Conns.Get, F.Curry2(WithClients)),
 		F.Pipe2(r, resourcesL.Logger.Get, StateLogger.Set),
+		F.Pipe2(r, resourcesL.Store.Get, StateStore.Set),
+		F.Pipe2(r, resourcesL.Input.Get, stateL.Input.Set),
 	)
 }
 
-func closeConns(r Resources) IOE.IOEither[error, Connections] {
-	return F.Pipe2(r, resourcesL.Conns.Get, Close)
+func closeInputStream(r Resources) IOE.IOEither[error, struct{}] {
+	return F.Pipe2(r, resourcesL.Input.Get, closeIfOpen)
+}
+
+func closeConns(r Resources) IOE.IOEither[error, struct{}] {
+	return F.Pipe3(
+		r,
+		resourcesL.Conns.Get,
+		Close,
+		IOE.Map[error](F.Constant1[Connections](struct{}{})),
+	)
 }
 
 func closeLogFile(r Resources) IOE.IOEither[error, struct{}] {
 	return F.Pipe2(r, resourcesL.LogFile.Get, closeIfOpen)
 }
 
-func (r Resources) closeLogAfterErr(firstErr error) IOE.IOEither[error, Resources] {
-	return F.Pipe3(
+// closeErrorOf runs one close step of r and returns its error, or nil.
+func closeErrorOf(
+	r Resources,
+	closeStep func(Resources) IOE.IOEither[error, struct{}],
+) IO.IO[error] {
+	return F.Pipe2(
 		r,
-		closeLogFile,
-		IOE.MapLeft[struct{}](F.Bind1st(joinCloseError, firstErr)),
-		IOE.Chain(F.Constant1[struct{}](IOE.Left[Resources](firstErr))),
+		closeStep,
+		IOE.Fold(IO.Of[error], F.Constant1[struct{}](IO.Of[error](nil))),
 	)
 }
 
-// CloseResources closes the gRPC connections and the log file of r. It closes
-// the log file even when a connection fails to close, and joins the errors.
+func joinErrors(errs []error) error {
+	return errors.Join(errs...)
+}
+
+// CloseResources closes the input stream, the gRPC connections, and the log
+// file of r. It runs every close step even when an earlier one fails, and it
+// joins the close errors.
 func CloseResources(r Resources) IOE.IOEither[error, Resources] {
-	return F.Pipe4(
-		r,
-		IOE.Of[error, Resources],
-		IOE.ChainFirst(closeConns),
-		IOE.OrElse(r.closeLogAfterErr),
-		IOE.ChainFirst(closeLogFile),
+	return F.Pipe5(
+		A.From(closeInputStream, closeConns, closeLogFile),
+		IO.TraverseArraySeq(F.Bind1st(closeErrorOf, r)),
+		IO.Map(joinErrors),
+		IOE.FromIO[error, error],
+		IOE.ChainEitherK(E.FromError(F.Identity[error])),
+		IOE.Map[error](F.Constant1[error](r)),
 	)
 }
 
@@ -344,5 +367,53 @@ func (r Resources) Abort(err error) IOE.IOEither[error, Resources] {
 		CloseResources,
 		IOE.MapLeft[Resources](F.Bind1st(joinCloseError, err)),
 		IOE.Chain(F.Constant1[Resources](IOE.Left[Resources](err))),
+	)
+}
+
+// addStore checks the bucket flags, connects to MinIO in bucket mode, and
+// stores the object store in r. When a step fails, it closes r.
+func (s State) addStore(r Resources) IOE.IOEither[error, Resources] {
+	return F.Pipe3(
+		s,
+		EnsureStore,
+		IOE.Map[error](F.Flow2(resourcesL.Store.Set, En.Read(r))),
+		IOE.OrElse(r.Abort),
+	)
+}
+
+// addConns opens the gRPC connections and stores them in r. When a step
+// fails, it closes r.
+func (s State) addConns(r Resources) IOE.IOEither[error, Resources] {
+	return F.Pipe3(
+		s,
+		Connect,
+		IOE.Map[error](F.Flow2(resourcesL.Conns.Set, En.Read(r))),
+		IOE.OrElse(r.Abort),
+	)
+}
+
+// addInput opens the input stream from a local file or from the object store
+// of r, and stores it in r. When the open fails, it closes r.
+func (s State) addInput(r Resources) IOE.IOEither[error, Resources] {
+	return F.Pipe6(
+		r,
+		resourcesL.Store.Get,
+		StateStore.Set,
+		En.Read(s),
+		openInputStream,
+		IOE.Map[error](F.Flow2(resourcesL.Input.Set, En.Read(r))),
+		IOE.OrElse(r.Abort),
+	)
+}
+
+// OpenResources opens the object store, the gRPC connections, and the input
+// stream in that sequence and adds them to r. When one step fails, it closes
+// all the resources in r and returns the joined error.
+func OpenResources(s State, r Resources) IOE.IOEither[error, Resources] {
+	return F.Pipe3(
+		r,
+		s.addStore,
+		IOE.Chain(s.addConns),
+		IOE.Chain(s.addInput),
 	)
 }

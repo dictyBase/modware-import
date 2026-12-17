@@ -3,6 +3,7 @@ package strain
 
 import (
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 
@@ -83,12 +84,14 @@ type Connections struct {
 }
 
 // Resources holds the outside resources that the Before hook opens for one run.
-// LogFile is nil when the run logs only to stderr.
+// LogFile is nil when the run logs only to stderr. Store is nil in folder mode.
 // fp-go:Lens
 type Resources struct {
 	Conns   Connections
 	Logger  *slog.Logger
 	LogFile *os.File
+	Store   ObjectStore
+	Input   io.ReadCloser
 }
 
 // State carries the options, dependencies, and results of one run.
@@ -98,4 +101,7 @@ type State struct {
 	Options Options
 	Groups  R.Record[string, []Record]
 	Stats   Stats
+	// Input is the open CSV stream. The Before hook opens it, and ReadInput
+	// only reads it.
+	Input io.ReadCloser
 }

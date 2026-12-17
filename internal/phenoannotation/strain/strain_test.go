@@ -21,8 +21,10 @@ import (
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
+	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
+	IOEF "github.com/IBM/fp-go/v2/ioeither/file"
 	PR "github.com/IBM/fp-go/v2/pair"
 	R "github.com/IBM/fp-go/v2/record"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
@@ -53,6 +55,23 @@ func writeCSVFixture(t *testing.T, path string, rows [][]string) {
 	check(t, err)
 	check(t, csv.NewWriter(f).WriteAll(rows))
 	check(t, f.Close())
+}
+
+// readOpened opens the input stream of st as the Before hook does, runs
+// ReadInput on it, and closes the stream as the After hook does.
+func readOpened(st State) IOE.IOEither[error, R.Record[string, []Record]] {
+	return IOE.Bracket(
+		openInputStream(st),
+		F.Flow3(stateL.Input.Set, En.Read(st), ReadInput),
+		closeOpened,
+	)
+}
+
+func closeOpened(
+	stream io.ReadCloser,
+	_ E.Either[error, R.Record[string, []Record]],
+) IOE.IOEither[error, struct{}] {
+	return IOEF.Close(stream)
 }
 
 func baseState(input string) State {
@@ -327,7 +346,7 @@ func TestBucketModeRead(t *testing.T) {
 	ensured, err := force(EnsureStore(st))
 	check(t, err)
 	st.Store = ensured
-	groups, err := force(ReadInput(st))
+	groups, err := force(readOpened(st))
 	check(t, err)
 	if len(groups) != 1 || len(groups["wasA-"]) != 1 || groups["wasA-"][0].Descriptor != "wasA-" {
 		t.Fatalf("unexpected bucket groups: %+v", groups)
@@ -344,7 +363,7 @@ func TestBucketModeRead(t *testing.T) {
 	store.objects["dictybase/import/data/phenoannotation/2026-12-rdodson/new-strain.csv"] = []byte(
 		"descriptor\nwasA-\n",
 	)
-	if _, err = force(ReadInput(st)); err == nil || store.closed != 2 {
+	if _, err = force(readOpened(st)); err == nil || store.closed != 2 {
 		t.Fatalf("expected SQL error and closed stream: %v, closes=%d", err, store.closed)
 	}
 }
@@ -370,7 +389,7 @@ func TestEnsureStoreAndMissingStore(t *testing.T) {
 	}
 
 	noStore := bucketState("new-strain.csv")
-	if _, err := force(ReadInput(noStore)); !errors.Is(err, errNoStore) {
+	if _, err := force(readOpened(noStore)); !errors.Is(err, errNoStore) {
 		t.Fatalf("ReadInput without store: got %v want %v", err, errNoStore)
 	}
 }
@@ -380,7 +399,7 @@ func TestPhenotypeDigits(t *testing.T) {
 	header := strings.Join(recordHeader, ",") + "\n"
 	data := header + ",a,DDPHENO:1,,,hello,1," + testCuratorA + "\n,b,DDPHENO:123456789,,,,2," + testCuratorA + "\n"
 	check(t, os.WriteFile(path, []byte(data), 0o600))
-	groups, err := force(ReadInput(baseState(path)))
+	groups, err := force(readOpened(baseState(path)))
 	check(t, err)
 	if len(groups) != 2 || groups["a"][0].Note != "hello" ||
 		groups["b"][0].PhenoID != "DDPHENO:123456789" {
@@ -391,7 +410,7 @@ func TestPhenotypeDigits(t *testing.T) {
 	var logBuf bytes.Buffer
 	st := baseState(path)
 	st.Logger = slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelError}))
-	_, err = force(ReadInput(st))
+	_, err = force(readOpened(st))
 	if err == nil || !strings.Contains(err.Error(), "4 invalid row(s)") {
 		t.Fatalf("expected 4 invalid row(s) error, got %v", err)
 	}
@@ -480,7 +499,7 @@ func TestReadInputValidation(t *testing.T) { //nolint:funlen
 			st.Logger = slog.New(
 				slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelError}),
 			)
-			_, err := force(ReadInput(st))
+			_, err := force(readOpened(st))
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("got %v, want substring %q", err, tc.wantErr)
 			}

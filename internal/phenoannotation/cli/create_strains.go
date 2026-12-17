@@ -99,42 +99,29 @@ func beforeOK(ctx context.Context) PR.Pair[context.Context, error] {
 	return PR.MakePair(ctx, error(nil))
 }
 
-func connectCommand(ctx context.Context, c *cli.Command) IOE.IOEither[error, strain.Connections] {
-	return F.Pipe4(
-		strain.State{},
-		IOE.Of[error, strain.State],
-		IOE.LetTo[error](strain.StateContext.Set, ctx),
-		IOE.LetTo[error](strainStateL.Options.Set, toStrainOptions(c)),
-		IOE.Chain(strain.Connect),
-	)
-}
-
-// addConnections runs connect and stores its connections in r. When connect
-// fails, it closes r and joins the close error.
-func addConnections(
-	connect IOE.IOEither[error, strain.Connections],
-	r strain.Resources,
-) IOE.IOEither[error, strain.Resources] {
+// commandState holds the context and the flag options of one run.
+func commandState(ctx context.Context, c *cli.Command) strain.State {
 	return F.Pipe2(
-		connect,
-		IOE.Map[error](F.Flow2(strainResourcesL.Conns.Set, En.Read(r))),
-		IOE.OrElse(r.Abort),
+		strain.State{},
+		strain.StateContext.Set(ctx),
+		strainStateL.Options.Set(toStrainOptions(c)),
 	)
 }
 
-// openResources opens the logger and then the gRPC connections, and attaches
-// them to ctx as one Resources value.
+// openResources opens the logger, the object store, the gRPC connections, and
+// the input stream, and attaches them to ctx as one Resources value.
 func openResources(ctx context.Context, c *cli.Command) IOE.IOEither[error, context.Context] {
 	return F.Pipe3(
 		c,
 		setupLogger,
-		IOE.Chain(F.Bind1st(addConnections, connectCommand(ctx, c))),
+		IOE.Chain(F.Bind1st(strain.OpenResources, commandState(ctx, c))),
 		IOE.Map[error](F.Bind1st(withResources, ctx)),
 	)
 }
 
-// BeforeCreateStrains opens the logger and the stock and annotation gRPC
-// connections and attaches them to the command context as one Resources value.
+// BeforeCreateStrains opens the logger, the object store, the stock and
+// annotation gRPC connections, and the input stream. It attaches them to the
+// command context as one Resources value.
 // When any gRPC host or port flag is blank, it opens nothing so cli/v3 can
 // report missing required flags.
 func BeforeCreateStrains(ctx context.Context, c *cli.Command) (context.Context, error) {
@@ -153,8 +140,8 @@ func BeforeCreateStrains(ctx context.Context, c *cli.Command) (context.Context, 
 	return PR.Head(res), PR.Tail(res)
 }
 
-// AfterCreateStrains closes the gRPC connections and the log file attached to
-// the command context and joins the close errors.
+// AfterCreateStrains closes the input stream, the gRPC connections, and the log
+// file attached to the command context and joins the close errors.
 func AfterCreateStrains(ctx context.Context, _ *cli.Command) error {
 	return F.Pipe4(
 		ctx,
@@ -180,13 +167,12 @@ func attachResources(s strain.State) E.Either[error, strain.State] {
 
 // RunCreateStrains validates the batch before it creates strains and annotations.
 func RunCreateStrains(ctx context.Context, c *cli.Command) error {
-	return F.Pipe11(
+	return F.Pipe10(
 		strain.State{},
 		IOE.Of[error, strain.State],
 		IOE.LetTo[error](strain.StateContext.Set, ctx),
 		IOE.LetTo[error](strainStateL.Options.Set, toStrainOptions(c)),
 		IOE.ChainEitherK(attachResources),
-		IOE.Bind(strain.StateStore.Set, strain.EnsureStore),
 		IOE.Bind(strainStateL.Groups.Set, strain.ReadInput),
 		IOE.Chain(strain.CreateStrains),
 		IOE.ChainFirstConsumer[error](logStats),

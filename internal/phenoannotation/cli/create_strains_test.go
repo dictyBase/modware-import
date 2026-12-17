@@ -360,3 +360,139 @@ func TestCreateStrainsLogFileAliasFailsBeforeRequests(t *testing.T) {
 		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
 	}
 }
+
+func TestCreateStrainsMissingInputFailsBeforeRequests(t *testing.T) {
+	dir := t.TempDir()
+	srv := &fakeCreateStrainsServer{}
+	host, port := startFakeGRPCServer(t, srv)
+
+	before := openFDs(t)
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--input", filepath.Join(dir, "missing.csv"),
+		"--log-file", filepath.Join(dir, "run.log"),
+		"--stock-grpc-host", host,
+		"--stock-grpc-port", port,
+		"--annotation-grpc-host", host,
+		"--annotation-grpc-port", port,
+	})
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected missing input error, got %v", err)
+	}
+	if after := openFDs(t); after != before {
+		t.Fatalf("open file descriptors changed from %d to %d", before, after)
+	}
+	if srv.strains != 0 || srv.annotations != 0 {
+		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
+	}
+}
+
+// acceptCounter counts the TCP connections that a fake S3 server accepts.
+type acceptCounter struct {
+	mu    sync.Mutex
+	count int
+}
+
+func (a *acceptCounter) accepted() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.count
+}
+
+func startFakeS3(t *testing.T) (string, string, *acceptCounter) {
+	t.Helper()
+	var lc net.ListenConfig
+	lis, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	counter := new(acceptCounter)
+	go func() {
+		for {
+			conn, err := lis.Accept()
+			if err != nil {
+				return
+			}
+			counter.mu.Lock()
+			counter.count++
+			counter.mu.Unlock()
+			_ = conn.Close()
+		}
+	}()
+	t.Cleanup(func() { _ = lis.Close() })
+	host, port, err := net.SplitHostPort(lis.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return host, port, counter
+}
+
+func TestCreateStrainsBucketMissingFlagsSkipsMinio(t *testing.T) {
+	srv := &fakeCreateStrainsServer{}
+	host, port := startFakeGRPCServer(t, srv)
+	s3Host, s3Port, s3 := startFakeS3(t)
+
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--input", "new-strain.csv",
+		"--input-source", "bucket",
+		"--batch", "b1",
+		"--s3-server", s3Host,
+		"--s3-server-port", s3Port,
+		"--stock-grpc-host", host,
+		"--stock-grpc-port", port,
+		"--annotation-grpc-host", host,
+		"--annotation-grpc-port", port,
+	})
+	if err == nil || !strings.Contains(err.Error(), "--access-key") {
+		t.Fatalf("expected bucket flag error, got %v", err)
+	}
+	if n := s3.accepted(); n != 0 {
+		t.Fatalf("connected to MinIO %d time(s)", n)
+	}
+	if srv.strains != 0 || srv.annotations != 0 {
+		t.Fatalf("unexpected RPC counts: strains=%d annotations=%d", srv.strains, srv.annotations)
+	}
+}
+
+func TestCreateStrainsClosesInputAfterRun(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "new-strain.csv")
+	writeStrainCSV(t, in)
+	srv := &fakeCreateStrainsServer{}
+	host, port := startFakeGRPCServer(t, srv)
+
+	before := openFDs(t)
+	cmd := newCreateStrainsTestCommand()
+	err := cmd.Run(context.Background(), []string{
+		"create-strains",
+		"--input", in,
+		"--log-file", filepath.Join(dir, "run.log"),
+		"--stock-grpc-host", host,
+		"--stock-grpc-port", port,
+		"--annotation-grpc-host", host,
+		"--annotation-grpc-port", port,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srv.strains != 1 {
+		t.Fatalf("got %d strains", srv.strains)
+	}
+	waitForFDs(t, before)
+}
+
+// waitForFDs waits until the process holds want open file descriptors. gRPC
+// closes its sockets in the background after the After hook returns.
+func waitForFDs(t *testing.T, want int) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for openFDs(t) != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("open file descriptors: got %d want %d", openFDs(t), want)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

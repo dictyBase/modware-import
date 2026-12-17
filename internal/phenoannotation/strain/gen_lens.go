@@ -13,6 +13,7 @@ import (
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	pb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
 	grpc "google.golang.org/grpc"
+	io "io"
 	slog "log/slog"
 	os "os"
 )
@@ -1321,6 +1322,8 @@ type ResourcesLenses struct {
 	Conns   __lens.Lens[Resources, Connections]
 	Logger  __lens.Lens[Resources, *slog.Logger]
 	LogFile __lens.Lens[Resources, *os.File]
+	Store   __lens.Lens[Resources, ObjectStore]
+	Input   __lens.Lens[Resources, io.ReadCloser]
 	// optional fields
 	LoggerO  __lens_option.LensO[Resources, *slog.Logger]
 	LogFileO __lens_option.LensO[Resources, *os.File]
@@ -1334,6 +1337,8 @@ type ResourcesRefLenses struct {
 	Conns   __lens.Lens[*Resources, Connections]
 	Logger  __lens.Lens[*Resources, *slog.Logger]
 	LogFile __lens.Lens[*Resources, *os.File]
+	Store   __lens.Lens[*Resources, ObjectStore]
+	Input   __lens.Lens[*Resources, io.ReadCloser]
 	// optional fields
 	LoggerO  __lens_option.LensO[*Resources, *slog.Logger]
 	LogFileO __lens_option.LensO[*Resources, *os.File]
@@ -1346,6 +1351,8 @@ type ResourcesPrisms struct {
 	Conns   __prism.Prism[Resources, Connections]
 	Logger  __prism.Prism[Resources, *slog.Logger]
 	LogFile __prism.Prism[Resources, *os.File]
+	Store   __prism.Prism[Resources, ObjectStore]
+	Input   __prism.Prism[Resources, io.ReadCloser]
 }
 
 // ResourcesRefPrisms provides [prisms] for accessing fields of [Resources] via a reference to [Resources]
@@ -1355,6 +1362,8 @@ type ResourcesRefPrisms struct {
 	Conns   __prism.Prism[*Resources, Connections]
 	Logger  __prism.Prism[*Resources, *slog.Logger]
 	LogFile __prism.Prism[*Resources, *os.File]
+	Store   __prism.Prism[*Resources, ObjectStore]
+	Input   __prism.Prism[*Resources, io.ReadCloser]
 }
 
 // MakeResourcesLenses creates a new [ResourcesLenses] with [lenses] for all fields
@@ -1377,6 +1386,16 @@ func MakeResourcesLenses() ResourcesLenses {
 		func(s Resources, v *os.File) Resources { s.LogFile = v; return s },
 		"Resources.LogFile",
 	)
+	lensStore := __lens.MakeLensWithName(
+		func(s Resources) ObjectStore { return s.Store },
+		func(s Resources, v ObjectStore) Resources { s.Store = v; return s },
+		"Resources.Store",
+	)
+	lensInput := __lens.MakeLensWithName(
+		func(s Resources) io.ReadCloser { return s.Input },
+		func(s Resources, v io.ReadCloser) Resources { s.Input = v; return s },
+		"Resources.Input",
+	)
 	// optional lenses
 	lensLoggerO := __lens_option.FromIso[Resources](__iso_option.FromZero[*slog.Logger]())(lensLogger)
 	lensLogFileO := __lens_option.FromIso[Resources](__iso_option.FromZero[*os.File]())(lensLogFile)
@@ -1385,6 +1404,8 @@ func MakeResourcesLenses() ResourcesLenses {
 		Conns:   lensConns,
 		Logger:  lensLogger,
 		LogFile: lensLogFile,
+		Store:   lensStore,
+		Input:   lensInput,
 		// optional lenses
 		LoggerO:  lensLoggerO,
 		LogFileO: lensLogFileO,
@@ -1411,6 +1432,16 @@ func MakeResourcesRefLenses() ResourcesRefLenses {
 		func(s *Resources, v *os.File) *Resources { s.LogFile = v; return s },
 		"(*Resources).LogFile",
 	)
+	lensStore := __lens.MakeLensRefWithName(
+		func(s *Resources) ObjectStore { return s.Store },
+		func(s *Resources, v ObjectStore) *Resources { s.Store = v; return s },
+		"(*Resources).Store",
+	)
+	lensInput := __lens.MakeLensRefWithName(
+		func(s *Resources) io.ReadCloser { return s.Input },
+		func(s *Resources, v io.ReadCloser) *Resources { s.Input = v; return s },
+		"(*Resources).Input",
+	)
 	// optional lenses
 	lensLoggerO := __lens_option.FromIso[*Resources](__iso_option.FromZero[*slog.Logger]())(lensLogger)
 	lensLogFileO := __lens_option.FromIso[*Resources](__iso_option.FromZero[*os.File]())(lensLogFile)
@@ -1419,6 +1450,8 @@ func MakeResourcesRefLenses() ResourcesRefLenses {
 		Conns:   lensConns,
 		Logger:  lensLogger,
 		LogFile: lensLogFile,
+		Store:   lensStore,
+		Input:   lensInput,
 		// optional lenses
 		LoggerO:  lensLoggerO,
 		LogFileO: lensLogFileO,
@@ -1452,10 +1485,26 @@ func MakeResourcesPrisms() ResourcesPrisms {
 		},
 		"Resources.LogFile",
 	)
+	_prismStore := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[ObjectStore] { return __option.Some(s.Store) },
+		func(v ObjectStore) Resources {
+			return Resources{Store: v}
+		},
+		"Resources.Store",
+	)
+	_prismInput := __prism.MakePrismWithName(
+		func(s Resources) __option.Option[io.ReadCloser] { return __option.Some(s.Input) },
+		func(v io.ReadCloser) Resources {
+			return Resources{Input: v}
+		},
+		"Resources.Input",
+	)
 	return ResourcesPrisms{
 		Conns:   _prismConns,
 		Logger:  _prismLogger,
 		LogFile: _prismLogFile,
+		Store:   _prismStore,
+		Input:   _prismInput,
 	}
 }
 
@@ -1486,10 +1535,26 @@ func MakeResourcesRefPrisms() ResourcesRefPrisms {
 		},
 		"Resources.LogFile",
 	)
+	_prismStore := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[ObjectStore] { return __option.Some(s.Store) },
+		func(v ObjectStore) *Resources {
+			return &Resources{Store: v}
+		},
+		"Resources.Store",
+	)
+	_prismInput := __prism.MakePrismWithName(
+		func(s *Resources) __option.Option[io.ReadCloser] { return __option.Some(s.Input) },
+		func(v io.ReadCloser) *Resources {
+			return &Resources{Input: v}
+		},
+		"Resources.Input",
+	)
 	return ResourcesRefPrisms{
 		Conns:   _prismConns,
 		Logger:  _prismLogger,
 		LogFile: _prismLogFile,
+		Store:   _prismStore,
+		Input:   _prismInput,
 	}
 }
 
@@ -1501,6 +1566,7 @@ type StateLenses struct {
 	Options __lens.Lens[State, Options]
 	Groups  __lens.Lens[State, R.Record[string, []Record]]
 	Stats   __lens.Lens[State, Stats]
+	Input   __lens.Lens[State, io.ReadCloser]
 	// optional fields
 	OptionsO __lens_option.LensO[State, Options]
 	StatsO   __lens_option.LensO[State, Stats]
@@ -1514,6 +1580,7 @@ type StateRefLenses struct {
 	Options __lens.Lens[*State, Options]
 	Groups  __lens.Lens[*State, R.Record[string, []Record]]
 	Stats   __lens.Lens[*State, Stats]
+	Input   __lens.Lens[*State, io.ReadCloser]
 	// optional fields
 	OptionsO __lens_option.LensO[*State, Options]
 	StatsO   __lens_option.LensO[*State, Stats]
@@ -1526,6 +1593,7 @@ type StatePrisms struct {
 	Options __prism.Prism[State, Options]
 	Groups  __prism.Prism[State, R.Record[string, []Record]]
 	Stats   __prism.Prism[State, Stats]
+	Input   __prism.Prism[State, io.ReadCloser]
 }
 
 // StateRefPrisms provides [prisms] for accessing fields of [State] via a reference to [State]
@@ -1535,6 +1603,7 @@ type StateRefPrisms struct {
 	Options __prism.Prism[*State, Options]
 	Groups  __prism.Prism[*State, R.Record[string, []Record]]
 	Stats   __prism.Prism[*State, Stats]
+	Input   __prism.Prism[*State, io.ReadCloser]
 }
 
 // MakeStateLenses creates a new [StateLenses] with [lenses] for all fields
@@ -1557,6 +1626,11 @@ func MakeStateLenses() StateLenses {
 		func(s State, v Stats) State { s.Stats = v; return s },
 		"State.Stats",
 	)
+	lensInput := __lens.MakeLensWithName(
+		func(s State) io.ReadCloser { return s.Input },
+		func(s State, v io.ReadCloser) State { s.Input = v; return s },
+		"State.Input",
+	)
 	// optional lenses
 	lensOptionsO := __lens_option.FromIso[State](__iso_option.FromZero[Options]())(lensOptions)
 	lensStatsO := __lens_option.FromIso[State](__iso_option.FromZero[Stats]())(lensStats)
@@ -1565,6 +1639,7 @@ func MakeStateLenses() StateLenses {
 		Options: lensOptions,
 		Groups:  lensGroups,
 		Stats:   lensStats,
+		Input:   lensInput,
 		// optional lenses
 		OptionsO: lensOptionsO,
 		StatsO:   lensStatsO,
@@ -1591,6 +1666,11 @@ func MakeStateRefLenses() StateRefLenses {
 		func(s *State, v Stats) *State { s.Stats = v; return s },
 		"(*State).Stats",
 	)
+	lensInput := __lens.MakeLensRefWithName(
+		func(s *State) io.ReadCloser { return s.Input },
+		func(s *State, v io.ReadCloser) *State { s.Input = v; return s },
+		"(*State).Input",
+	)
 	// optional lenses
 	lensOptionsO := __lens_option.FromIso[*State](__iso_option.FromZero[Options]())(lensOptions)
 	lensStatsO := __lens_option.FromIso[*State](__iso_option.FromZero[Stats]())(lensStats)
@@ -1599,6 +1679,7 @@ func MakeStateRefLenses() StateRefLenses {
 		Options: lensOptions,
 		Groups:  lensGroups,
 		Stats:   lensStats,
+		Input:   lensInput,
 		// optional lenses
 		OptionsO: lensOptionsO,
 		StatsO:   lensStatsO,
@@ -1632,10 +1713,18 @@ func MakeStatePrisms() StatePrisms {
 		},
 		"State.Stats",
 	)
+	_prismInput := __prism.MakePrismWithName(
+		func(s State) __option.Option[io.ReadCloser] { return __option.Some(s.Input) },
+		func(v io.ReadCloser) State {
+			return State{Input: v}
+		},
+		"State.Input",
+	)
 	return StatePrisms{
 		Options: _prismOptions,
 		Groups:  _prismGroups,
 		Stats:   _prismStats,
+		Input:   _prismInput,
 	}
 }
 
@@ -1666,9 +1755,17 @@ func MakeStateRefPrisms() StateRefPrisms {
 		},
 		"State.Stats",
 	)
+	_prismInput := __prism.MakePrismWithName(
+		func(s *State) __option.Option[io.ReadCloser] { return __option.Some(s.Input) },
+		func(v io.ReadCloser) *State {
+			return &State{Input: v}
+		},
+		"State.Input",
+	)
 	return StateRefPrisms{
 		Options: _prismOptions,
 		Groups:  _prismGroups,
 		Stats:   _prismStats,
+		Input:   _prismInput,
 	}
 }
