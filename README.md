@@ -95,41 +95,41 @@ Exit codes:
 - `2`: one or more rows are not valid. Examine `rejects.csv` before you use the batch.
 - `1`: the command failed and wrote no output directory.
 
-The `create-strains` and `create-phenotypes` subcommands read these files later. Examine `rejects.csv` before the next step.
+The `create-strains` and `create-phenotypes` subcommands read these files. Examine `rejects.csv` before the next step.
 
 #### create-phenotypes
 
-The `create-phenotypes` subcommand adds the phenotypes in `phenotype.csv` to the annotation service. Each row must name a strain that is in the stock service.
+The `create-phenotypes` subcommand adds the phenotypes in `phenotype.csv` to the annotation service. The strain of each row must be in the stock service.
 
 The command does these steps in sequence:
 
 1. It examines all CSV rows with one SQL query. It logs each bad row and stops if one or more rows are bad.
-2. It sends one stock service request for each different `strain_id`. It stops and lists all the strains that it did not find.
+2. It sends one stock service request for each different `strain_id`. It stops if a strain is not there. The error message shows all the strains that it did not find.
 3. It sends one annotation service request for each row, in the CSV row sequence. It stops at the first error.
 4. It logs a `create-phenotypes summary` event and writes `Phenotypes created: <created> / <total>` to stdout.
 
-The command sends no request to the annotation service until steps 1 and 2 are complete. The command does not look for phenotypes that are already in the annotation service. Thus, if you start the command again, it sends all the rows again.
+The command sends no request to the annotation service before it completes steps 1 and 2. The command does not look for phenotypes that the annotation service has. Thus, if you start the command again, it sends all the rows again.
 
 The command has these flags:
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--input` | `pheno_normalize/phenotype.csv` | The CSV path in folder mode, or a bare file name in bucket mode |
-| `--input-source` | `folder` | The input source: `folder` or `bucket` |
-| `--s3-bucket` | `dictybase` | The S3 bucket in bucket mode |
-| `--s3-bucket-path` | `import/data/phenoannotation` | The key prefix in bucket mode |
-| `--batch` | none | The batch folder name. Bucket mode requires it. |
-| `--s3-server` | `minio` | The S3 server host (`MINIO_SERVICE_HOST`) |
-| `--s3-server-port` | none | The S3 server port (`MINIO_SERVICE_PORT`). Bucket mode requires it. |
-| `--access-key` | none | The S3 access key (`user`). Bucket mode requires it. |
-| `--secret-key` | none | The S3 secret key (`pass`). Bucket mode requires it. |
-| `--stock-grpc-host` | none | The stock service host (`STOCK_API_SERVICE_HOST`). Required. |
-| `--stock-grpc-port` | none | The stock service port (`STOCK_API_SERVICE_PORT`). Required. |
-| `--annotation-grpc-host` | none | The annotation service host (`ANNOTATION_API_SERVICE_HOST`). Required. |
-| `--annotation-grpc-port` | none | The annotation service port (`ANNOTATION_API_SERVICE_PORT`). Required. |
-| `--log-file` | none | A file that also gets the logs, with mode `0o600` |
-| `--log-level` | `info` | The log level: `debug`, `info`, `warn`, or `error` |
-| `--log-format` | `json` | The log format: `json` or `text` |
+| `--input` | `pheno_normalize/phenotype.csv` | The CSV path in folder mode, or a bare file name in bucket mode. |
+| `--input-source` | `folder` | The input source. The value is `folder` or `bucket`. |
+| `--s3-bucket` | `dictybase` | The S3 bucket in bucket mode. |
+| `--s3-bucket-path` | `import/data/phenoannotation` | The key prefix in bucket mode. |
+| `--batch` | none | The batch folder name. This flag is necessary in bucket mode. |
+| `--s3-server` | `minio` | The S3 server host (`MINIO_SERVICE_HOST`). |
+| `--s3-server-port` | none | The S3 server port (`MINIO_SERVICE_PORT`). This flag is necessary in bucket mode. |
+| `--access-key` | none | The S3 access key (`user`). This flag is necessary in bucket mode. |
+| `--secret-key` | none | The S3 secret key (`pass`). This flag is necessary in bucket mode. |
+| `--stock-grpc-host` | none | The stock service host (`STOCK_API_SERVICE_HOST`). This flag is necessary. |
+| `--stock-grpc-port` | none | The stock service port (`STOCK_API_SERVICE_PORT`). This flag is necessary. |
+| `--annotation-grpc-host` | none | The annotation service host (`ANNOTATION_API_SERVICE_HOST`). This flag is necessary. |
+| `--annotation-grpc-port` | none | The annotation service port (`ANNOTATION_API_SERVICE_PORT`). This flag is necessary. |
+| `--log-file` | none | A file that also gets the logs. The file mode is `0o600`. |
+| `--log-level` | `info` | The log level. The value is `debug`, `info`, `warn`, or `error`. |
+| `--log-format` | `json` | The log format. The value is `json` or `text`. |
 
 The names in parentheses are the environment variables that supply a flag value. In folder mode, the log file must not be the input file.
 
