@@ -552,6 +552,16 @@ func TestCreateStrainsCancellation(t *testing.T) {
 	}
 }
 
+func TestCreateStrainsCanceledBeforeStart(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	st := baseState("in.csv")
+	st.Context = ctx
+	if _, err := force(CreateStrains(st)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v want context.Canceled", err)
+	}
+}
+
 func serviceEnv(host, port string) []string {
 	return A.From(
 		"STOCK_API_SERVICE_HOST="+host,

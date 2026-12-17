@@ -128,6 +128,7 @@ func totalPhenotypes(s State) int {
 	)
 }
 
+// countPlanned sets the planned strain and phenotype totals on s.
 func countPlanned(s State) State {
 	return F.Pipe2(
 		s,
@@ -165,10 +166,12 @@ func createGroups(s State) IOE.IOEither[error, State] {
 // CreateStrains counts the planned work, then creates each deduplicated strain
 // sequentially and records stats.
 func CreateStrains(s State) IOE.IOEither[error, State] {
-	return F.Pipe2(
+	return F.Pipe4(
 		s,
-		countPlanned,
-		createGroups,
+		IOE.Of[error, State],
+		IOE.ChainEitherK(liveState),
+		IOE.Map[error](countPlanned),
+		IOE.Chain(createGroups),
 	)
 }
 
