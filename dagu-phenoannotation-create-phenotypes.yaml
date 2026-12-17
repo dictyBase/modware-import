@@ -1,17 +1,13 @@
 type: graph
-description: "Appends phenotypes from phenotype.csv and created-strain.csv to the annotation service and writes a report"
+description: "Adds the phenotypes in phenotype.csv to the annotation service for existing strains"
 params:
-  schema: "./schemas/phenoannotation-load-phenotypes-params.json"
+  schema: "./schemas/phenoannotation-create-phenotypes-params.json"
   values:
     ENV: dev
     NAMESPACE: dev
     S3_BUCKET: dictybase
     S3_BUCKET_PATH: import/data/phenoannotation
-    S3_OUT_PATH: export/data/phenoannotation
-    PHENOTYPE_INPUT: phenotype.csv
-    CREATED_INPUT: created-strain.csv
-    OUT: loaded-phenotype.csv
-    DRY_RUN: "false"
+    INPUT: phenotype.csv
     KUBE_CFG: ""
 
 steps:
@@ -32,17 +28,15 @@ steps:
         exit 1
       fi
 
-  # load-phenotypes skips phenotypes that already exist, so a rerun is safe.
+  # create-phenotypes does not look for phenotypes that already exist.
+  # A rerun sends each row to the annotation service again.
+  # Do not add a retry policy to this step.
   - name: submit
     depends: [k8s-generate]
-    description: "Launch the load-phenotypes Kubernetes job"
+    description: "Launch the create-phenotypes Kubernetes job"
     command: |
       set -euo pipefail
-      DRY_RUN_FLAG=""
-      if [ "${DRY_RUN}" = "true" ]; then
-        DRY_RUN_FLAG="--dry-run"
-      fi
-      JOB_OUTPUT=$(just phenoannotation::load-phenotypes --tag "${TAG}" --k8s-config "${KPATH}" --batch "${BATCH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --s3-out-path "${S3_OUT_PATH}" --phenotype-input "${PHENOTYPE_INPUT}" --created-input "${CREATED_INPUT}" --out "${OUT}" --k8s-namespace "${NAMESPACE}" ${DRY_RUN_FLAG})
+      JOB_OUTPUT=$(just phenoannotation::create-phenotypes --tag "${TAG}" --k8s-config "${KPATH}" --batch "${BATCH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --input "${INPUT}" --k8s-namespace "${NAMESPACE}")
       echo "$JOB_OUTPUT"
     output: JOB_NAME
 
@@ -52,7 +46,7 @@ steps:
     command: just wait-job "${JOB_NAME}" "${KPATH}" "${NAMESPACE}"
 
   - name: get-logs
-    description: "Fetch and print job output (includes one loaded strain_id line per new group)"
+    description: "Fetch and print job output (includes one created phenotype line per row and the summary)"
     depends: [wait]
     command: just job-logs "${JOB_NAME}" "${KPATH}" "${NAMESPACE}"
 

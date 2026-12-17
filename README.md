@@ -15,7 +15,7 @@ CLI application suite for importing and managing dictyBase data, including featu
   - [Import CLI](#import-cli)
   - [Kubernetes Deployment CLI](#kubernetes-deployment-cli)
   - [Phenotype Annotation CLI](#phenotype-annotation-cli)
-    - [load-phenotypes](#load-phenotypes)
+    - [create-phenotypes](#create-phenotypes)
   - [Mock gRPC Server](#mock-grpc-server)
     - [Features](#features)
     - [Quick Start](#quick-start)
@@ -95,51 +95,70 @@ Exit codes:
 - `2`: one or more rows are not valid. Examine `rejects.csv` before you use the batch.
 - `1`: the command failed and wrote no output directory.
 
-The `create-strains` and `load-phenotypes` subcommands will read these files later. Examine `rejects.csv` before the next step.
+The `create-strains` and `create-phenotypes` subcommands read these files later. Examine `rejects.csv` before the next step.
 
-#### load-phenotypes
+#### create-phenotypes
 
-The `load-phenotypes` subcommand adds phenotype annotations from `phenotype.csv` and `created-strain.csv` to the annotation service. It examines all CSV rows and all strain IDs before it writes an annotation. It then writes a `loaded-phenotype.csv` report.
+The `create-phenotypes` subcommand adds the phenotypes in `phenotype.csv` to the annotation service. Each row must name a strain that is in the stock service.
 
-The command uses the append-and-skip rule. It never removes a stored annotation from a strain. It does not write a row when the strain already has an annotation group with the same phenotype, assay, environment, and PMID. You can start the command again after a failure, and it will write only the remaining rows. Each run replaces the report file.
+The command does these steps in sequence:
 
-An ontology term is never removed. It only becomes obsolete. The annotation service rejects a row that has an obsolete term. The command then sets the row status to `obsolete-term` and writes the service message to the `reason` column. The summary line shows the count of these rows as `obsolete`.
+1. It examines all CSV rows with one SQL query. It logs each bad row and stops if one or more rows are bad.
+2. It sends one stock service request for each different `strain_id`. It stops and lists all the strains that it did not find.
+3. It sends one annotation service request for each row, in the CSV row sequence. It stops at the first error.
+4. It logs a `create-phenotypes summary` event and writes `Phenotypes created: <created> / <total>` to stdout.
 
-In dry-run mode, the command examines all inputs and strains. It writes the report with the status `would-create`. It does not find obsolete terms. It writes no annotations to the annotation service.
+The command sends no request to the annotation service until steps 1 and 2 are complete. The command does not look for phenotypes that are already in the annotation service. Thus, if you start the command again, it sends all the rows again.
 
-Use the `--dry-run` flag to do a check with no writes.
+The command has these flags:
 
-Set `--created-input ""` when a batch has no new strains.
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--input` | `pheno_normalize/phenotype.csv` | The CSV path in folder mode, or a bare file name in bucket mode |
+| `--input-source` | `folder` | The input source: `folder` or `bucket` |
+| `--s3-bucket` | `dictybase` | The S3 bucket in bucket mode |
+| `--s3-bucket-path` | `import/data/phenoannotation` | The key prefix in bucket mode |
+| `--batch` | none | The batch folder name. Bucket mode requires it. |
+| `--s3-server` | `minio` | The S3 server host (`MINIO_SERVICE_HOST`) |
+| `--s3-server-port` | none | The S3 server port (`MINIO_SERVICE_PORT`). Bucket mode requires it. |
+| `--access-key` | none | The S3 access key (`user`). Bucket mode requires it. |
+| `--secret-key` | none | The S3 secret key (`pass`). Bucket mode requires it. |
+| `--stock-grpc-host` | none | The stock service host (`STOCK_API_SERVICE_HOST`). Required. |
+| `--stock-grpc-port` | none | The stock service port (`STOCK_API_SERVICE_PORT`). Required. |
+| `--annotation-grpc-host` | none | The annotation service host (`ANNOTATION_API_SERVICE_HOST`). Required. |
+| `--annotation-grpc-port` | none | The annotation service port (`ANNOTATION_API_SERVICE_PORT`). Required. |
+| `--log-file` | none | A file that also gets the logs, with mode `0o600` |
+| `--log-level` | `info` | The log level: `debug`, `info`, `warn`, or `error` |
+| `--log-format` | `json` | The log format: `json` or `text` |
 
-In bucket mode, the command reads and writes three S3 paths:
+The names in parentheses are the environment variables that supply a flag value. In folder mode, the log file must not be the input file.
 
-- `dictybase/import/data/phenoannotation/<batch>/phenotype.csv` (input)
-- `dictybase/export/data/phenoannotation/<batch>/created-strain.csv` (input)
-- `dictybase/export/data/phenoannotation/<batch>/loaded-phenotype.csv` (report)
+In bucket mode, the command reads one S3 object:
+
+- `dictybase/import/data/phenoannotation/<batch>/phenotype.csv`
 
 Start the command in folder mode:
 
 ```sh
-phenoannotation load-phenotypes \
-  --phenotype-input ./pheno_normalize/phenotype.csv \
-  --created-input ./pheno_normalize/created-strain.csv \
-  --out ./pheno_normalize/loaded-phenotype.csv \
+phenoannotation create-phenotypes \
+  --input ./pheno_normalize/phenotype.csv \
   --stock-grpc-host 127.0.0.1 \
   --stock-grpc-port 9560 \
   --annotation-grpc-host 127.0.0.1 \
   --annotation-grpc-port 9570 \
-  --dry-run
+  --log-file ./create-phenotypes.log
 ```
 
 Start the job in bucket mode:
 
 ```sh
-just phenoannotation::load-phenotypes \
+just phenoannotation::create-phenotypes \
   --tag <tag> \
   --k8s-config <path> \
-  --batch 2026-12-rdodson \
-  --dry-run
+  --batch 2026-12-rdodson
 ```
+
+The Dagu workflow `dagu-phenoannotation-create-phenotypes.yaml` starts the same job. Its parameters are in `schemas/phenoannotation-create-phenotypes-params.json`.
 
 ### Mock gRPC Server
 
