@@ -126,6 +126,9 @@ At the end of `RunX`, log the stats and print a summary.
 - Mark `State`, `Options`, `Stats`, `Connections`, and `Resources` with `// fp-go:Lens`.
 - Generate the lenses with the `go:generate` line in `types.go`.
 - When subcommands of one command share fields, embed the shared struct, for example `phenotype.State`.
+- The shared package owns the shared lifecycle code. In `phenoannotation`, `phenotype` owns `Options`, `Connections`, `Resources`, `Connect`, `EnsureStore`, `OpenResources`, and `CloseResources`.
+- Reuse the shared code in a new subcommand. Do not copy it.
+- When a spec scope stops the reuse, open a prefactor ticket that moves the code to the shared package first.
 - Put the composed lenses in `optics.go`.
 - Export only the lenses that the `cli` package uses.
 
@@ -207,6 +210,9 @@ The file runs all the `pipelinecheck` rules and `loomcheck`.
 1. Copy `internal/phenoannotation/cli/gates_test.go` into the new package.
 2. Set `roots` to the packages of the command.
 3. Keep `cmd/<tool>` out of `roots`.
+
+The `pipelinecheck` rules do not read `_test.go` files.
+A reviewer must check test helpers for local closures and move each one to a package-level function.
 
 Before you present a change, run these commands at the project root:
 
