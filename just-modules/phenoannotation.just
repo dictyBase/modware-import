@@ -10,6 +10,35 @@ ghcr_image     := "ghcr.io/" + image
 set default-list := true
 
 # ─────────────────────────────────────────────
+# Local development
+# ─────────────────────────────────────────────
+
+# Build phenoannotation and install its zsh completion script.
+# Usage: just phenoannotation::zsh-completion [--bin-dir <dir>] [--completion-dir <dir>]
+[arg("bin_dir", long="bin-dir", help="Directory for the built binary (default $HOME/bin)")]
+[arg("completion_dir", long="completion-dir", help="Directory on zsh fpath for _phenoannotation (default $HOME/.config/zsh/completions)")]
+[group('phenoannotation-dev')]
+[no-cd]
+zsh-completion bin_dir="" completion_dir="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    root="{{ invocation_directory() }}"
+    bin_dir={{ quote(bin_dir) }}
+    completion_dir={{ quote(completion_dir) }}
+    bin_dir="${bin_dir:-${HOME}/bin}"
+    completion_dir="${completion_dir:-${HOME}/.config/zsh/completions}"
+
+    mkdir -p "${bin_dir}" "${completion_dir}"
+    (cd "${root}" && go build -buildvcs=false -o "${bin_dir}/phenoannotation" ./cmd/phenoannotation)
+    "${bin_dir}/phenoannotation" completion zsh > "${completion_dir}/_phenoannotation"
+
+    if ! grep -qs "${completion_dir/#$HOME/\~}" "${HOME}/.zshrc" && ! grep -qs "${completion_dir}" "${HOME}/.zshrc"; then
+        echo "Add fpath=(${completion_dir} \$fpath) before compinit in ~/.zshrc, then run: exec zsh" >&2
+    fi
+    echo "Installed ${bin_dir}/phenoannotation and ${completion_dir}/_phenoannotation"
+
+
+# ─────────────────────────────────────────────
 # Local image builds (macOS dev)
 # ─────────────────────────────────────────────
 

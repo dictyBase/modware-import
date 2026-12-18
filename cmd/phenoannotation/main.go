@@ -21,8 +21,9 @@ const (
 func main() { //nolint:funlen
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	app := &cli.Command{
-		Name:  "phenoannotation",
-		Usage: "Phenotype annotation loading tools",
+		Name:                  "phenoannotation",
+		Usage:                 "Phenotype annotation loading tools",
+		EnableShellCompletion: true,
 		Commands: []*cli.Command{
 			{
 				Name:   "normalize",
