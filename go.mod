@@ -20,7 +20,7 @@ require (
 	github.com/dictyBase/go-obograph v1.6.1
 	github.com/dictybase-playground/gobio v0.0.0-20190320200520-c29a8b327c1f
 	github.com/emirpasic/gods v1.18.1
-	github.com/go-git/go-git/v5 v5.19.4
+	github.com/go-git/go-git/v5 v5.19.5
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/golang/protobuf v1.5.4
 	github.com/google/uuid v1.6.0
