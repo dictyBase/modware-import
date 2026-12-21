@@ -345,11 +345,82 @@ func TestLoadCreatesRowsAndCounts(t *testing.T) {
 	}
 }
 
+func TestLoadSkipsToleratedErrors(t *testing.T) {
+	annoSrv := &fakeAnnoServer{
+		obsoleteTags: map[string]bool{
+			"DDPHENO_0000999": true,
+			"DDASSAY_0000001": true,
+		},
+	}
+	_, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+	var logBuf bytes.Buffer
+	st := baseState("phenotype.csv")
+	st.Anno = annoClient
+	st.Logger = slog.New(slog.NewJSONHandler(&logBuf, nil))
+	st.Rows = []Record{
+		{
+			StrainID: "DBS0000001", PhenoID: "DDPHENO:0000151",
+			PMID: "37010470", AssignedBy: testCurator,
+		},
+		{
+			// Duplicate of row 0 -> codes.AlreadyExists
+			StrainID: "DBS0000001", PhenoID: "DDPHENO:0000151",
+			PMID: "37010470", AssignedBy: testCurator,
+		},
+		{
+			// Obsolete phenotype term -> codes.NotFound
+			StrainID: "DBS0000001", PhenoID: "DDPHENO:0000999",
+			PMID: "37010470", AssignedBy: testCurator,
+		},
+		{
+			// Obsolete assay term -> codes.NotFound
+			StrainID: "DBS0000002", PhenoID: "DDPHENO:0001068",
+			AssayID: "DDASSAY:0000001", PMID: "38378453", AssignedBy: testCurator,
+		},
+		{
+			// Valid row after skipped rows -> still created
+			StrainID: "DBS0000002", PhenoID: "DDPHENO:0001068",
+			PMID: "38378453", AssignedBy: testCurator,
+		},
+	}
+
+	got, err := force(Load(st))
+	check(t, err)
+	if got.Stats.TotalPhenotypes != 5 ||
+		got.Stats.CreatedPhenotypes != 2 ||
+		got.Stats.SkippedPhenotypes != 3 {
+		t.Fatalf("stats = %+v, want 5 / 2 / 3", got.Stats)
+	}
+	if len(annoSrv.createReqs) != 5 {
+		t.Fatalf("createReqs = %d, want 5", len(annoSrv.createReqs))
+	}
+	logs := logBuf.String()
+	if n := strings.Count(logs, `"msg":"created phenotype"`); n != 2 {
+		t.Fatalf("got %d created phenotype log lines: %s", n, logs)
+	}
+	if n := strings.Count(logs, `"level":"WARN","msg":"skipped phenotype"`); n != 3 {
+		t.Fatalf("got %d skipped phenotype warn lines: %s", n, logs)
+	}
+	for _, field := range []string{
+		`"strain_id":"DBS0000001"`,
+		`"pheno_id":"DDPHENO:0000999"`,
+		`"pmid":"37010470"`,
+		`"assigned_by":"` + testCurator + `"`,
+		`"error":`,
+	} {
+		if !strings.Contains(logs, field) {
+			t.Fatalf("missing %s in logs: %s", field, logs)
+		}
+	}
+}
+
 func TestLoadStopsOnError(t *testing.T) {
 	annoSrv := &fakeAnnoServer{failAt: 1, failErr: status.Error(codes.Internal, "db down")}
 	_, annoClient := dialFakeClients(t, &fakeStockServer{}, annoSrv)
+	var logBuf bytes.Buffer
 	st := baseState("phenotype.csv")
 	st.Anno = annoClient
+	st.Logger = slog.New(slog.NewJSONHandler(&logBuf, nil))
 	st.Rows = strainRows("DBS0000001", "DBS0000002")
 
 	_, err := force(Load(st))
@@ -358,6 +429,9 @@ func TestLoadStopsOnError(t *testing.T) {
 	}
 	if len(annoSrv.createReqs) != 1 {
 		t.Fatalf("createReqs = %d, want 1", len(annoSrv.createReqs))
+	}
+	if strings.Contains(logBuf.String(), `"msg":"skipped phenotype"`) {
+		t.Fatalf("unexpected skipped phenotype log: %s", logBuf.String())
 	}
 }
 
@@ -675,10 +749,10 @@ func TestProcessPrintsSummary(t *testing.T) {
 	})
 
 	stdout, stderr := invoke(t, serviceEnv(host, port), bin, 0, "create-phenotypes", "--input", in)
-	if stdout != "Phenotypes created: 2 / 2\n" {
+	if stdout != "Phenotypes created: 2 / 2\nPhenotypes skipped: 0\n" {
 		t.Fatalf("stdout = %q", stdout)
 	}
-	summary := `"msg":"create-phenotypes summary","total_phenotypes":2,"created_phenotypes":2`
+	summary := `"msg":"create-phenotypes summary","total_phenotypes":2,"created_phenotypes":2,"skipped_phenotypes":0`
 	if !strings.Contains(stderr, summary) ||
 		strings.Count(stderr, `"msg":"created phenotype"`) != 2 {
 		t.Fatalf("stderr = %q", stderr)
@@ -730,9 +804,10 @@ func TestLogStatsUsesDefaultLoggerWhenNil(t *testing.T) {
 	var st State
 	st.Stats.TotalPhenotypes = 3
 	st.Stats.CreatedPhenotypes = 2
+	st.Stats.SkippedPhenotypes = 1
 
 	st.LogStats()
-	want := `"msg":"create-phenotypes summary","total_phenotypes":3,"created_phenotypes":2`
+	want := `"msg":"create-phenotypes summary","total_phenotypes":3,"created_phenotypes":2,"skipped_phenotypes":1`
 	if !strings.Contains(logBuf.String(), want) {
 		t.Fatalf("log = %q, want %q", logBuf.String(), want)
 	}

@@ -8,9 +8,19 @@ import (
 	A "github.com/IBM/fp-go/v2/array"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
+	O "github.com/IBM/fp-go/v2/option"
+	P "github.com/IBM/fp-go/v2/predicate"
+	arrutils "github.com/dictyBase/fp-go-loom/array"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
+)
+
+var (
+	isAlreadyExists     = F.Flow2(status.Code, F.Bind1st(grpcCodeEq.Equals, codes.AlreadyExists))
+	isSkippablePhenoErr = F.Pipe1(isNotFound, P.Or(isAlreadyExists))
 )
 
 func toProtoTermID(id string) string {
@@ -57,9 +67,56 @@ func (s State) logCreated(r Record, grp *annopb.TaggedAnnotationGroup) {
 	)
 }
 
-// CreatePhenotype writes one row using s.Context and s.Anno.
-func (s State) CreatePhenotype(r Record) IOE.IOEither[error, *annopb.TaggedAnnotationGroup] {
-	return F.Pipe5(
+func (s State) logSkipped(r Record, err error) {
+	s.logger().Warn(
+		"skipped phenotype",
+		"strain_id", recordL.StrainID.Get(r),
+		"pheno_id", recordL.PhenoID.Get(r),
+		"pmid", recordL.PMID.Get(r),
+		"assigned_by", recordL.AssignedBy.Get(r),
+		"error", err,
+	)
+}
+
+func (s State) skipPhenotype(
+	r Record,
+	err error,
+) IOE.IOEither[error, O.Option[*annopb.TaggedAnnotationGroup]] {
+	return F.Pipe3(
+		err,
+		IOE.Of[error, error],
+		IOE.ChainFirstConsumer[error](func(skipErr error) {
+			s.logSkipped(r, skipErr)
+		}),
+		IOE.Map[error](
+			F.Constant1[error](O.None[*annopb.TaggedAnnotationGroup]()),
+		),
+	)
+}
+
+func (s State) recoverSkipped(
+	r Record,
+	err error,
+) IOE.IOEither[error, O.Option[*annopb.TaggedAnnotationGroup]] {
+	return F.Pipe1(
+		err,
+		F.Pipe1(
+			isSkippablePhenoErr,
+			P.Fold(
+				IOE.Left[O.Option[*annopb.TaggedAnnotationGroup], error],
+				F.Bind1st(s.skipPhenotype, r),
+			),
+		),
+	)
+}
+
+// CreatePhenotype writes one row using s.Context and s.Anno. A tolerated
+// domain error (codes.NotFound or codes.AlreadyExists) is logged as a warning
+// and returned as O.None.
+func (s State) CreatePhenotype(
+	r Record,
+) IOE.IOEither[error, O.Option[*annopb.TaggedAnnotationGroup]] {
+	return F.Pipe7(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
@@ -68,38 +125,49 @@ func (s State) CreatePhenotype(r Record) IOE.IOEither[error, *annopb.TaggedAnnot
 		IOE.ChainFirstConsumer[error](func(grp *annopb.TaggedAnnotationGroup) {
 			s.logCreated(r, grp)
 		}),
+		IOE.Map[error](O.Some[*annopb.TaggedAnnotationGroup]),
+		IOE.OrElse(F.Bind1st(s.recoverSkipped, r)),
 	)
 }
 
-// LogStats logs the planned and created phenotype counts of the run.
+// LogStats logs the planned, created, and skipped phenotype counts of the run.
 func (s State) LogStats() {
 	s.logger().Info(
 		"create-phenotypes summary",
 		"total_phenotypes", StateTotalPhenotypes.Get(s),
 		"created_phenotypes", StateCreatedPhenotypes.Get(s),
+		"skipped_phenotypes", StateSkippedPhenotypes.Get(s),
 	)
 }
 
-func totalPhenotypes(s State) int {
-	return F.Pipe2(s, stateL.Rows.Get, A.Size[Record])
+func recordPhenotypeStats(
+	s State,
+	results []O.Option[*annopb.TaggedAnnotationGroup],
+) State {
+	total := A.Size(results)
+	created := F.Pipe2(
+		results,
+		arrutils.Compact[*annopb.TaggedAnnotationGroup],
+		A.Size[*annopb.TaggedAnnotationGroup],
+	)
+	return F.Pipe3(
+		s,
+		StateTotalPhenotypes.Set(total),
+		StateCreatedPhenotypes.Set(created),
+		StateSkippedPhenotypes.Set(total-created),
+	)
 }
 
-// Load counts the planned phenotypes, then creates each one sequentially with
-// CreatePhenotype and records the created count.
+// Load creates each phenotype sequentially with CreatePhenotype and records
+// the total, created, and skipped counts.
 func Load(s State) IOE.IOEither[error, State] {
-	return F.Pipe4(
+	return F.Pipe5(
 		s,
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
-		IOE.Let[error](StateTotalPhenotypes.Set, totalPhenotypes),
-		IOE.Bind(
-			StateCreatedPhenotypes.Set,
-			F.Flow3(
-				stateL.Rows.Get,
-				TraverseSeq(s.CreatePhenotype),
-				IOE.Map[error](A.Size[*annopb.TaggedAnnotationGroup]),
-			),
-		),
+		IOE.Map[error](stateL.Rows.Get),
+		IOE.Chain(TraverseSeq(s.CreatePhenotype)),
+		IOE.Map[error](F.Bind1st(recordPhenotypeStats, s)),
 	)
 }
 

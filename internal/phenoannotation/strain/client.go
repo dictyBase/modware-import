@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	A "github.com/IBM/fp-go/v2/array"
+	arrutils "github.com/dictyBase/fp-go-loom/array"
 	anno "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 
@@ -66,7 +67,7 @@ func createSpecError(desc string, err error) error {
 
 func (s State) createOne(
 	group PR.Pair[string, []Record],
-) IOE.IOEither[error, []*anno.TaggedAnnotationGroup] {
+) IOE.IOEither[error, []O.Option[*anno.TaggedAnnotationGroup]] {
 	desc := PR.Head(group)
 	return F.Pipe10(
 		s,
@@ -135,17 +136,26 @@ func countPlanned(s State) State {
 	)
 }
 
-func (s State) recordCreated(results [][]*anno.TaggedAnnotationGroup) State {
+func (s State) recordCreated(
+	results [][]O.Option[*anno.TaggedAnnotationGroup],
+) State {
 	createdStrains := A.Size(results)
-	createdPhenos := F.Pipe2(
+	totalPhenos := F.Pipe2(
 		results,
-		A.Flatten[*anno.TaggedAnnotationGroup],
+		A.Flatten[O.Option[*anno.TaggedAnnotationGroup]],
+		A.Size[O.Option[*anno.TaggedAnnotationGroup]],
+	)
+	createdPhenos := F.Pipe3(
+		results,
+		A.Flatten[O.Option[*anno.TaggedAnnotationGroup]],
+		arrutils.Compact[*anno.TaggedAnnotationGroup],
 		A.Size[*anno.TaggedAnnotationGroup],
 	)
-	return F.Pipe2(
+	return F.Pipe3(
 		s,
 		StateCreatedStrains.Set(createdStrains),
 		StateCreatedPhenotypes.Set(createdPhenos),
+		StateSkippedPhenotypes.Set(totalPhenos-createdPhenos),
 	)
 }
 

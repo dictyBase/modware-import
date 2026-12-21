@@ -64,11 +64,12 @@ type Options struct {
 	AnnoPort     string
 }
 
-// Stats holds planned and actual creation counts for one create-phenotypes run.
+// Stats holds planned, created, and skipped counts for one create-phenotypes run.
 // fp-go:Lens
 type Stats struct {
 	TotalPhenotypes   int
 	CreatedPhenotypes int
+	SkippedPhenotypes int
 }
 
 // StrainCheck is the result of checking one strain ID in the stock service.

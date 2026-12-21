@@ -19,7 +19,8 @@ import (
 	"github.com/dictyBase/modware-import/internal/phenoannotation/phenotype"
 )
 
-const phenotypeSummaryTemplate = "Phenotypes created: {{.Stats.CreatedPhenotypes}} / {{.Stats.TotalPhenotypes}}"
+const phenotypeSummaryTemplate = "Phenotypes created: {{.Stats.CreatedPhenotypes}} / {{.Stats.TotalPhenotypes}}\n" +
+	"Phenotypes skipped: {{.Stats.SkippedPhenotypes}}"
 
 type phenotypeResourcesCtxKey struct{}
 

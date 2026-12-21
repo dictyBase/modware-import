@@ -21,7 +21,8 @@ import (
 )
 
 const summaryTemplate = "Strains created: {{.Stats.CreatedStrains}} / {{.Stats.TotalStrains}}\n" +
-	"Phenotypes created: {{.Stats.CreatedPhenotypes}} / {{.Stats.TotalPhenotypes}}"
+	"Phenotypes created: {{.Stats.CreatedPhenotypes}} / {{.Stats.TotalPhenotypes}}\n" +
+	"Phenotypes skipped: {{.Stats.SkippedPhenotypes}}"
 
 type resourcesCtxKey struct{}
 
@@ -47,6 +48,7 @@ func logStats(s strain.State) {
 		"created_strains", strain.StateCreatedStrains.Get(s),
 		"total_phenotypes", strain.StateTotalPhenotypes.Get(s),
 		"created_phenotypes", strain.StateCreatedPhenotypes.Get(s),
+		"skipped_phenotypes", strain.StateSkippedPhenotypes.Get(s),
 	)
 }
 

@@ -35,6 +35,8 @@ var (
 	StateCreatedStrains = F.Pipe1(stateL.Stats, L.Compose[State](statsL.CreatedStrains))
 	// StateCreatedPhenotypes focuses on Stats.CreatedPhenotypes of State.
 	StateCreatedPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.CreatedPhenotypes))
+	// StateSkippedPhenotypes focuses on Stats.SkippedPhenotypes of State.
+	StateSkippedPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.SkippedPhenotypes))
 	stateStock             = F.Pipe1(StatePhenotype, L.Compose[State](phenoL.Stock))
 	stateInputStream       = F.Pipe1(StatePhenotype, L.Compose[State](phenoL.Input))
 	stateOptions           = F.Pipe1(StatePhenotype, L.Compose[State](phenoL.Options))

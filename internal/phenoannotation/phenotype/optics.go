@@ -18,6 +18,8 @@ var (
 	StateTotalPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.TotalPhenotypes))
 	// StateCreatedPhenotypes focuses on Stats.CreatedPhenotypes of State.
 	StateCreatedPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.CreatedPhenotypes))
+	// StateSkippedPhenotypes focuses on Stats.SkippedPhenotypes of State.
+	StateSkippedPhenotypes = F.Pipe1(stateL.Stats, L.Compose[State](statsL.SkippedPhenotypes))
 
 	stateInput        = F.Pipe1(stateL.Options, L.Compose[State](optionsL.Input))
 	stateInputSource  = F.Pipe1(stateL.Options, L.Compose[State](optionsL.InputSource))

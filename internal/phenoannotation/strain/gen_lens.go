@@ -357,11 +357,13 @@ type StatsLenses struct {
 	TotalPhenotypes   __lens.Lens[Stats, int]
 	CreatedStrains    __lens.Lens[Stats, int]
 	CreatedPhenotypes __lens.Lens[Stats, int]
+	SkippedPhenotypes __lens.Lens[Stats, int]
 	// optional fields
 	TotalStrainsO      __lens_option.LensO[Stats, int]
 	TotalPhenotypesO   __lens_option.LensO[Stats, int]
 	CreatedStrainsO    __lens_option.LensO[Stats, int]
 	CreatedPhenotypesO __lens_option.LensO[Stats, int]
+	SkippedPhenotypesO __lens_option.LensO[Stats, int]
 }
 
 // StatsRefLenses provides [lenses] for accessing fields of [Stats] via a reference to [Stats]
@@ -373,11 +375,13 @@ type StatsRefLenses struct {
 	TotalPhenotypes   __lens.Lens[*Stats, int]
 	CreatedStrains    __lens.Lens[*Stats, int]
 	CreatedPhenotypes __lens.Lens[*Stats, int]
+	SkippedPhenotypes __lens.Lens[*Stats, int]
 	// optional fields
 	TotalStrainsO      __lens_option.LensO[*Stats, int]
 	TotalPhenotypesO   __lens_option.LensO[*Stats, int]
 	CreatedStrainsO    __lens_option.LensO[*Stats, int]
 	CreatedPhenotypesO __lens_option.LensO[*Stats, int]
+	SkippedPhenotypesO __lens_option.LensO[*Stats, int]
 }
 
 // StatsPrisms provides [prisms] for accessing fields of [Stats]
@@ -388,6 +392,7 @@ type StatsPrisms struct {
 	TotalPhenotypes   __prism.Prism[Stats, int]
 	CreatedStrains    __prism.Prism[Stats, int]
 	CreatedPhenotypes __prism.Prism[Stats, int]
+	SkippedPhenotypes __prism.Prism[Stats, int]
 }
 
 // StatsRefPrisms provides [prisms] for accessing fields of [Stats] via a reference to [Stats]
@@ -398,6 +403,7 @@ type StatsRefPrisms struct {
 	TotalPhenotypes   __prism.Prism[*Stats, int]
 	CreatedStrains    __prism.Prism[*Stats, int]
 	CreatedPhenotypes __prism.Prism[*Stats, int]
+	SkippedPhenotypes __prism.Prism[*Stats, int]
 }
 
 // MakeStatsLenses creates a new [StatsLenses] with [lenses] for all fields
@@ -425,22 +431,30 @@ func MakeStatsLenses() StatsLenses {
 		func(s Stats, v int) Stats { s.CreatedPhenotypes = v; return s },
 		"Stats.CreatedPhenotypes",
 	)
+	lensSkippedPhenotypes := __lens.MakeLensWithName(
+		func(s Stats) int { return s.SkippedPhenotypes },
+		func(s Stats, v int) Stats { s.SkippedPhenotypes = v; return s },
+		"Stats.SkippedPhenotypes",
+	)
 	// optional lenses
 	lensTotalStrainsO := __lens_option.FromIso[Stats](__iso_option.FromZero[int]())(lensTotalStrains)
 	lensTotalPhenotypesO := __lens_option.FromIso[Stats](__iso_option.FromZero[int]())(lensTotalPhenotypes)
 	lensCreatedStrainsO := __lens_option.FromIso[Stats](__iso_option.FromZero[int]())(lensCreatedStrains)
 	lensCreatedPhenotypesO := __lens_option.FromIso[Stats](__iso_option.FromZero[int]())(lensCreatedPhenotypes)
+	lensSkippedPhenotypesO := __lens_option.FromIso[Stats](__iso_option.FromZero[int]())(lensSkippedPhenotypes)
 	return StatsLenses{
 		// mandatory lenses
 		TotalStrains:      lensTotalStrains,
 		TotalPhenotypes:   lensTotalPhenotypes,
 		CreatedStrains:    lensCreatedStrains,
 		CreatedPhenotypes: lensCreatedPhenotypes,
+		SkippedPhenotypes: lensSkippedPhenotypes,
 		// optional lenses
 		TotalStrainsO:      lensTotalStrainsO,
 		TotalPhenotypesO:   lensTotalPhenotypesO,
 		CreatedStrainsO:    lensCreatedStrainsO,
 		CreatedPhenotypesO: lensCreatedPhenotypesO,
+		SkippedPhenotypesO: lensSkippedPhenotypesO,
 	}
 }
 
@@ -469,22 +483,30 @@ func MakeStatsRefLenses() StatsRefLenses {
 		func(s *Stats, v int) *Stats { s.CreatedPhenotypes = v; return s },
 		"(*Stats).CreatedPhenotypes",
 	)
+	lensSkippedPhenotypes := __lens.MakeLensStrictWithName(
+		func(s *Stats) int { return s.SkippedPhenotypes },
+		func(s *Stats, v int) *Stats { s.SkippedPhenotypes = v; return s },
+		"(*Stats).SkippedPhenotypes",
+	)
 	// optional lenses
 	lensTotalStrainsO := __lens_option.FromIso[*Stats](__iso_option.FromZero[int]())(lensTotalStrains)
 	lensTotalPhenotypesO := __lens_option.FromIso[*Stats](__iso_option.FromZero[int]())(lensTotalPhenotypes)
 	lensCreatedStrainsO := __lens_option.FromIso[*Stats](__iso_option.FromZero[int]())(lensCreatedStrains)
 	lensCreatedPhenotypesO := __lens_option.FromIso[*Stats](__iso_option.FromZero[int]())(lensCreatedPhenotypes)
+	lensSkippedPhenotypesO := __lens_option.FromIso[*Stats](__iso_option.FromZero[int]())(lensSkippedPhenotypes)
 	return StatsRefLenses{
 		// mandatory lenses
 		TotalStrains:      lensTotalStrains,
 		TotalPhenotypes:   lensTotalPhenotypes,
 		CreatedStrains:    lensCreatedStrains,
 		CreatedPhenotypes: lensCreatedPhenotypes,
+		SkippedPhenotypes: lensSkippedPhenotypes,
 		// optional lenses
 		TotalStrainsO:      lensTotalStrainsO,
 		TotalPhenotypesO:   lensTotalPhenotypesO,
 		CreatedStrainsO:    lensCreatedStrainsO,
 		CreatedPhenotypesO: lensCreatedPhenotypesO,
+		SkippedPhenotypesO: lensSkippedPhenotypesO,
 	}
 }
 
@@ -524,11 +546,20 @@ func MakeStatsPrisms() StatsPrisms {
 		},
 		"Stats.CreatedPhenotypes",
 	)
+	_fromNonZeroSkippedPhenotypes := __option.FromNonZero[int]()
+	_prismSkippedPhenotypes := __prism.MakePrismWithName(
+		func(s Stats) __option.Option[int] { return _fromNonZeroSkippedPhenotypes(s.SkippedPhenotypes) },
+		func(v int) Stats {
+			return Stats{SkippedPhenotypes: v}
+		},
+		"Stats.SkippedPhenotypes",
+	)
 	return StatsPrisms{
 		TotalStrains:      _prismTotalStrains,
 		TotalPhenotypes:   _prismTotalPhenotypes,
 		CreatedStrains:    _prismCreatedStrains,
 		CreatedPhenotypes: _prismCreatedPhenotypes,
+		SkippedPhenotypes: _prismSkippedPhenotypes,
 	}
 }
 
@@ -568,11 +599,20 @@ func MakeStatsRefPrisms() StatsRefPrisms {
 		},
 		"Stats.CreatedPhenotypes",
 	)
+	_fromNonZeroSkippedPhenotypes := __option.FromNonZero[int]()
+	_prismSkippedPhenotypes := __prism.MakePrismWithName(
+		func(s *Stats) __option.Option[int] { return _fromNonZeroSkippedPhenotypes(s.SkippedPhenotypes) },
+		func(v int) *Stats {
+			return &Stats{SkippedPhenotypes: v}
+		},
+		"Stats.SkippedPhenotypes",
+	)
 	return StatsRefPrisms{
 		TotalStrains:      _prismTotalStrains,
 		TotalPhenotypes:   _prismTotalPhenotypes,
 		CreatedStrains:    _prismCreatedStrains,
 		CreatedPhenotypes: _prismCreatedPhenotypes,
+		SkippedPhenotypes: _prismSkippedPhenotypes,
 	}
 }
 

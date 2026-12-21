@@ -31,13 +31,14 @@ type Options struct {
 	StrainProperty string
 }
 
-// Stats holds planned and actual creation counts for one create-strains run.
+// Stats holds planned, created, and skipped counts for one create-strains run.
 // fp-go:Lens
 type Stats struct {
 	TotalStrains      int
 	TotalPhenotypes   int
 	CreatedStrains    int
 	CreatedPhenotypes int
+	SkippedPhenotypes int
 }
 
 // Connections holds the open gRPC channels and service clients for one run.

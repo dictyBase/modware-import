@@ -192,6 +192,7 @@ type fakeStockServer struct {
 	failOn         int
 	annotations    []*anno.NewPhenotype
 	failAnnotation bool
+	obsoleteTags   map[string]bool
 }
 
 func (s *fakeStockServer) CreateStrain(
@@ -231,6 +232,13 @@ func (a *annotationServer) CreatePhenotype(
 	s.annotations = append(s.annotations, req)
 	if s.failAnnotation {
 		return nil, status.Error(codes.Internal, "annotation failed")
+	}
+	if s.obsoleteTags[req.GetData().GetAttributes().GetPhenotype()] {
+		return nil, status.Errorf(
+			codes.NotFound,
+			"annotation tag %s not found",
+			req.GetData().GetAttributes().GetPhenotype(),
+		)
 	}
 	wantID := fmt.Sprintf("DBS%07d", len(s.requests))
 	if req.GetData().GetAttributes().GetEntryId() != wantID {
@@ -563,11 +571,13 @@ func TestProcess(t *testing.T) {
 		`"strain_id":"DBS0000001"`,
 		`"strain_id":"DBS0000002"`,
 		`"msg":"created phenotype"`,
-		`"msg":"create-strains summary","total_strains":2,"created_strains":2,"total_phenotypes":3,"created_phenotypes":3`,
+		`"msg":"create-strains summary","total_strains":2,"created_strains":2,`+
+			`"total_phenotypes":3,"created_phenotypes":3,"skipped_phenotypes":0`,
 		"Strains created: 2 / 2",
 		"Phenotypes created: 3 / 3",
+		"Phenotypes skipped: 0",
 	)
-	if strings.Count(msg, "\n") != 8 {
+	if strings.Count(msg, "\n") != 9 {
 		t.Fatalf("unexpected logs: %s", msg)
 	}
 	after, err := os.ReadFile(inPath)
@@ -615,9 +625,10 @@ func TestProcessLogging(t *testing.T) {
 		`"strain_id":"DBS0000001"`,
 		`"strain_id":"DBS0000002"`,
 		`"msg":"created phenotype"`,
-		`"msg":"create-strains summary","total_strains":2,"created_strains":2,"total_phenotypes":3,"created_phenotypes":3`,
+		`"msg":"create-strains summary","total_strains":2,"created_strains":2,`+
+			`"total_phenotypes":3,"created_phenotypes":3,"skipped_phenotypes":0`,
 	)
-	const summary = "Strains created: 2 / 2\nPhenotypes created: 3 / 3\n"
+	const summary = "Strains created: 2 / 2\nPhenotypes created: 3 / 3\nPhenotypes skipped: 0\n"
 	if strings.Count(string(data), "\n") != 6 || msg != string(data)+summary {
 		t.Fatalf("file %q output %q", data, msg)
 	}
@@ -775,4 +786,27 @@ func TestProcessRejectsBeforeRPC(t *testing.T) {
 	if !slices.Equal(orig, after) {
 		t.Fatal("input CSV was modified")
 	}
+}
+
+func TestProcessSkipsObsoletePhenotype(t *testing.T) {
+	dir := t.TempDir()
+	bin := buildBinary(t, dir)
+	inPath := filepath.Join(dir, "new-strain.csv")
+	writeProcessFixture(t, inPath)
+	srv := &fakeStockServer{
+		obsoleteTags: map[string]bool{"DDPHENO_0000149": true},
+	}
+	host, port := startFakeGRPCServer(t, srv)
+
+	msg := invokeEnv(t, serviceEnv(host, port), bin, 0, "create-strains", "--input", inPath)
+	requireLines(
+		t,
+		msg,
+		`"level":"WARN","msg":"skipped phenotype"`,
+		`"msg":"create-strains summary","total_strains":2,"created_strains":2,`+
+			`"total_phenotypes":3,"created_phenotypes":2,"skipped_phenotypes":1`,
+		"Strains created: 2 / 2",
+		"Phenotypes created: 2 / 3",
+		"Phenotypes skipped: 1",
+	)
 }
