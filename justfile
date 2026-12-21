@@ -1,6 +1,7 @@
 mod goldenbraid "just-modules/goldenbraid.just"
 mod content "just-modules/content.just"
 mod phenoannotation "just-modules/phenoannotation.just"
+mod local-services "just-modules/local-services.just"
 
 set default-list := true
 
