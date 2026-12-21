@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	A "github.com/IBM/fp-go/v2/array"
-	En "github.com/IBM/fp-go/v2/endomorphism"
 	F "github.com/IBM/fp-go/v2/function"
 	IOE "github.com/IBM/fp-go/v2/ioeither"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
@@ -85,21 +84,6 @@ func totalPhenotypes(s State) int {
 	return F.Pipe2(s, stateL.Rows.Get, A.Size[Record])
 }
 
-// createRows creates the phenotype of each row in file sequence, stops on the
-// first error, and records the created count on s.
-func createRows(s State) IOE.IOEither[error, State] {
-	return F.Pipe3(
-		s,
-		stateL.Rows.Get,
-		TraverseSeq(s.CreatePhenotype),
-		IOE.Map[error](F.Flow3(
-			A.Size[*annopb.TaggedAnnotationGroup],
-			StateCreatedPhenotypes.Set,
-			En.Read(s),
-		)),
-	)
-}
-
 // Load counts the planned phenotypes, then creates each one sequentially with
 // CreatePhenotype and records the created count.
 func Load(s State) IOE.IOEither[error, State] {
@@ -108,7 +92,14 @@ func Load(s State) IOE.IOEither[error, State] {
 		IOE.Of[error, State],
 		IOE.ChainEitherK(liveState),
 		IOE.Let[error](StateTotalPhenotypes.Set, totalPhenotypes),
-		IOE.Chain(createRows),
+		IOE.Bind(
+			StateCreatedPhenotypes.Set,
+			F.Flow3(
+				stateL.Rows.Get,
+				TraverseSeq(s.CreatePhenotype),
+				IOE.Map[error](A.Size[*annopb.TaggedAnnotationGroup]),
+			),
+		),
 	)
 }
 
