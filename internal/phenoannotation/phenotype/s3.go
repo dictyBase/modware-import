@@ -18,7 +18,7 @@ import (
 
 var (
 	nonblank   = F.Flow2(strings.TrimSpace, Str.IsNonEmpty)
-	hasStore   = F.Flow2(stateL.Store.Get, P.IsNonZero[objstore.Store]())
+	hasStore   = F.Flow2(stateL.Store.Get, P.IsNonZero[ObjectStore]())
 	needsMinio = F.Pipe1(isBucket, P.And(P.Not(hasStore)))
 
 	requiredS3Options = F.Pipe2(
@@ -60,12 +60,17 @@ func inputKey(s State) string {
 	return path.Join(prefix, batch, name)
 }
 
-func dialMinioStore(s State) IOE.IOEither[error, objstore.Store] {
+func asObjectStore(c *objstore.Client) ObjectStore { return c }
+
+func dialMinioStore(s State) IOE.IOEither[error, ObjectStore] {
 	server := stateS3Server.Get(s)
 	port := stateS3Port.Get(s)
 	accessKey := stateAccessKey.Get(s)
 	secretKey := stateSecretKey.Get(s)
-	return objstore.Dial(server, port, accessKey, secretKey)
+	return F.Pipe1(
+		objstore.Dial(server, port, accessKey, secretKey),
+		IOE.Map[error](asObjectStore),
+	)
 }
 
 func openObjectError(object string, err error) error {
@@ -75,7 +80,7 @@ func openObjectError(object string, err error) error {
 // EnsureStore checks the bucket flags and connects to S3/MinIO when
 // --input-source is bucket and s has no store. Otherwise it returns the store
 // of s, which is nil in folder mode.
-func EnsureStore(s State) IOE.IOEither[error, objstore.Store] {
+func EnsureStore(s State) IOE.IOEither[error, ObjectStore] {
 	return F.Pipe4(
 		s,
 		IOE.Of[error, State],
@@ -83,7 +88,7 @@ func EnsureStore(s State) IOE.IOEither[error, objstore.Store] {
 		IOE.ChainEitherK(F.Pipe1(isBucket, P.Fold(E.Of[error, State], validateBucket))),
 		IOE.Chain(F.Pipe1(
 			needsMinio,
-			P.Fold(F.Flow2(stateL.Store.Get, IOE.Of[error, objstore.Store]), dialMinioStore),
+			P.Fold(F.Flow2(stateL.Store.Get, IOE.Of[error, ObjectStore]), dialMinioStore),
 		)),
 	)
 }
@@ -95,9 +100,7 @@ func getS3Object(s State) IOE.IOEither[error, io.ReadCloser] {
 	key := inputKey(s)
 	object := bucket + "/" + key
 	return F.Pipe1(
-		IOE.TryCatchError(func() (io.ReadCloser, error) {
-			return store.OpenObject(ctx, bucket, key)
-		}),
+		store.OpenObject(ctx, bucket, key),
 		IOE.MapLeft[io.ReadCloser](F.Bind1st(openObjectError, object)),
 	)
 }

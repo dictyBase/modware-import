@@ -9,11 +9,17 @@ import (
 	"log/slog"
 	"os"
 
+	IOE "github.com/IBM/fp-go/v2/ioeither"
 	annopb "github.com/dictyBase/go-genproto/dictybaseapis/annotation"
 	stockpb "github.com/dictyBase/go-genproto/dictybaseapis/stock"
-	"github.com/dictyBase/modware-import/internal/phenoannotation/objstore"
 	"google.golang.org/grpc"
 )
+
+// ObjectStore reads raw CSV objects from S3/MinIO.
+type ObjectStore interface {
+	// OpenObject returns a stream that the caller must close.
+	OpenObject(ctx context.Context, bucket, key string) IOE.IOEither[error, io.ReadCloser]
+}
 
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.4 lens --dir . --filename gen_lens.go
 
@@ -95,7 +101,7 @@ type Resources struct {
 	Conns   Connections
 	Logger  *slog.Logger
 	LogFile *os.File
-	Store   objstore.Store
+	Store   ObjectStore
 	Input   io.ReadCloser
 }
 
@@ -106,7 +112,7 @@ type Resources struct {
 type State struct {
 	Context context.Context
 	Options Options
-	Store   objstore.Store
+	Store   ObjectStore
 	Stock   stockpb.StockServiceClient
 	Anno    annopb.TaggedAnnotationServiceClient
 	Rows    []Record

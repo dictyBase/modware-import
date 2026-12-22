@@ -117,22 +117,12 @@ func (r *trackedReader) Close() error {
 type stubObjectStore struct {
 	closed  int
 	objects map[string][]byte
-	putKeys []string
 	ctxVals []any
-	statErr error
 }
 
-func (s *stubObjectStore) ObjectExists(ctx context.Context, bucket, key string) (bool, error) {
-	s.ctxVals = append(s.ctxVals, ctx.Value(ctxKey{}))
-	if s.statErr != nil {
-		return false, s.statErr
-	}
-	_, ok := s.objects[bucket+"/"+key]
-	return ok, nil
-}
-
-func (s *stubObjectStore) OpenObject(
+func openStubObject(
 	ctx context.Context,
+	s *stubObjectStore,
 	bucket, key string,
 ) (io.ReadCloser, error) {
 	s.ctxVals = append(s.ctxVals, ctx.Value(ctxKey{}))
@@ -146,15 +136,11 @@ func (s *stubObjectStore) OpenObject(
 	return &stream, nil
 }
 
-func (s *stubObjectStore) PutObject(
+func (s *stubObjectStore) OpenObject(
 	ctx context.Context,
 	bucket, key string,
-	data []byte,
-) error {
-	s.ctxVals = append(s.ctxVals, ctx.Value(ctxKey{}))
-	s.objects[bucket+"/"+key] = slices.Clone(data)
-	s.putKeys = append(s.putKeys, bucket+"/"+key)
-	return nil
+) IOE.IOEither[error, io.ReadCloser] {
+	return IOE.Eitherize4(openStubObject)(ctx, s, bucket, key)
 }
 
 type stubStockClient struct {
@@ -335,9 +321,6 @@ func TestBucketModeRead(t *testing.T) {
 	}
 	if store.closed != 1 {
 		t.Fatal("input stream was not closed")
-	}
-	if len(store.putKeys) != 0 {
-		t.Fatal("unexpected write")
 	}
 	if !slices.Equal(store.ctxVals, []any{"run-ctx"}) {
 		t.Fatalf("store did not receive the run context: %v", store.ctxVals)

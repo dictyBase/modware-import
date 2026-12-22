@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	IOE "github.com/IBM/fp-go/v2/ioeither"
 )
 
 const testObjectKey = "dictybase/import/data/phenoannotation/2026-12-rdodson/phenotype.csv"
@@ -33,12 +35,9 @@ func (r *stubStream) Close() error {
 	return nil
 }
 
-func (s *stubObjectStore) ObjectExists(context.Context, string, string) (bool, error) {
-	return false, errors.New("ObjectExists is not used")
-}
-
-func (s *stubObjectStore) OpenObject(
+func openStubObject(
 	ctx context.Context,
+	s *stubObjectStore,
 	bucket, key string,
 ) (io.ReadCloser, error) {
 	s.ctxVals = append(s.ctxVals, ctx.Value(ctxKey{}))
@@ -50,8 +49,11 @@ func (s *stubObjectStore) OpenObject(
 	return &stubStream{Reader: bytes.NewReader(data), store: s}, nil
 }
 
-func (s *stubObjectStore) PutObject(context.Context, string, string, []byte) error {
-	return errors.New("PutObject is not used")
+func (s *stubObjectStore) OpenObject(
+	ctx context.Context,
+	bucket, key string,
+) IOE.IOEither[error, io.ReadCloser] {
+	return IOE.Eitherize4(openStubObject)(ctx, s, bucket, key)
 }
 
 func bucketState(input string) State {
