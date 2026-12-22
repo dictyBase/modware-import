@@ -1,5 +1,7 @@
 type: graph
 description: "Adds the phenotypes in phenotype.csv to the annotation service for existing strains"
+# Dagu runs steps in an empty folder by default. The just recipes need this one.
+working_dir: .
 params:
   schema: "./schemas/phenoannotation-create-phenotypes-params.json"
   values:

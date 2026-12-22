@@ -1,5 +1,7 @@
 type: graph
 description: "Creates new stock strains from new-strain.csv and adds their phenotypes"
+# Dagu runs steps in an empty folder by default. The just recipes need this one.
+working_dir: .
 params:
   schema: "./schemas/phenoannotation-create-strains-params.json"
   values:

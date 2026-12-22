@@ -1,6 +1,8 @@
 name: content-data
 type: graph
 description: "Orchestrates a content data import job"
+# Dagu runs steps in an empty folder by default. The just recipes need this one.
+working_dir: .
 params:
   schema: "./schemas/content-params.json"
   values:
