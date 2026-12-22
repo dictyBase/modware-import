@@ -78,7 +78,8 @@ Write `RunX` as one `F.PipeN` with the steps in this sequence:
 5. Do the domain step.
 6. Log the stats with `IOE.ChainFirstConsumer`.
 7. Print the summary with `IOE.ChainFirstIOK(IO.PrintGo[State](template))`.
-8. End with `ioeutils.ToEither` and `E.ToError`.
+8. In bucket mode, upload the log file with `IOE.ChainFirst(State.UploadLog)`.
+9. End with `ioeutils.ToEither` and `E.ToError`.
 
 ### Rule 4: Open outside resources in Before and close them in After
 
@@ -110,6 +111,8 @@ The function `checkAlias` does this check with `os.SameFile`.
 Refer to `setupLogger` in `logger.go`.
 The function `setupLogger` returns a `logOutput` value that does not depend on a domain package.
 Each subcommand copies the logger and the log file from `logOutput` into its `Resources` struct, for example `strainResources`.
+In bucket mode, `RunX` uploads the log of a successful run to `<log-file-bucket-path>/<batch>/<command>-<batch>-<UTC time>.log`.
+When the upload fails, the command fails.
 Read the logger from `State` through a method that uses `slog.Default` when the field is nil.
 
 ### Rule 7: Count the work and report it

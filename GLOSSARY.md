@@ -4,6 +4,10 @@ Curated strain and phenotype annotations loaded into the stock catalog.
 
 ## Language
 
+**Batch**:
+A named set of curated strain and phenotype files that are loaded together.
+_Avoid_: Upload, folder, dataset
+
 **Created Phenotype**:
 A phenotype annotation that the catalog accepted and stored for a strain.
 _Avoid_: Written phenotype, saved row
