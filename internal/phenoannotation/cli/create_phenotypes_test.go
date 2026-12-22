@@ -178,6 +178,7 @@ func newCreatePhenotypesTestCommand() *cli.Command {
 		After:  AfterCreatePhenotypes,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "log-file"},
+			&cli.StringFlag{Name: "log-file-bucket-path", Value: "import/log/phenoannotation"},
 			&cli.StringFlag{Name: "log-level", Value: "info"},
 			&cli.StringFlag{Name: "log-format", Value: "json"},
 			&cli.StringFlag{Name: "input"},
@@ -473,12 +474,14 @@ func phenotypeBucketArgs(grpcHost, grpcPort, s3Host, s3Port string, extra ...str
 	), extra...)
 }
 
-// fakeS3 answers bucket-location lookups and serves objects from memory. It
-// records the path of each object request.
+// fakeS3 answers bucket-location lookups, serves objects from memory, and
+// keeps uploads. It records the path of each object read.
 type fakeS3 struct {
 	mu      sync.Mutex
 	objects map[string][]byte
 	paths   []string
+	uploads map[string]string
+	failPut bool
 }
 
 func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -488,6 +491,10 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w,
 			`<LocationConstraint xmlns="http://s3.amazonaws.com/doc/2006-03-01/">us-east-1</LocationConstraint>`,
 		)
+		return
+	}
+	if r.Method == http.MethodPut {
+		f.putObject(w, r)
 		return
 	}
 	f.mu.Lock()
@@ -507,6 +514,18 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+func (f *fakeS3) putObject(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failPut {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	f.uploads[r.URL.Path] = string(body)
+	w.Header().Set("ETag", `"abc"`)
+}
+
 func (f *fakeS3) requested() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -515,7 +534,7 @@ func (f *fakeS3) requested() []string {
 
 func startObjectS3(t *testing.T, objects map[string][]byte) (string, string, *fakeS3) {
 	t.Helper()
-	s3 := &fakeS3{objects: objects}
+	s3 := &fakeS3{objects: objects, uploads: map[string]string{}}
 	srv := httptest.NewUnstartedServer(s3)
 	// Without keep-alive, idle HTTP connections stay out of the open
 	// descriptor count after a run.

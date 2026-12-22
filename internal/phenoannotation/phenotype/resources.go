@@ -3,6 +3,7 @@ package phenotype
 import (
 	"errors"
 	"io"
+	"os"
 
 	A "github.com/IBM/fp-go/v2/array"
 	E "github.com/IBM/fp-go/v2/either"
@@ -136,15 +137,25 @@ func Close(c Connections) IOE.IOEither[error, Connections] {
 	)
 }
 
-// WithResources copies the service clients, the logger, the object store, and
-// the input stream from r onto s.
+func logFilePath(f *os.File) string {
+	return F.Pipe3(
+		f,
+		O.FromPredicate(P.IsNonZero[*os.File]()),
+		O.Map((*os.File).Name),
+		O.GetOrElse(F.Constant("")),
+	)
+}
+
+// WithResources copies the service clients, the logger, the object store, the
+// input stream, and the log file path from r onto s.
 func WithResources(r Resources, s State) State {
-	return F.Pipe4(
+	return F.Pipe5(
 		s,
 		F.Pipe2(r, resourcesL.Conns.Get, F.Curry2(WithClients)),
 		F.Pipe2(r, resourcesL.Logger.Get, stateL.Logger.Set),
 		F.Pipe2(r, resourcesL.Store.Get, stateL.Store.Set),
 		F.Pipe2(r, resourcesL.Input.Get, stateL.Input.Set),
+		F.Pipe3(r, resourcesL.LogFile.Get, logFilePath, stateL.LogFilePath.Set),
 	)
 }
 

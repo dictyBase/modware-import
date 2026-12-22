@@ -27,14 +27,16 @@ import (
 // Resources struct.
 
 const (
-	logFileMode os.FileMode = 0o600
-	logFileFlag             = os.O_APPEND | os.O_CREATE | os.O_WRONLY
+	logFileMode    os.FileMode = 0o600
+	logFileFlag                = os.O_APPEND | os.O_CREATE | os.O_WRONLY
+	tempLogPattern             = "phenoannotation-*.log"
 )
 
 var (
 	stderr io.Writer = os.Stderr
 	// openFileAt binds the flag and mode arguments of os.OpenFile (rule 11).
 	openFileAt = F.Pipe1(IOE.Eitherize3(os.OpenFile), F.Bind23of3)
+	createTemp = IOE.Eitherize2(os.CreateTemp)
 	logOutputL = MakelogOutputLenses()
 )
 
@@ -158,10 +160,37 @@ func (cfg logConfig) fileOutput(path string) IOE.IOEither[error, logOutput] {
 	)
 }
 
+// tempFileOutput creates a temporary log file so bucket runs always have a
+// file on disk to upload when the run succeeds.
+func (cfg logConfig) tempFileOutput() IOE.IOEither[error, logOutput] {
+	return F.Pipe3(
+		tempLogPattern,
+		F.Bind1st(createTemp, ""),
+		IOE.Map[error](F.Flow2(logOutputL.LogFile.Set, En.Read(logOutput{}))),
+		IOE.Chain(cfg.withLogFile),
+	)
+}
+
+// defaultOutput writes only to stderr in folder mode, and opens a temporary
+// log file in bucket mode.
+func (cfg logConfig) defaultOutput() IOE.IOEither[error, logOutput] {
+	return F.Pipe2(
+		"input-source",
+		cfg.command.String,
+		F.Pipe1(
+			predord.StrEq("bucket"),
+			P.Fold(
+				F.Constant1[string](cfg.stderrOutput()),
+				F.Constant1[string](cfg.tempFileOutput()),
+			),
+		),
+	)
+}
+
 // setupLogger opens the log file of the --log-file flag, checks it, and builds
-// the logger from --log-format and --log-level. The log file stays open in the
-// returned logOutput. The subcommand copies it into its Resources struct, and
-// its After hook closes the file.
+// the logger from --log-format and --log-level. In bucket mode without
+// --log-file, it opens a temporary file so the run can upload the log. The log
+// file stays open in the returned logOutput, and the After hook closes it.
 func setupLogger(c *cli.Command) IOE.IOEither[error, logOutput] {
 	var cfg logConfig
 	cfg.command = c
@@ -171,7 +200,7 @@ func setupLogger(c *cli.Command) IOE.IOEither[error, logOutput] {
 		F.Pipe1(
 			S.IsNonEmpty,
 			P.Fold(
-				F.Constant1[string](cfg.stderrOutput()),
+				F.Constant1[string](cfg.defaultOutput()),
 				cfg.fileOutput,
 			),
 		),

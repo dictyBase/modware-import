@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -67,5 +69,20 @@ func TestMinioStoreHonorsContext(t *testing.T) {
 	}
 	if err == nil || time.Since(start) > 2*time.Second {
 		t.Fatalf("OpenObject ignored context: err=%v elapsed=%s", err, time.Since(start))
+	}
+
+	tmp := filepath.Join(t.TempDir(), "run.log")
+	check(t, os.WriteFile(tmp, []byte("a"), 0o600))
+	putCtx, cancelPut := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancelPut()
+	start = time.Now()
+	_, err = E.UnwrapError(store.PutFile(
+		putCtx,
+		"dictybase",
+		"import/log/phenoannotation/b1/run.log",
+		tmp,
+	)())
+	if err == nil || time.Since(start) > 2*time.Second {
+		t.Fatalf("PutFile ignored context: err=%v elapsed=%s", err, time.Since(start))
 	}
 }

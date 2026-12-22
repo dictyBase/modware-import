@@ -1,4 +1,4 @@
-// Package objstore reads raw CSV objects from S3/MinIO.
+// Package objstore reads and writes text objects in S3/MinIO.
 package objstore
 
 import (
@@ -12,7 +12,9 @@ import (
 	"github.com/minio/minio-go/v6"
 )
 
-// Client reads raw CSV objects from S3/MinIO.
+const textContentType = "text/plain; charset=utf-8"
+
+// Client reads and writes text objects in S3/MinIO.
 type Client struct {
 	client *minio.Client
 }
@@ -30,7 +32,29 @@ func (c *Client) OpenObject(
 	bucket, key string,
 ) IOE.IOEither[error, io.ReadCloser] {
 	return IOE.TryCatchError(func() (io.ReadCloser, error) {
-		return c.client.GetObjectWithContext(ctx, bucket, key, minio.GetObjectOptions{})
+		return c.client.GetObjectWithContext(
+			ctx,
+			bucket,
+			key,
+			minio.GetObjectOptions{},
+		)
+	})
+}
+
+// PutFile uploads a local file as a text object in bucket at key.
+func (c *Client) PutFile(
+	ctx context.Context,
+	bucket, key, filePath string,
+) IOE.IOEither[error, struct{}] {
+	return IOE.TryCatchError(func() (struct{}, error) {
+		_, err := c.client.FPutObjectWithContext(
+			ctx,
+			bucket,
+			key,
+			filePath,
+			minio.PutObjectOptions{ContentType: textContentType},
+		)
+		return struct{}{}, err
 	})
 }
 

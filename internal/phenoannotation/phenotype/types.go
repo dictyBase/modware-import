@@ -15,10 +15,12 @@ import (
 	"google.golang.org/grpc"
 )
 
-// ObjectStore reads raw CSV objects from S3/MinIO.
+// ObjectStore reads and writes text objects in S3/MinIO.
 type ObjectStore interface {
 	// OpenObject returns a stream that the caller must close.
 	OpenObject(ctx context.Context, bucket, key string) IOE.IOEither[error, io.ReadCloser]
+	// PutFile uploads a local file as a text object in bucket at key.
+	PutFile(ctx context.Context, bucket, key, filePath string) IOE.IOEither[error, struct{}]
 }
 
 //go:generate go run github.com/IBM/fp-go/v2@v2.13.4 lens --dir . --filename gen_lens.go
@@ -60,14 +62,18 @@ type Options struct {
 	S3Bucket     string
 	S3BucketPath string
 	Batch        string
-	S3Server     string
-	S3ServerPort string
-	AccessKey    string
-	SecretKey    string
-	StockHost    string
-	StockPort    string
-	AnnoHost     string
-	AnnoPort     string
+	// Command is the subcommand name, which starts the name of the log object.
+	Command string
+	// LogBucketPath is the key prefix of the log object in S3Bucket.
+	LogBucketPath string
+	S3Server      string
+	S3ServerPort  string
+	AccessKey     string
+	SecretKey     string
+	StockHost     string
+	StockPort     string
+	AnnoHost      string
+	AnnoPort      string
 }
 
 // Stats holds planned, created, and skipped counts for one create-phenotypes run.
@@ -121,4 +127,6 @@ type State struct {
 	// Input is the open CSV stream. The Before hook opens it, and ReadInput
 	// only reads it.
 	Input io.ReadCloser
+	// LogFilePath is the local path of Resources.LogFile when logging to a file.
+	LogFilePath string
 }

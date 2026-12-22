@@ -38,6 +38,8 @@ func toPhenotypeOptions(c *cli.Command) phenotype.Options {
 		F.Pipe2("s3-bucket", c.String, phenotypeOptionsL.S3Bucket.Set),
 		F.Pipe2("s3-bucket-path", c.String, phenotypeOptionsL.S3BucketPath.Set),
 		F.Pipe2("batch", c.String, phenotypeOptionsL.Batch.Set),
+		phenotypeOptionsL.Command.Set(c.Name),
+		F.Pipe2("log-file-bucket-path", c.String, phenotypeOptionsL.LogBucketPath.Set),
 		F.Pipe2("s3-server", c.String, phenotypeOptionsL.S3Server.Set),
 		F.Pipe2("s3-server-port", c.String, phenotypeOptionsL.S3ServerPort.Set),
 		F.Pipe2("access-key", c.String, phenotypeOptionsL.AccessKey.Set),
@@ -130,7 +132,7 @@ func attachPhenotypeResources(s phenotype.State) E.Either[error, phenotype.State
 // RunCreatePhenotypes validates every row of the input CSV, checks that each
 // strain exists, and then creates the phenotypes one by one.
 func RunCreatePhenotypes(ctx context.Context, c *cli.Command) error {
-	return F.Pipe11(
+	return F.Pipe12(
 		phenotype.State{},
 		IOE.Of[error, phenotype.State],
 		IOE.LetTo[error](phenotypeStateL.Context.Set, ctx),
@@ -141,6 +143,7 @@ func RunCreatePhenotypes(ctx context.Context, c *cli.Command) error {
 		IOE.Chain(phenotype.Load),
 		IOE.ChainFirstConsumer[error](phenotype.State.LogStats),
 		IOE.ChainFirstIOK[error](IO.PrintGo[phenotype.State](phenotypeSummaryTemplate)),
+		IOE.ChainFirst(phenotype.State.UploadLog),
 		ioeutils.ToEither[error, phenotype.State],
 		E.ToError[phenotype.State],
 	)

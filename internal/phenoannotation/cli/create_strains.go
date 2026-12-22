@@ -129,7 +129,7 @@ func attachResources(s strain.State) E.Either[error, strain.State] {
 
 // RunCreateStrains validates the batch before it creates strains and annotations.
 func RunCreateStrains(ctx context.Context, c *cli.Command) error {
-	return F.Pipe10(
+	return F.Pipe11(
 		strain.State{},
 		IOE.Of[error, strain.State],
 		IOE.LetTo[error](
@@ -142,6 +142,7 @@ func RunCreateStrains(ctx context.Context, c *cli.Command) error {
 		IOE.Chain(strain.CreateStrains),
 		IOE.ChainFirstConsumer[error](logStats),
 		IOE.ChainFirstIOK[error](IO.PrintGo[strain.State](summaryTemplate)),
+		IOE.ChainFirst(strain.State.UploadLog),
 		ioeutils.ToEither[error, strain.State],
 		E.ToError[strain.State],
 	)

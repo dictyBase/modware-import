@@ -161,6 +161,7 @@ func newCreateStrainsTestCommand() *cli.Command {
 		After:  AfterCreateStrains,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "log-file"},
+			&cli.StringFlag{Name: "log-file-bucket-path", Value: "import/log/phenoannotation"},
 			&cli.StringFlag{Name: "log-level", Value: "info"},
 			&cli.StringFlag{Name: "log-format", Value: "json"},
 			&cli.StringFlag{Name: "input"},

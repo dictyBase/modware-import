@@ -59,6 +59,12 @@ func main() { //nolint:funlen
 						Validator: pheno.ValidateNonblank,
 					},
 					&cli.StringFlag{
+						Name:      "log-file-bucket-path",
+						Validator: pheno.ValidateNonblank,
+						Usage:     "Key prefix inside the S3 bucket for the log of a successful run (bucket mode)",
+						Value:     "import/log/phenoannotation",
+					},
+					&cli.StringFlag{
 						Name:      "log-level",
 						Validator: pheno.ValidateLevel,
 						Usage:     "Log level: debug, info, warn, or error",
@@ -111,7 +117,7 @@ func main() { //nolint:funlen
 					&cli.StringFlag{
 						Name:      "batch",
 						Validator: pheno.ValidateBatch,
-						Usage:     "Batch folder name under the input prefix (required in bucket mode)",
+						Usage:     "Batch name under the input prefix (required in bucket mode)",
 					},
 					&cli.StringFlag{
 						Name:      "s3-server",
@@ -184,6 +190,12 @@ func main() { //nolint:funlen
 						Validator: pheno.ValidateNonblank,
 					},
 					&cli.StringFlag{
+						Name:      "log-file-bucket-path",
+						Validator: pheno.ValidateNonblank,
+						Usage:     "Key prefix inside the S3 bucket for the log of a successful run (bucket mode)",
+						Value:     "import/log/phenoannotation",
+					},
+					&cli.StringFlag{
 						Name:      "log-level",
 						Validator: pheno.ValidateLevel,
 						Usage:     "Log level: debug, info, warn, or error",
@@ -222,7 +234,7 @@ func main() { //nolint:funlen
 					&cli.StringFlag{
 						Name:      "batch",
 						Validator: pheno.ValidateBatch,
-						Usage:     "Batch folder name under the input prefix (required in bucket mode)",
+						Usage:     "Batch name under the input prefix (required in bucket mode)",
 					},
 					&cli.StringFlag{
 						Name:      "s3-server",

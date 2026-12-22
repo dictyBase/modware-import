@@ -143,6 +143,13 @@ func (s *stubObjectStore) OpenObject(
 	return IOE.Eitherize4(openStubObject)(ctx, s, bucket, key)
 }
 
+func (s *stubObjectStore) PutFile(
+	context.Context,
+	string, string, string,
+) IOE.IOEither[error, struct{}] {
+	return IOE.Left[struct{}](errors.New("PutFile is not used"))
+}
+
 type stubStockClient struct {
 	pb.StockServiceClient
 	mu       sync.Mutex
