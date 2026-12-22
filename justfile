@@ -15,7 +15,7 @@ dagu-params file:
     jq -r '.properties | to_entries | .[] | .key + " = " + (.value.default // "(required)" | tostring) + "  # " + (.value.description // "")' "$schema"
 
 # Delegates to the k8s wait-job subcommand
-wait-job name k8s_config k8s_namespace="dev" timeout="60s":
+wait-job name k8s_config k8s_namespace="dev" timeout="5m":
     #!/usr/bin/env bash
     set -euo pipefail
     go run ./cmd/k8s/ wait-job --name {{ name }} --kubeconfig {{  k8s_config }} --namespace {{ k8s_namespace }} --timeout {{ timeout }} 
