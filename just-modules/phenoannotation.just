@@ -62,8 +62,9 @@ build tag="latest":
 # Build and push the multi-arch phenoannotation image to GitHub Container
 # Registry. No CI workflow publishes this image, so the Dagu job pulls it from
 # ghcr in every environment.
+# The pushed tag is <tag>-<short commit>, with -dirty for uncommitted changes.
 # Usage: just phenoannotation::push-ghcr-multi [--tag <tag>]
-[arg("tag", long="tag", short="t", help="Image tag (default latest)")]
+[arg("tag", long="tag", short="t", help="Image tag prefix; the short commit is added (default latest)")]
 [group('phenoannotation-images')]
 [no-cd]
 push-ghcr-multi tag="latest":
@@ -77,6 +78,8 @@ push-ghcr-multi tag="latest":
         echo "ERROR: no tag. Pass --tag <tag>." >&2
         exit 1
     fi
+    commit=$(git -C "${root}" describe --always --dirty --abbrev=7 --exclude '*')
+    tag="${tag}-${commit}"
 
     if [ -z "${GITHUB_REGISTRY_TOKEN:-}" ]; then
         echo "ERROR: GITHUB_REGISTRY_TOKEN is not set — required to log in to ghcr.io." >&2
@@ -90,6 +93,7 @@ push-ghcr-multi tag="latest":
         -t "{{ ghcr_image }}:${tag}" \
         --push \
         "${root}"
+    echo "Pushed {{ ghcr_image }}:${tag}"
 
 # ─────────────────────────────────────────────
 # Phenotype annotation jobs
