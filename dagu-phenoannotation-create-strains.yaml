@@ -11,6 +11,7 @@ params:
     S3_BUCKET_PATH: import/data/phenoannotation
     INPUT: new-strain.csv
     KUBE_CFG: ""
+    LOG_LEVEL: debug
 
 steps:
   - id: k8s_generate
@@ -37,7 +38,7 @@ steps:
     description: "Launch the create-strains Kubernetes job"
     command: |
       set -euo pipefail
-      JOB_OUTPUT=$(just phenoannotation::create-strains --tag "${TAG}" --k8s-config "${KPATH}" --batch "${BATCH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --input "${INPUT}" --k8s-namespace "${NAMESPACE}")
+      JOB_OUTPUT=$(just phenoannotation::create-strains --tag "${TAG}" --k8s-config "${KPATH}" --batch "${BATCH}" --s3-bucket "${S3_BUCKET}" --s3-bucket-path "${S3_BUCKET_PATH}" --input "${INPUT}" --k8s-namespace "${NAMESPACE}" --log-level "${LOG_LEVEL}")
       echo "$JOB_OUTPUT"
     output: JOB_NAME
 

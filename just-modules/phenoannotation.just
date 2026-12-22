@@ -110,9 +110,10 @@ push-ghcr-multi tag="latest":
 [arg("s3_bucket_path", long="s3-bucket-path", short="p", help="Input key prefix inside the S3 bucket (default import/data/phenoannotation)")]
 [arg("input", long="input", short="i", help="Input CSV file name in the input batch path (default new-strain.csv)")]
 [arg("k8s_namespace", long="k8s-namespace", short="n", help="Kubernetes namespace (default dev)")]
+[arg("log_level", long="log-level", short="l", help="Job log level: debug, info, warn, or error (default debug)")]
 [group('phenoannotation-jobs')]
 [no-cd]
-create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_path="import/data/phenoannotation" input="new-strain.csv" k8s_namespace="dev":
+create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_path="import/data/phenoannotation" input="new-strain.csv" k8s_namespace="dev" log_level="debug":
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -123,6 +124,7 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
     s3_bucket_path={{ quote(s3_bucket_path) }}
     input={{ quote(input) }}
     k8s_namespace={{ quote(k8s_namespace) }}
+    log_level={{ quote(log_level) }}
 
     if [ -z "${tag}" ] || [ -z "${k8s_config}" ]; then
         echo "ERROR: tag and kubeconfig are required. Pass --tag <tag> --k8s-config <path>." >&2
@@ -136,6 +138,13 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
         echo "ERROR: --s3-bucket and --k8s-namespace must not be empty." >&2
         exit 1
     fi
+    case "${log_level}" in
+        debug | info | warn | error) ;;
+        *)
+            echo "ERROR: --log-level must be debug, info, warn, or error, got '${log_level}'." >&2
+            exit 1
+            ;;
+    esac
     case "${input}" in
         "" | . | .. | */*)
             echo "ERROR: --input must be a bare file name, got '${input}'." >&2
@@ -156,6 +165,7 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
         --arg prefix "${s3_bucket_path}" \
         --arg batch "${batch}" \
         --arg input "${input}" \
+        --arg level "${log_level}" \
         '{
           apiVersion: "batch/v1",
           kind: "Job",
@@ -176,7 +186,8 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
                     "--s3-bucket", $bucket,
                     "--s3-bucket-path", $prefix,
                     "--batch", $batch,
-                    "--input", $input
+                    "--input", $input,
+                    "--log-level", $level
                   ]
                 }]
               }
@@ -199,9 +210,10 @@ create-strains tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_pat
 [arg("s3_bucket_path", long="s3-bucket-path", short="p", help="Input key prefix inside the S3 bucket (default import/data/phenoannotation)")]
 [arg("input", long="input", short="i", help="Phenotype CSV file name in the input batch path (default phenotype.csv)")]
 [arg("k8s_namespace", long="k8s-namespace", short="n", help="Kubernetes namespace (default dev)")]
+[arg("log_level", long="log-level", short="l", help="Job log level: debug, info, warn, or error (default debug)")]
 [group('phenoannotation-jobs')]
 [no-cd]
-create-phenotypes tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_path="import/data/phenoannotation" input="phenotype.csv" k8s_namespace="dev":
+create-phenotypes tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_path="import/data/phenoannotation" input="phenotype.csv" k8s_namespace="dev" log_level="debug":
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -212,6 +224,7 @@ create-phenotypes tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_
     s3_bucket_path={{ quote(s3_bucket_path) }}
     input={{ quote(input) }}
     k8s_namespace={{ quote(k8s_namespace) }}
+    log_level={{ quote(log_level) }}
 
     if [ -z "${tag}" ] || [ -z "${k8s_config}" ]; then
         echo "ERROR: tag and kubeconfig are required. Pass --tag <tag> --k8s-config <path>." >&2
@@ -225,6 +238,13 @@ create-phenotypes tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_
         echo "ERROR: --s3-bucket, --s3-bucket-path, and --k8s-namespace must not be empty." >&2
         exit 1
     fi
+    case "${log_level}" in
+        debug | info | warn | error) ;;
+        *)
+            echo "ERROR: --log-level must be debug, info, warn, or error, got '${log_level}'." >&2
+            exit 1
+            ;;
+    esac
     case "${input}" in
         "" | . | .. | */*)
             echo "ERROR: --input must be a bare file name, got '${input}'." >&2
@@ -245,6 +265,7 @@ create-phenotypes tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_
         --arg prefix "${s3_bucket_path}" \
         --arg batch "${batch}" \
         --arg input "${input}" \
+        --arg level "${log_level}" \
         '{
           apiVersion: "batch/v1",
           kind: "Job",
@@ -265,7 +286,8 @@ create-phenotypes tag="" k8s_config="" batch="" s3_bucket="dictybase" s3_bucket_
                     "--s3-bucket", $bucket,
                     "--s3-bucket-path", $prefix,
                     "--batch", $batch,
-                    "--input", $input
+                    "--input", $input,
+                    "--log-level", $level
                   ]
                 }]
               }

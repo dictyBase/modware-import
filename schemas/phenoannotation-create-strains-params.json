@@ -57,6 +57,17 @@
       "type": "string",
       "description": "Path to kubeconfig file (required for non-dev)",
       "default": ""
+    },
+    "LOG_LEVEL": {
+      "type": "string",
+      "description": "Job log level",
+      "default": "debug",
+      "enum": [
+        "debug",
+        "info",
+        "warn",
+        "error"
+      ]
     }
   }
 }
