@@ -24,7 +24,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/golang/protobuf v1.5.4
 	github.com/google/uuid v1.6.0
-	github.com/hasura/go-graphql-client v0.16.1
+	github.com/hasura/go-graphql-client v0.16.2
 	github.com/jellydator/ttlcache/v3 v3.4.1
 	github.com/magefile/mage v1.17.2
 	github.com/minio/minio-go/v6 v6.0.57
